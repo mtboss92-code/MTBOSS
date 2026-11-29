@@ -339,6 +339,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
   const [importFileName, setImportFileName] = useState('');
   const [importMode, setImportMode] = useState('create');
   const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState(null);
   const [normalizingCategories, setNormalizingCategories] = useState(false);
   const [formTab, setFormTab] = useState('basic');
   const [dashboardStats, setDashboardStats] = useState(null);
@@ -698,8 +699,9 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       if (rows.length > 500) throw new Error('A maximum of 500 products can be imported at once.');
       setImportRows(rows);
       setImportFileName(file.name);
+      setImportProgress(null);
       setNotice(`${rows.length} product row(s) ready for import. Review the preview, then click Import.`);
-    } catch (error) { setImportRows([]); setImportFileName(''); setNotice(error.message); }
+    } catch (error) { setImportRows([]); setImportFileName(''); setImportProgress(null); setNotice(error.message); }
   };
 
   const downloadImportTemplate = () => {
@@ -713,6 +715,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
   const importProducts = async () => {
     if (!importRows.length || importing) return;
     setImporting(true);
+    setImportProgress({ total: importRows.length, currentStart: 0, currentEnd: 0, completed: 0 });
     setNotice('');
     try {
       // Keep every request comfortably below serverless timeouts. The server
@@ -725,6 +728,12 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       const totals = { created: 0, updated: 0, skipped: 0, total: 0, errors: [] };
       for (let start = 0; start < importRows.length; start += batchSize) {
         const batch = importRows.slice(start, start + batchSize);
+        setImportProgress({
+          total: importRows.length,
+          currentStart: start + 1,
+          currentEnd: start + batch.length,
+          completed: start,
+        });
         setNotice(`Importing all ${importRows.length} products… currently saving ${start + 1}-${start + batch.length}. Please keep this page open.`);
         let data;
         let response;
@@ -764,6 +773,12 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
         if (Array.isArray(res.errors)) {
           totals.errors.push(...res.errors.map((item) => ({ ...item, row: Number(item.row || 0) + start })));
         }
+        setImportProgress({
+          total: importRows.length,
+          currentStart: 0,
+          currentEnd: 0,
+          completed: start + batch.length,
+        });
       }
 
       const { created, updated, skipped, total, errors: errorList } = totals;
@@ -778,6 +793,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       }
 
       setNotice(msg);
+      setImportProgress({ total: importRows.length, currentStart: 0, currentEnd: 0, completed: importRows.length });
       setImportRows([]);
       setImportFileName('');
       notifyShopProductsUpdated();
@@ -1604,13 +1620,11 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                   >
                     <option value="">Select category</option>
                     {(() => {
-                      const standardNavbarCats = [
-                        'Building Materials', 'Carpentry', 'Plumbing', 'Electrical',
-                        'Furniture & Architectural Hardware', 'New Launches', 'Chemicals', 'Paints',
-                      ];
-                      const catNames = new Set(standardNavbarCats);
-                      categories.forEach((c) => { if (c.name && c.name.trim()) catNames.add(c.name.trim()); });
-                      if (form.category && !catNames.has(form.category)) catNames.add(form.category);
+                      const catNames = new Set();
+                      categories.forEach((category) => {
+                        const name = String(category?.name || '').trim();
+                        if (name) catNames.add(name);
+                      });
                       return Array.from(catNames).map((name) => <option key={name} value={name}>{name}</option>);
                     })()}
                   </select>
@@ -1644,21 +1658,6 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                             if (name && typeof name === 'string' && name.trim() && !list.includes(name.trim())) list.push(name.trim());
                           });
                         }
-                        const defaultTree = {
-                          'building materials': ['Cement', 'Iron', 'Steel', 'Aggregate (Barjri)', 'Coarse Sand', 'Fine Sand', 'Brick', 'Block', 'POP', 'Tiles', 'Marble', 'Glass', 'Waterproofing'],
-                          'carpentry': ['Timber', 'Plywood', 'HPL', 'Rough Carpentry', 'Veneer', 'Flush Doors', 'Laminates'],
-                          'plumbing': ['Sanitary', 'CPVC Pipes', 'Bath Fittings', 'Overhead Tanks', 'Pipes & Fittings', 'Drainage', 'Water Tanks', 'Taps & Showers'],
-                          'electrical': ['Sockets', 'Switches', 'MCB', 'Distribution Board (DB)', 'LED Lights', 'Electrical Cables', 'Wires & Conduits', 'Fans'],
-                          'furniture & architectural hardware': ['Hinges, Channels & Handles', 'Kitchen Systems & Accessories', 'Wardrobe & Bed Fittings', 'Door Locks & Hardware'],
-                          'chemicals': ['Construction Chemicals', 'Waterproofing Chemicals', 'Tile Adhesives', 'Admixtures'],
-                          'paints': ['Interior Paints', 'Exterior Paints', 'Primers', 'Enamels & Distempers', 'Wall Putty'],
-                        };
-                        const normCatKey = (form.category || '').toLowerCase().trim();
-                        const matchedKey = Object.keys(defaultTree).find((key) => normCatKey === key || normCatKey.includes(key));
-                        if (matchedKey && defaultTree[matchedKey]) {
-                          defaultTree[matchedKey].forEach((name) => { if (!list.includes(name)) list.push(name); });
-                        }
-                        if (form.subcategory && !list.includes(form.subcategory)) list.unshift(form.subcategory);
                         return list.map((name) => <option key={name} value={name}>{name}</option>);
                       })()}
                       <option value="__CUSTOM__">✍️ + Type custom subcategory...</option>
@@ -2732,6 +2731,31 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
             </div>
           </div>
 
+          {importProgress && (
+            <div
+              role="status"
+              aria-live="polite"
+              style={{ marginTop: 14, padding: '12px 14px', border: '1px solid #93c5fd', borderRadius: 8, background: '#eff6ff', color: '#1e3a8a' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, fontWeight: 800 }}>
+                <span>
+                  {importProgress.currentStart
+                    ? `Uploading products ${importProgress.currentStart} to ${importProgress.currentEnd}`
+                    : `Uploaded ${importProgress.completed} of ${importProgress.total} products`}
+                </span>
+                <span>{Math.round((importProgress.completed / importProgress.total) * 100)}%</span>
+              </div>
+              <div style={{ height: 7, marginTop: 9, overflow: 'hidden', borderRadius: 999, background: '#bfdbfe' }}>
+                <div style={{ width: `${(importProgress.completed / importProgress.total) * 100}%`, height: '100%', borderRadius: 'inherit', background: '#2563eb', transition: 'width 180ms ease' }} />
+              </div>
+              {importProgress.currentStart && importProgress.completed > 0 && (
+                <p style={{ margin: '8px 0 0', fontSize: 12, fontWeight: 600 }}>
+                  Uploaded products 1 to {importProgress.completed}. Please keep this page open.
+                </p>
+              )}
+            </div>
+          )}
+
           {importRows.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <p style={{ margin: '0 0 8px', fontWeight: 700, fontSize: 13 }}>
@@ -2802,7 +2826,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                 <button type="button" className="shop-import-confirm" onClick={importProducts} disabled={importing}>
                   {importing ? 'Importing…' : isSeller ? `✓ Submit ${importRows.length} products for approval` : `✓ Process Import (${importRows.length} items)`}
                 </button>
-                <button type="button" className="shop-import-clear" onClick={() => { setImportRows([]); setImportFileName(''); }}>
+                <button type="button" className="shop-import-clear" onClick={() => { setImportRows([]); setImportFileName(''); setImportProgress(null); }}>
                   Clear file
                 </button>
               </div>
