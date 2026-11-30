@@ -108,7 +108,6 @@ export async function POST(req, { params }) {
     return NextResponse.json({
       success: true,
       message: vendor ? 'Finish OTP sent to customer email.' : 'Finish OTP generated. Share this with the vendor to complete the service.',
-      ...(vendor ? {} : { otp }),
     });
   } catch (error) {
     console.error('Finish OTP generation error:', error);

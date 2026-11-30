@@ -196,7 +196,6 @@ export async function POST(req) {
       && (process.env.SMTP_USER || process.env.EMAIL_USER)
       && (process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.EMAIL_PASSWORD)
     );
-    const isProduction = process.env.NODE_ENV === 'production';
 
     if (smtpConfigured) {
       try {
@@ -223,7 +222,7 @@ export async function POST(req) {
           error: 'We could not deliver the OTP email. Please verify your email address and try again.',
         }, { status: 502 });
       }
-    } else if (isProduction) {
+    } else {
       await pool.query(`UPDATE calculator_quote_otps SET used = TRUE WHERE id = $1`, [result.rows[0].id]);
       return NextResponse.json({ success: false, error: 'OTP service is not configured. Please contact support.' }, { status: 503 });
     }
@@ -231,10 +230,9 @@ export async function POST(req) {
     return NextResponse.json({
       success: true,
       quote_id: result.rows[0].id,
-      message: smtpConfigured ? 'OTP sent to your email. Use the same OTP to verify and download the report.' : 'OTP generated.',
-      email_sent: smtpConfigured,
+      message: 'OTP sent to your email. Use the same OTP to verify and download the report.',
+      email_sent: true,
       sms_sent: false,
-      ...(!smtpConfigured && !isProduction ? { dev_otp: otp } : {}),
     });
   } catch (error) {
     console.error('calculator-quote-otp error:', error);

@@ -38,6 +38,7 @@ const emptyProduct = {
   is_tax_inclusive: true,
   currency: 'INR',
   is_featured_deal: false,
+  is_featured: false,
   brand: '',
   unit: '',
   measurement_unit: '',
@@ -1011,6 +1012,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       is_tax_inclusive: full.is_tax_inclusive !== false,
       currency: full.currency || 'INR',
       is_featured_deal: full.is_featured_deal === true,
+      is_featured: full.is_featured === true,
       brand: full.brand || '',
       unit: full.unit || '',
       measurement_unit: full.measurement_unit || full.unit || '',
@@ -1193,6 +1195,20 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       const data = await readApiJson(response);
       if (!response.ok) throw new Error(data.error || 'Could not update product');
       notifyShopProductsUpdated();
+      await refreshListAfterAction(product.id);
+    } catch (error) { setNotice(error.message); }
+  };
+
+  const toggleFeatured = async (product) => {
+    try {
+      const response = await fetch('/api/admin/shop-products', {
+        method: 'PUT', headers: shopHeaders('admin'),
+        body: JSON.stringify({ id: product.id, action: 'toggle_featured', is_featured: !product.is_featured }),
+      });
+      const data = await readApiJson(response);
+      if (!response.ok) throw new Error(data.error || 'Could not update featured status');
+      notifyShopProductsUpdated();
+      setNotice(data.message || 'Featured status updated.');
       await refreshListAfterAction(product.id);
     } catch (error) { setNotice(error.message); }
   };
@@ -1735,6 +1751,16 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                     />{' '}
                     Feature in Deals of the Week
                   </label>
+                  {!isSeller && (
+                    <label className="shop-admin-check">
+                      <input
+                        type="checkbox"
+                        checked={form.is_featured}
+                        onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
+                      />{' '}
+                      Show in Featured Products
+                    </label>
+                  )}
                 </div>
               </div>
             )}
@@ -2921,6 +2947,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                     <th style={{ minWidth: 110 }}>Subcategory</th>
                     <th style={{ minWidth: 110 }}>Price / MRP</th>
                     <th style={{ minWidth: 130 }}>Inventory / Stock</th>
+                    {!isSeller && <th style={{ minWidth: 105 }}>Featured</th>}
                     {!isSeller && <th style={{ minWidth: 85 }}>Source</th>}
                     <th style={{ minWidth: 110 }}>Status</th>
                     <th style={{ minWidth: 290 }}>Actions</th>
@@ -3033,6 +3060,19 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                             )}
                           </div>
                         </td>
+                        {!isSeller && (
+                          <td>
+                            <button
+                              type="button"
+                              className="shop-action-btn-sm"
+                              onClick={() => toggleFeatured(product)}
+                              disabled={!product.is_featured && (getApprovalStatus(product) !== 'approved' || !product.is_available || product.status !== 'active')}
+                              title={product.is_featured ? 'Remove from Featured Products' : 'Add to Featured Products'}
+                            >
+                              {product.is_featured ? '★ Featured' : '☆ Feature'}
+                            </button>
+                          </td>
+                        )}
                         {!isSeller && (
                           <td style={{ fontSize: 12 }}>
                             {product.vendor_id ? `Vendor #${product.vendor_id}` : product.supplier_id === 0 ? 'Admin' : `Supplier #${product.supplier_id}`}

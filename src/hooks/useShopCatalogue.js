@@ -185,8 +185,10 @@ export function useShopCatalogue({
 
 export function useShopSections(categories = [], enabled = true) {
   const [deals, setDeals] = useState([]);
+  const [featured, setFeatured] = useState([]);
   const [arrivals, setArrivals] = useState([]);
   const [loading, setLoading] = useState(Boolean(enabled));
+  const [error, setError] = useState("");
   const abortRef = useRef(null);
 
   useEffect(() => {
@@ -199,8 +201,12 @@ export function useShopSections(categories = [], enabled = true) {
     (async () => {
       setLoading(true);
       try {
-        const [dealsRes, arrivalsRes] = await Promise.all([
+        const [dealsRes, featuredRes, arrivalsRes] = await Promise.all([
           fetch("/api/shop-material-options?section=deals&limit=6&sort=featured", {
+            signal: controller.signal,
+            cache: "default",
+          }).then(parseJson),
+          fetch("/api/shop-material-options?section=featured&limit=12&sort=featured", {
             signal: controller.signal,
             cache: "default",
           }).then(parseJson),
@@ -215,6 +221,11 @@ export function useShopSections(categories = [], enabled = true) {
             .map((product) => toStorefrontProduct(product, categories))
             .filter(Boolean),
         );
+        setFeatured(
+          (featuredRes?.data?.products || [])
+            .map((product) => toStorefrontProduct(product, categories))
+            .filter(Boolean),
+        );
         setArrivals(
           (arrivalsRes?.data?.products || [])
             .map((product) => toStorefrontProduct(product, categories))
@@ -223,7 +234,9 @@ export function useShopSections(categories = [], enabled = true) {
       } catch (err) {
         if (err?.name === "AbortError" || cancelled) return;
         setDeals([]);
+        setFeatured([]);
         setArrivals([]);
+        setError("Featured products could not be loaded.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -235,5 +248,5 @@ export function useShopSections(categories = [], enabled = true) {
     };
   }, [categories, enabled]);
 
-  return { deals, arrivals, loading };
+  return { deals, featured, arrivals, loading, error };
 }

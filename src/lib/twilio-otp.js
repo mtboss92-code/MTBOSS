@@ -254,7 +254,7 @@ export async function assertAndRecordOtpVerifyAttempt({ mobileDigits, ip }) {
  */
 export async function sendTwilioOtp(e164Phone) {
   if (isOtpDevMode()) {
-    console.log(`\n[DEV MODE] OTP for ${e164Phone}: ${DEV_FIXED_OTP} (Twilio skipped)\n`);
+    console.info('[twilio-otp] Development delivery bypass is active; no code was logged.');
     return { sid: null, status: 'dev', to: e164Phone };
   }
 

@@ -153,8 +153,8 @@ export default function ServiceProviderSignupPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Unable to send OTP');
-      if (data.dev_otp) setRegistrationOtp(data.dev_otp);
-      setOtpMessage(data.dev_otp ? `Development OTP: ${data.dev_otp}` : 'OTP sent to your email.');
+      setRegistrationOtp('');
+      setOtpMessage('OTP sent to your email.');
     } catch (sendError) {
       setError(sendError.message || 'Unable to send OTP');
     } finally {

@@ -1,130 +1,121 @@
 import { NextResponse } from 'next/server';
-import pool from '@/lib/db';
 import bcrypt from 'bcryptjs';
+import pool from '@/lib/db';
+import { isValidEmail } from '@/lib/validation';
+import { isAdminEmail } from '@/lib/admin-email';
 import { verifyOtp, PASSWORD_RESET_OTP_MAX_ATTEMPTS } from '@/lib/otp';
 
 export const runtime = 'nodejs';
 
-// POST — verify OTP + reset password in one step
+const INVALID_CODE = 'Invalid or expired verification code. Please request a new one.';
+const ALLOWED_ACCOUNT_TYPES = new Set(['user', 'vendor', 'contractor', 'supplier', 'agent', 'franchise']);
+
+function response(success, message, status = 200) {
+  return NextResponse.json({ success, message }, { status });
+}
+
 export async function POST(req) {
+  let client;
   try {
-    const { email, user_type, otp, new_password } = await req.json();
+    const body = await req.json();
+    const normalizedEmail = String(body?.email || '').trim().toLowerCase();
+    const accountType = String(body?.user_type || 'user').trim().toLowerCase();
+    const submittedOtp = String(body?.otp || '').trim();
+    const newPassword = String(body?.new_password || '');
 
-    if (!email || !user_type || !otp || !new_password) {
-      return NextResponse.json({ success: false, error: 'All fields are required' }, { status: 400 });
+    if (!isValidEmail(normalizedEmail) || !/^\d{6}$/.test(submittedOtp) || !newPassword) {
+      return response(false, 'Email, six-digit verification code and new password are required.', 400);
     }
-    if (!['user', 'supplier', 'vendor', 'agent', 'franchise'].includes(user_type)) {
-      return NextResponse.json({ success: false, error: 'Invalid user type' }, { status: 400 });
-    }
-    const normalizedEmail = String(email).trim().toLowerCase();
-    if (new_password.length < 6) {
-      return NextResponse.json({ success: false, error: 'Password must be at least 6 characters' }, { status: 400 });
+    if (!ALLOWED_ACCOUNT_TYPES.has(accountType)) return response(false, 'Invalid account type.', 400);
+    if (isAdminEmail(normalizedEmail)) return response(false, INVALID_CODE, 400);
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      return response(false, 'Password must be between 8 and 128 characters.', 400);
     }
 
-    const otpRes = await pool.query(
-      `SELECT id, otp, otp_hash, COALESCE(attempts, 0) AS attempts
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const otpResult = await client.query(
+      `SELECT id, otp_hash, attempts, expires_at
        FROM password_reset_otps
-       WHERE email = $1 AND user_type = $2
-         AND used = FALSE AND expires_at > NOW()
+       WHERE email = $1 AND user_type = $2 AND used = FALSE AND delivery_confirmed = TRUE
        ORDER BY created_at DESC
-       LIMIT 1`,
-      [normalizedEmail, user_type]
+       LIMIT 1
+       FOR UPDATE`,
+      [normalizedEmail, accountType],
     );
-
-    if (otpRes.rows.length === 0) {
-      return NextResponse.json({ success: false, error: 'Invalid or expired OTP. Please request a new one.' }, { status: 400 });
+    const otpRow = otpResult.rows[0];
+    if (!otpRow || new Date(otpRow.expires_at).getTime() <= Date.now()) {
+      if (otpRow) await client.query(`UPDATE password_reset_otps SET used = TRUE, used_at = NOW() WHERE id = $1`, [otpRow.id]);
+      await client.query('COMMIT');
+      return response(false, INVALID_CODE, 400);
     }
 
-    const otpRow = otpRes.rows[0];
-    if (Number(otpRow.attempts) >= PASSWORD_RESET_OTP_MAX_ATTEMPTS) {
-      await pool.query(`UPDATE password_reset_otps SET used = TRUE WHERE id = $1`, [otpRow.id]);
-      return NextResponse.json({ success: false, error: 'Too many invalid attempts. Please request a new OTP.' }, { status: 429 });
+    if (Number(otpRow.attempts || 0) >= PASSWORD_RESET_OTP_MAX_ATTEMPTS) {
+      await client.query(`UPDATE password_reset_otps SET used = TRUE, used_at = NOW() WHERE id = $1`, [otpRow.id]);
+      await client.query('COMMIT');
+      return response(false, 'Too many invalid attempts. Please request a new verification code.', 429);
     }
 
-    const submittedOtp = otp.trim();
-    const matchesHashedOtp = otpRow.otp_hash ? verifyOtp(submittedOtp, otpRow.otp_hash) : false;
-    const matchesLegacyOtp = otpRow.otp
-      ? submittedOtp === String(otpRow.otp).trim()
-      : false;
-
-    if (!matchesHashedOtp && !matchesLegacyOtp) {
-      const attempts = Number(otpRow.attempts) + 1;
-      await pool.query(`UPDATE password_reset_otps SET attempts = $1 WHERE id = $2`, [attempts, otpRow.id]);
-      return NextResponse.json({
-        success: false,
-        error: 'Invalid or expired OTP. Please request a new one.',
-        attempts_remaining: Math.max(PASSWORD_RESET_OTP_MAX_ATTEMPTS - attempts, 0),
-      }, { status: 400 });
+    if (!verifyOtp(submittedOtp, otpRow.otp_hash)) {
+      const updated = await client.query(
+        `UPDATE password_reset_otps
+         SET attempts = attempts + 1,
+             used = CASE WHEN attempts + 1 >= $2 THEN TRUE ELSE used END,
+             used_at = CASE WHEN attempts + 1 >= $2 THEN NOW() ELSE used_at END
+         WHERE id = $1
+         RETURNING attempts`,
+        [otpRow.id, PASSWORD_RESET_OTP_MAX_ATTEMPTS],
+      );
+      await client.query('COMMIT');
+      const exhausted = Number(updated.rows[0]?.attempts || 0) >= PASSWORD_RESET_OTP_MAX_ATTEMPTS;
+      return response(false, exhausted ? 'Too many invalid attempts. Please request a new verification code.' : INVALID_CODE, exhausted ? 429 : 400);
     }
 
-    // Update password based on user type
-    if (user_type === 'supplier') {
-      await pool.query(
-        `UPDATE suppliers SET password_hash = crypt($1, gen_salt('bf')), updated_at = NOW() WHERE LOWER(TRIM(email)) = $2`,
-        [new_password, normalizedEmail]
+    // Consume the OTP and change the password in the same transaction. The
+    // row lock ensures two concurrent requests cannot reuse the same code.
+    await client.query(`UPDATE password_reset_otps SET used = TRUE, used_at = NOW() WHERE id = $1`, [otpRow.id]);
+    let updatedUser;
+    if (accountType === 'user') {
+      updatedUser = await client.query(
+        `UPDATE users SET password = $1, updated_at = NOW() WHERE LOWER(TRIM(email)) = $2 RETURNING id`,
+        [passwordHash, normalizedEmail],
+      );
+    } else if (accountType === 'vendor' || accountType === 'contractor') {
+      updatedUser = await client.query(
+        `UPDATE vendors SET password_hash = $1, updated_at = NOW() WHERE LOWER(TRIM(email)) = $2 RETURNING id`,
+        [passwordHash, normalizedEmail],
+      );
+    } else if (accountType === 'supplier') {
+      updatedUser = await client.query(
+        `UPDATE suppliers SET password_hash = $1, updated_at = NOW() WHERE LOWER(TRIM(email)) = $2 RETURNING id`,
+        [passwordHash, normalizedEmail],
+      );
+    } else if (accountType === 'agent') {
+      updatedUser = await client.query(
+        `UPDATE agents SET password_hash = $1, must_change_password = FALSE,
+           auth_version = COALESCE(auth_version, 0) + 1, updated_at = NOW()
+         WHERE LOWER(TRIM(email)) = $2 AND status = 'Approved' AND login_enabled = TRUE RETURNING id`,
+        [passwordHash, normalizedEmail],
       );
     } else {
-      const hash = await bcrypt.hash(new_password, 10);
-      if (user_type === 'vendor' || user_type === 'contractor') {
-        // vendors/contractors use password_hash column in vendors table
-        await pool.query(
-          `UPDATE vendors SET password_hash = $1, updated_at = NOW() WHERE LOWER(TRIM(email)) = $2`,
-          [hash, normalizedEmail]
-        );
-        // Also update users table if user account exists
-        await pool.query(
-          `UPDATE users SET password = $1, updated_at = NOW() WHERE LOWER(TRIM(email)) = $2`,
-          [hash, normalizedEmail]
-        ).catch(() => {});
-      } else if (user_type === 'agent') {
-        const result = await pool.query(
-          `UPDATE agents
-             SET password_hash = $1,
-                 must_change_password = FALSE,
-                 auth_version = COALESCE(auth_version, 0) + 1,
-                 updated_at = NOW()
-           WHERE LOWER(TRIM(email)) = $2
-             AND status = 'Approved'
-             AND login_enabled = TRUE
-           RETURNING id`,
-          [hash, normalizedEmail]
-        );
-        if (!result.rows[0]) {
-          return NextResponse.json({ success: false, error: 'Agent login is not active for this email.' }, { status: 400 });
-        }
-      } else if (user_type === 'franchise') {
-        const result = await pool.query(
-          `UPDATE franchises
-             SET password_hash = $1,
-                 updated_at = NOW()
-           WHERE LOWER(TRIM(email)) = $2
-             AND status = 'Approved'
-             AND login_enabled = TRUE
-           RETURNING id`,
-          [hash, normalizedEmail]
-        );
-        if (!result.rows[0]) {
-          return NextResponse.json({ success: false, error: 'Franchise login is not active for this email.' }, { status: 400 });
-        }
-      } else {
-        // users table uses 'password' column (not password_hash)
-        await pool.query(
-          `UPDATE users SET password = $1 WHERE LOWER(TRIM(email)) = $2`,
-          [hash, normalizedEmail]
-        );
-      }
+      updatedUser = await client.query(
+        `UPDATE franchises SET password_hash = $1, updated_at = NOW()
+         WHERE LOWER(TRIM(email)) = $2 AND status = 'Approved' AND login_enabled = TRUE RETURNING id`,
+        [passwordHash, normalizedEmail],
+      );
     }
-
-    // Mark OTP as used
-    await pool.query(
-      `UPDATE password_reset_otps SET used = TRUE WHERE id = $1`,
-      [otpRow.id]
-    );
-
-    return NextResponse.json({ success: true, message: 'Password reset successfully. You can now log in.' });
-
-  } catch (err) {
-    console.error('Reset password error:', err);
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
+    if (!updatedUser.rows[0]) {
+      await client.query('ROLLBACK');
+      return response(false, INVALID_CODE, 400);
+    }
+    await client.query('COMMIT');
+    return response(true, 'Password reset successfully. You can now log in.');
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('[password-reset] Verification failed.', { code: String(error?.code || 'INTERNAL_ERROR').slice(0, 40) });
+    return response(false, 'Unable to reset the password. Please try again later.', 500);
+  } finally {
+    client?.release();
   }
 }

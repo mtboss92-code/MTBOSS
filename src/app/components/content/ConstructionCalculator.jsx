@@ -666,7 +666,6 @@ export default function ConstructionCalculator({ initialIsLoggedIn = false }) {
   const [otp, setOtp] = useState('');
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteMsg, setQuoteMsg] = useState('');
-  const [devOtp, setDevOtp] = useState('');
   const [rateOverrides, setRateOverrides] = useState({ useRealRates: false, overrides: [] });
 
   useEffect(() => {
@@ -997,7 +996,6 @@ export default function ConstructionCalculator({ initialIsLoggedIn = false }) {
     setQuoteStep('details');
     setQuoteMsg('');
     setOtp('');
-    setDevOtp('');
     setSiteImage(null);
   };
 
@@ -1009,7 +1007,6 @@ export default function ConstructionCalculator({ initialIsLoggedIn = false }) {
     e?.preventDefault?.();
     setQuoteLoading(true);
     setQuoteMsg('');
-    setDevOtp('');
     try {
       const phoneRegex = /^[6-9]\d{9}$/;
       if (!quoteForm.phone || !phoneRegex.test(quoteForm.phone)) {
@@ -1034,7 +1031,6 @@ export default function ConstructionCalculator({ initialIsLoggedIn = false }) {
       setQuoteId(data.quote_id);
       setQuoteStep('otp');
       setQuoteMsg(data.message || 'OTP sent. Verify to download the report.');
-      if (data.dev_otp) setDevOtp(data.dev_otp);
     } catch (error) {
       setQuoteMsg(error.message);
     } finally {
@@ -2018,11 +2014,6 @@ export default function ConstructionCalculator({ initialIsLoggedIn = false }) {
                     placeholder="Enter OTP"
                   />
                 </div>
-                {devOtp && (
-                  <div className="boq-quote-msg">
-                    Dev OTP: <strong>{devOtp}</strong>
-                  </div>
-                )}
                 {quoteMsg && <div className="boq-quote-msg">{quoteMsg}</div>}
                 <button className="boq-action primary" type="submit" disabled={quoteLoading || otp.length !== 6}>
                   <ShieldCheck size={16} /> {quoteLoading ? 'Verifying...' : 'Verify & Unlock Download'}

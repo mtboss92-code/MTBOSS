@@ -105,7 +105,6 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       message: 'OTP sent to Aadhaar-linked mobile number.',
-      ...(allowFakeOtp && process.env.NODE_ENV !== 'production' ? { dev_otp: devOtp } : {}),
     });
   } catch (err) {
     console.error('Send OTP error:', err);

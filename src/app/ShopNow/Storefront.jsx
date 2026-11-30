@@ -1227,7 +1227,7 @@ export default function Storefront({ categories, products, offers = [], content,
   });
 
   const homepageMode = !listingEnabled;
-  const { deals, arrivals } = useShopSections(
+  const { deals, featured, arrivals, loading: sectionsLoading, error: sectionsError } = useShopSections(
     categories,
     homepageMode && !loading && isMobileViewport === false,
   );
@@ -1779,6 +1779,41 @@ export default function Storefront({ categories, products, offers = [], content,
                     shippingSettings={shippingSettings}
                   />
                 </section>
+              )}
+
+              {featured.length > 0 && (
+                <section className="store-section" aria-labelledby="store-featured-products-heading">
+                  <div className="store-section-heading">
+                    <div>
+                      <span className="store-section-kicker">HANDPICKED FOR YOU</span>
+                      <h2 id="store-featured-products-heading">Featured Products</h2>
+                    </div>
+                    <span className="store-section-note">Admin-selected products</span>
+                  </div>
+                  <ProductCarousel
+                    products={featured}
+                    sectionId="featured-products"
+                    cart={cart}
+                    canAdd={cart.length < 20}
+                    onAdd={onAdd}
+                    onChangeQty={onChangeQty}
+                    onQuote={onQuote}
+                    onBuy={onBuy}
+                    selectedCity={selectedCity}
+                    promotions={promotions}
+                    shippingSettings={shippingSettings}
+                  />
+                </section>
+              )}
+
+              {sectionsLoading && !deals.length && !featured.length && !arrivals.length && (
+                <section className="store-section" aria-label="Loading product sections" aria-busy="true">
+                  <div className="store-section-heading"><div><span className="store-section-kicker">SHOP NOW</span><h2>Loading products…</h2></div></div>
+                  <div className="store-product-carousel" aria-hidden="true"><div className="store-product-carousel-track">{[1, 2, 3, 4].map((item) => <div className="store-product-carousel-item" key={item}><div className="store-product-card animate-pulse" style={{ minHeight: 300 }} /></div>)}</div></div>
+                </section>
+              )}
+              {sectionsError && !featured.length && (
+                <p className="store-empty" role="status">{sectionsError}</p>
               )}
 
               {arrivals.length > 0 && (

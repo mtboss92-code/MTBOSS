@@ -19,9 +19,9 @@ export default function ForgotPasswordForm({ userType, loginHref, accentColor, a
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState(''); // success/info messages
-  const [devOtp, setDevOtp] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
   const otpRefs = useRef([]);
+  const effectiveUserType = allowAccountTypeSelection ? selectedUserType : userType;
 
   useEffect(() => {
     const html = document.documentElement;
@@ -48,21 +48,16 @@ export default function ForgotPasswordForm({ userType, loginHref, accentColor, a
       const res = await fetch('/api/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), user_type: selectedUserType }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), user_type: effectiveUserType }),
       });
       const data = await res.json();
       if (data.success) {
+        setOtp(['', '', '', '', '', '']);
         setStep(2);
         setResendCooldown(60);
-        if (data.dev_otp) {
-          setDevOtp(data.dev_otp);
-          // Auto-fill OTP boxes when shown on screen
-          setOtp(data.dev_otp.split(''));
-        } else {
-          setInfo('OTP sent! Check your email inbox (also check spam).');
-        }
+        setInfo(data.message || 'Check your email inbox for the verification code.');
       } else {
-        setError(data.error || 'Failed to send OTP');
+        setError(data.message || data.error || 'Failed to send verification code');
       }
     } catch { setError('An error occurred. Please try again.'); }
     finally { setLoading(false); }
@@ -103,17 +98,17 @@ export default function ForgotPasswordForm({ userType, loginHref, accentColor, a
       const res = await fetch('/api/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), user_type: selectedUserType, otp: otpString, new_password: newPassword }),
+        body: JSON.stringify({ email: email.trim(), user_type: effectiveUserType, otp: otpString, new_password: newPassword }),
       });
       const data = await res.json();
       if (data.success) {
         setDone(true);
         const destination = allowAccountTypeSelection
-          ? selectedUserType === 'vendor' ? '/vendor/login' : selectedUserType === 'supplier' ? '/supplier/login' : selectedUserType === 'agent' ? '/agent/login' : selectedUserType === 'franchise' ? '/franchise/login' : '/login'
+          ? effectiveUserType === 'vendor' ? '/vendor/login' : effectiveUserType === 'contractor' ? '/contractor/login' : effectiveUserType === 'supplier' ? '/supplier/login' : effectiveUserType === 'agent' ? '/agent/login' : effectiveUserType === 'franchise' ? '/franchise/login' : '/login'
           : loginHref;
         setTimeout(() => router.push(destination), 3000);
       } else {
-        setError(data.error || 'Failed to reset password');
+        setError(data.message || data.error || 'Failed to reset password');
       }
     } catch { setError('An error occurred. Please try again.'); }
     finally { setLoading(false); }
@@ -188,22 +183,7 @@ export default function ForgotPasswordForm({ userType, loginHref, accentColor, a
               </div>
             )}
 
-            {/* Show OTP on screen when email not configured */}
-            {devOtp && step === 2 && (
-              <div style={{ padding: '1rem 1.25rem', background: dark ? '#1a2a0a' : '#f0fdf4', border: `2px solid ${accentColor}`, borderRadius: 10, marginBottom: '1.25rem' }}>
-                <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: accentColor, marginBottom: '0.5rem' }}>
-                  📧 Email not configured — Your OTP is:
-                </div>
-                <div style={{ fontSize: '2.25rem', fontWeight: 900, letterSpacing: '0.3em', color: text, textAlign: 'center', padding: '0.5rem 0' }}>
-                  {devOtp}
-                </div>
-                <div style={{ fontSize: '0.75rem', color: muted, textAlign: 'center', marginTop: '0.25rem' }}>
-                  OTP auto-filled below — just set your new password
-                </div>
-              </div>
-            )}
-
-            {info && !devOtp && (
+            {info && (
               <div style={{ padding: '0.75rem 1rem', background: dark ? '#0a2a14' : '#f0fdf4', border: `1px solid ${dark ? '#16a34a44' : '#86efac'}`, borderRadius: 8, color: dark ? '#4ade80' : '#15803d', fontSize: '0.875rem', marginBottom: '1.25rem', display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontWeight: 600 }}>
                 ✅ {info}
               </div>
@@ -222,6 +202,7 @@ export default function ForgotPasswordForm({ userType, loginHref, accentColor, a
                     >
                       <option value="user">Customer</option>
                       <option value="vendor">Vendor</option>
+                      <option value="contractor">Service Provider / Contractor</option>
                       <option value="supplier">Supplier</option>
                       <option value="agent">Agent</option>
                       <option value="franchise">Franchise</option>

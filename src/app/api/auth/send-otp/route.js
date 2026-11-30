@@ -47,9 +47,7 @@ export async function POST(req) {
     const isDev = isOtpDevMode();
     return NextResponse.json({
       success: true,
-      message: isDev
-        ? `Dev OTP ready. Use 123456 to verify (no SMS sent). Valid for ${OTP_VALID_MINUTES} minutes.`
-        : 'OTP sent successfully',
+      message: isDev ? 'Development OTP delivery bypass is active.' : 'OTP sent successfully',
       phone: parsed.e164,
       resend_after_seconds: RESEND_COOLDOWN_SECONDS,
       valid_for_minutes: OTP_VALID_MINUTES,

@@ -41,6 +41,7 @@ const ensureTable = createInitializationGuard(async () => {
       brand VARCHAR(120),
       compare_at_price NUMERIC(10,2),
       is_featured_deal BOOLEAN DEFAULT FALSE,
+      is_featured BOOLEAN DEFAULT FALSE,
       images JSONB DEFAULT '[]'::jsonb,
       specifications JSONB DEFAULT '{}'::jsonb,
       bulk_pricing JSONB DEFAULT '[]'::jsonb,
@@ -57,6 +58,7 @@ const ensureTable = createInitializationGuard(async () => {
     ADD COLUMN IF NOT EXISTS quote_price_range VARCHAR(100),
     ADD COLUMN IF NOT EXISTS compare_at_price NUMERIC(10,2),
     ADD COLUMN IF NOT EXISTS is_featured_deal BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT FALSE,
     ADD COLUMN IF NOT EXISTS images JSONB DEFAULT '[]'::jsonb,
     ADD COLUMN IF NOT EXISTS specifications JSONB DEFAULT '{}'::jsonb,
     ADD COLUMN IF NOT EXISTS bulk_pricing JSONB DEFAULT '[]'::jsonb,
@@ -75,7 +77,7 @@ const LIST_SELECT = `
     m.supplier_id, m.vendor_id, m.name, m.quote_price_range, m.price,
     m.mrp, m.discount_percent, m.gst_percent, m.is_tax_inclusive, m.unit, m.quantity,
     m.stock_status, m.has_variants, m.image_url, m.category, m.subcategory,
-    m.brand, m.compare_at_price, m.is_featured_deal,
+    m.brand, m.compare_at_price, m.is_featured_deal, m.is_featured,
     CASE
       WHEN jsonb_typeof(m.images) = 'array' AND jsonb_array_length(m.images) > 0
         THEN jsonb_build_array(m.images->0)

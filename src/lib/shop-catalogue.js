@@ -184,6 +184,9 @@ export function buildShopListFilters(searchParams, options = {}) {
   if (section === 'deals') {
     where.push(`m.is_featured_deal = TRUE`);
   }
+  if (section === 'featured') {
+    where.push(`m.is_featured = TRUE`);
+  }
 
   if (!exclude.has('price')) {
     if (Number.isFinite(minPrice)) {
@@ -212,7 +215,9 @@ export function buildShopListFilters(searchParams, options = {}) {
     orderBy = `m.created_at DESC NULLS LAST, m.id DESC`;
   } else if (sort === 'name') {
     orderBy = `m.name ASC, m.id ASC`;
-  } else if (sort === 'featured' || section === 'featured') {
+  } else if (section === 'featured') {
+    orderBy = `m.is_featured DESC, m.created_at DESC NULLS LAST, m.id DESC`;
+  } else if (sort === 'featured') {
     orderBy = `m.is_featured_deal DESC, m.created_at DESC NULLS LAST, m.id DESC`;
   } else if (search) {
     orderBy = `

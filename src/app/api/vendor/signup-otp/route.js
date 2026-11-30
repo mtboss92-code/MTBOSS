@@ -51,7 +51,7 @@ export async function POST(req) {
       && (process.env.SMTP_USER || process.env.EMAIL_USER)
       && (process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.EMAIL_PASSWORD)
     );
-    if (!smtpConfigured && process.env.NODE_ENV === 'production') {
+    if (!smtpConfigured) {
       await pool.query(`UPDATE vendor_signup_otps SET used = TRUE WHERE email = $1 AND used = FALSE`, [normalizedEmail]);
       return NextResponse.json({ success: false, error: 'Email service is not configured.' }, { status: 503 });
     }
@@ -71,7 +71,6 @@ export async function POST(req) {
     return NextResponse.json({
       success: true,
       message: 'Registration OTP sent.',
-      ...(!smtpConfigured && process.env.NODE_ENV !== 'production' ? { dev_otp: otp } : {}),
     });
   } catch (error) {
     console.error('Vendor signup OTP error:', error);

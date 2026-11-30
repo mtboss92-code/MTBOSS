@@ -32,6 +32,7 @@ const ensureTable = createInitializationGuard(async () => {
     brand VARCHAR(120),
     compare_at_price NUMERIC(10,2),
     is_featured_deal BOOLEAN DEFAULT FALSE,
+    is_featured BOOLEAN DEFAULT FALSE,
     images JSONB DEFAULT '[]'::jsonb,
     specifications JSONB DEFAULT '{}'::jsonb,
     bulk_pricing JSONB DEFAULT '[]'::jsonb,
@@ -47,6 +48,7 @@ const ensureTable = createInitializationGuard(async () => {
     ADD COLUMN IF NOT EXISTS quote_price_range VARCHAR(100),
     ADD COLUMN IF NOT EXISTS compare_at_price NUMERIC(10,2),
     ADD COLUMN IF NOT EXISTS is_featured_deal BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT FALSE,
     ADD COLUMN IF NOT EXISTS images JSONB DEFAULT '[]'::jsonb,
     ADD COLUMN IF NOT EXISTS specifications JSONB DEFAULT '{}'::jsonb,
     ADD COLUMN IF NOT EXISTS bulk_pricing JSONB DEFAULT '[]'::jsonb,
@@ -300,6 +302,14 @@ async function validProduct(body, { allowUnassigned = false } = {}) {
     .replace(/^-+|-+$/g, '')
     .slice(0, 255);
 
+  const isFeatured = body.is_featured === true;
+  if (isFeatured && (
+    !isAvailable || productStatus !== 'active' ||
+    String(specifications.__approval__?.status || 'approved').toLowerCase() !== 'approved'
+  )) {
+    return { error: 'Only approved, active products can be featured' };
+  }
+
   return {
     value: {
       name,
@@ -337,6 +347,8 @@ async function validProduct(body, { allowUnassigned = false } = {}) {
       image_url: String(body.image_url || images[0] || '').trim().slice(0, 1000),
       images: images.map((url) => String(url).trim()).filter(Boolean),
       is_featured_deal: body.is_featured_deal === true,
+      // This flag is accepted only through this admin-protected route.
+      is_featured: isFeatured,
       specifications,
       bulk_pricing: bulkPricing.map((tier) => ({ min_quantity: Number(tier.min_quantity), price: Number(tier.price) })).sort((a, b) => a.min_quantity - b.min_quantity),
       available_cities: [...new Set(availableCities.map((city) => String(city).trim()).filter(Boolean))],
@@ -365,7 +377,7 @@ export async function GET(req) {
     if (id) {
       const one = await pool.query(
         `SELECT id, supplier_id, vendor_id, name, description, quote_price_range, price, unit,
-          quantity, image_url, category, subcategory, brand, compare_at_price, is_featured_deal,
+          quantity, image_url, category, subcategory, brand, compare_at_price, is_featured_deal, is_featured,
           images, specifications, bulk_pricing, available_cities, is_available, quality_tier,
           COALESCE(faqs, '[]'::jsonb) AS faqs, returns_policy, COALESCE(highlights, '[]'::jsonb) AS highlights,
           product_code, sku, barcode, barcode_type, mpn, variant_id, keywords, product_url_slug,
@@ -499,7 +511,7 @@ export async function GET(req) {
     const total = countRes.rows[0]?.total || 0;
 
     const selectList = `id, supplier_id, vendor_id, name, description, quote_price_range, price, unit, quantity, image_url,
-      images, specifications, category, subcategory, brand, compare_at_price, is_featured_deal, is_available, quality_tier,
+      images, specifications, category, subcategory, brand, compare_at_price, is_featured_deal, is_featured, is_available, quality_tier,
       product_code, sku, barcode, barcode_type, mpn, variant_id, keywords, product_url_slug,
       mrp, discount_percent, discount_amount, gst_percent, is_tax_inclusive, currency,
       weight, dimensions, measurement_unit, low_stock_threshold, stock_status, has_variants,
@@ -578,7 +590,7 @@ export async function POST(req) {
         returns_policy, highlights, product_code, sku, barcode, barcode_type, mpn, variant_id,
         keywords, product_url_slug, extraction_notes, http_status, mrp, discount_percent,
         discount_amount, gst_percent, is_tax_inclusive, currency, weight, weight_unit,
-        dimensions, measurement_unit, low_stock_threshold, stock_status, has_variants, status
+        dimensions, measurement_unit, low_stock_threshold, stock_status, has_variants, status, is_featured
       ) VALUES (
         0, NULL, $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11, $12, $13::jsonb,
@@ -586,7 +598,7 @@ export async function POST(req) {
         $20, $21::jsonb, $22, $23, $24, $25, $26, $27,
         $28, $29, $30, $31, $32, $33,
         $34, $35, $36, $37, $38, $39,
-        $40, $41, $42, $43, $44, $45
+        $40, $41, $42, $43, $44, $45, $46
       ) RETURNING *
     `;
 
@@ -597,7 +609,7 @@ export async function POST(req) {
       p.returns_policy, JSON.stringify(p.highlights), productCode, sku, barcode, p.barcode_type, p.mpn, p.variant_id,
       p.keywords, p.product_url_slug || `${sku.toLowerCase()}-${Date.now()}`, p.extraction_notes, p.http_status, p.mrp, p.discount_percent,
       p.discount_amount, p.gst_percent, p.is_tax_inclusive, p.currency, p.weight, p.weight_unit,
-      p.dimensions, p.measurement_unit, p.low_stock_threshold, p.stock_status, p.has_variants, p.status,
+      p.dimensions, p.measurement_unit, p.low_stock_threshold, p.stock_status, p.has_variants, p.status, p.is_featured,
     ];
 
     const result = await client.query(insertSql, values);
@@ -693,6 +705,38 @@ export async function PUT(req) {
       if (!toggled.rows.length) return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
       if (globalThis.__shopProductCache) globalThis.__shopProductCache.clear();
       return NextResponse.json({ success: true, data: toggled.rows[0] });
+    }
+
+    // Quick Action: Feature / unfeature a product. Eligibility is checked
+    // server-side so a hidden, rejected, archived, or pending product cannot
+    // be promoted through a forged request.
+    if (body.action === 'toggle_featured') {
+      if (typeof body.is_featured !== 'boolean') {
+        return NextResponse.json({ success: false, error: 'Featured value must be true or false' }, { status: 400 });
+      }
+      const toggled = await client.query(
+        `UPDATE supplier_materials
+         SET is_featured = $1, updated_at = NOW()
+         WHERE id = $2 AND is_deleted = FALSE
+           AND ($1 = FALSE OR (
+             is_available = TRUE
+             AND COALESCE(status, 'active') = 'active'
+             AND COALESCE(specifications->'__approval__'->>'status', 'approved') = 'approved'
+           ))
+         RETURNING *`,
+        [body.is_featured, id],
+      );
+      if (!toggled.rows.length) {
+        return NextResponse.json({ success: false, error: body.is_featured ? 'Only approved, active products can be featured' : 'Product not found' }, { status: 400 });
+      }
+      await recordProductAuditLog({
+        clientOrPool: client, productId: id, action: 'feature',
+        newValues: { is_featured: body.is_featured }, userId: adminUser.id,
+        userRole: 'admin', userName: adminUser.name || 'Admin',
+        notes: body.is_featured ? 'Product added to Featured Products' : 'Product removed from Featured Products',
+      });
+      if (globalThis.__shopProductCache) globalThis.__shopProductCache.clear();
+      return NextResponse.json({ success: true, data: toggled.rows[0], message: body.is_featured ? 'Product featured' : 'Product removed from featured products' });
     }
 
     // Quick Action: Approve Product
@@ -902,8 +946,8 @@ export async function PUT(req) {
         http_status = $30, mrp = $31, discount_percent = $32, discount_amount = $33, gst_percent = $34,
         is_tax_inclusive = $35, currency = $36, weight = $37, weight_unit = $38, dimensions = $39,
         measurement_unit = $40, low_stock_threshold = $41, stock_status = $42, has_variants = $43,
-        status = $44, is_archived = $45, updated_at = NOW()
-      WHERE id = $46
+        status = $44, is_archived = $45, is_featured = $46, updated_at = NOW()
+      WHERE id = $47
       RETURNING *
     `;
 
@@ -916,7 +960,7 @@ export async function PUT(req) {
       p.http_status, p.mrp, p.discount_percent, p.discount_amount, p.gst_percent,
       p.is_tax_inclusive, p.currency, p.weight, p.weight_unit, p.dimensions,
       p.measurement_unit, p.low_stock_threshold, p.stock_status, p.has_variants,
-      p.status, p.is_archived, id,
+      p.status, p.is_archived, p.is_featured, id,
     ];
 
     const result = await client.query(updateSql, values);

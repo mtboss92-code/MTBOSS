@@ -8,6 +8,16 @@ export function isSmtpConfigured() {
   return Boolean(host && user && pass);
 }
 
+export function validateSmtpConfiguration() {
+  const host = String(process.env.SMTP_HOST || process.env.EMAIL_HOST || '').trim();
+  const port = Number.parseInt(process.env.SMTP_PORT || '587', 10);
+  const user = String(process.env.SMTP_USER || process.env.EMAIL_USER || '').trim();
+  const pass = String(process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.EMAIL_PASSWORD || '');
+  const from = String(process.env.SMTP_FROM || process.env.EMAIL_FROM || user).trim();
+  const valid = Boolean(host && user && pass && from && Number.isInteger(port) && port > 0 && port <= 65535);
+  return { valid, host, port, user, from };
+}
+
 async function sendSmtpMail({ to, subject, html, text, replyTo, attachments, from: brandedFrom }) {
   const host = process.env.SMTP_HOST || process.env.EMAIL_HOST;
   const port = parseInt(process.env.SMTP_PORT || '587', 10);
@@ -33,6 +43,7 @@ async function sendSmtpMail({ to, subject, html, text, replyTo, attachments, fro
       port: candidatePort,
       secure: candidatePort === 465,
       requireTLS: candidatePort !== 465,
+      name: process.env.SMTP_HELO_NAME || 'mtboss.in',
       // Prefer IPv4 for Gmail SMTP. Some local/hosting networks advertise an
       // IPv6 route that accepts DNS resolution but intermittently times out.
       family: Number.parseInt(process.env.SMTP_IP_FAMILY || '4', 10),

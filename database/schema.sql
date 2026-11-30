@@ -950,9 +950,12 @@ CREATE TABLE public.password_reset_otps (
     id integer NOT NULL,
     email character varying(255) NOT NULL,
     user_type character varying(20) NOT NULL,
-    otp character varying(6) NOT NULL,
+    otp_hash text,
+    attempts integer DEFAULT 0 NOT NULL,
+    delivery_confirmed boolean DEFAULT false NOT NULL,
     expires_at timestamp without time zone NOT NULL,
     used boolean DEFAULT false,
+    used_at timestamp with time zone,
     created_at timestamp without time zone DEFAULT now()
 );
 
@@ -1931,6 +1934,7 @@ CREATE TABLE public.supplier_materials (
     category character varying(255),
     compare_at_price numeric(10,2),
     is_featured_deal boolean DEFAULT false,
+    is_featured boolean DEFAULT false,
     is_available boolean DEFAULT true,
     created_at timestamp without time zone DEFAULT now(),
     updated_at timestamp without time zone DEFAULT now()
