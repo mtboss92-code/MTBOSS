@@ -6,7 +6,7 @@ import { projectBlank, INR } from '../shared';
 
 export default function PartyDetailScreen() {
   const {
-    isAgent, setScreen, isSupervisor, party, setProjectForm, openDeleteProjectModal, showProject,
+    isAgent, setScreen, isSupervisor, party, setPartyForm, setProjectForm, openDeleteProjectModal, showProject,
   } = usePm();
 
   return (
@@ -21,14 +21,27 @@ export default function PartyDetailScreen() {
                 {party.party.phone} &bull; {party.party.email || 'No email'} &bull; GST: {party.party.gst_no || '—'}
               </p>
             </div>
-            <button
-              onClick={() => {
-                setProjectForm({ ...projectBlank, party_id: String(party.party.id) });
-                setScreen('projectForm');
-              }}
-            >
-              + Add Project
-            </button>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                className="muted"
+                onClick={() => {
+                  setPartyForm(party.party);
+                  setScreen('partyForm');
+                }}
+              >
+                Edit Party
+              </button>
+              {!isAgent && (
+                <button
+                  onClick={() => {
+                    setProjectForm({ ...projectBlank, party_id: String(party.party.id) });
+                    setScreen('projectForm');
+                  }}
+                >
+                  + Add Project
+                </button>
+              )}
+            </div>
           </div>
 
           {(() => {
@@ -124,17 +137,15 @@ export default function PartyDetailScreen() {
                 </td>
                 <td className="actions" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
                   <button onClick={() => showProject(p.id)}>Overview</button>
-                  {!isAgent && (
-                    <button
-                      className="muted"
-                      onClick={() => {
-                        setProjectForm(p);
-                        setScreen('projectForm');
-                      }}
-                    >
-                      Edit
-                    </button>
-                  )}
+                  <button
+                    className="muted"
+                    onClick={() => {
+                      setProjectForm(p);
+                      setScreen('projectForm');
+                    }}
+                  >
+                    Edit
+                  </button>
                   {!isAgent && !isSupervisor && (
                     <button
                       className="danger"

@@ -208,9 +208,6 @@ export async function GET(req, { params }) {
 export async function PATCH(req, { params }) {
   const admin = await requirePmAccess(req);
   if (!admin) return unauthorized();
-  if (admin.role === 'agent') {
-    return NextResponse.json({ success: false, error: 'Unauthorized: Agents cannot edit parties' }, { status: 403 });
-  }
   try {
     await ensureProjectManagementSchema();
     const id = idOf(await params);
@@ -218,6 +215,19 @@ export async function PATCH(req, { params }) {
     const name = String(body.name || '').trim();
     if (!Number.isInteger(id) || !name) {
       return NextResponse.json({ success: false, error: 'Valid party name is required' }, { status: 400 });
+    }
+    if (admin.role === 'agent') {
+      const assigned = await pool.query(
+        `SELECT 1
+           FROM pm_projects p
+           JOIN pm_project_agents pa ON pa.project_id = p.id
+          WHERE p.party_id = $1 AND pa.agent_id = $2
+          LIMIT 1`,
+        [id, admin.id]
+      );
+      if (!assigned.rows.length) {
+        return NextResponse.json({ success: false, error: 'Unauthorized: Agent is not assigned to this party' }, { status: 403 });
+      }
     }
     const client = await pool.connect();
     try {

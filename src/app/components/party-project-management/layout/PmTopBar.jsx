@@ -16,13 +16,13 @@ export default function PmTopBar() {
       <style jsx>{pmStyles}</style>
       <div className="bar" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          {screen !== (isAgent ? 'projects' : 'parties') && (
+          {screen !== 'parties' && (
             <button
               className="muted"
               onClick={() => {
-                if (screen === 'project' && party && !isAgent) setScreen('party');
-                else if (screen === 'projectForm' && party && !isAgent) setScreen('party');
-                else setScreen(isAgent ? 'projects' : 'parties');
+                if (screen === 'project' && party) setScreen('party');
+                else if (screen === 'projectForm' && party) setScreen('party');
+                else setScreen('parties');
                 updateProjectUrl(null);
               }}
             >

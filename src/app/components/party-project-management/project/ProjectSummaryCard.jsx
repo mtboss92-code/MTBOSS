@@ -23,9 +23,8 @@ export default function ProjectSummaryCard() {
               Party: <b>{project.party_name}</b> &bull; Site: {project.site_address || 'No address'} &bull; Status: <b>{project.status}</b> &bull; Running: <b>{project.days_running || 0} days</b>
             </p>
           </div>
-          {!isAgent && (
-            <div style={{ display: 'flex', gap: 6 }}>
-              {!isSupervisor && (
+          <div style={{ display: 'flex', gap: 6 }}>
+              {!isAgent && !isSupervisor && (
                 <button onClick={() => setAssignAgentModal(true)}>+ Assign Agent</button>
               )}
               <button
@@ -37,7 +36,7 @@ export default function ProjectSummaryCard() {
               >
                 Edit Project
               </button>
-              {!isSupervisor && (
+              {!isAgent && !isSupervisor && (
                 <button
                   className="danger"
                   onClick={() => openDeleteProjectModal(project, party?.party?.name || project.party_name)}
@@ -45,8 +44,7 @@ export default function ProjectSummaryCard() {
                   Delete Project
                 </button>
               )}
-            </div>
-          )}
+          </div>
         </div>
 
         {/* Assigned Agents */}

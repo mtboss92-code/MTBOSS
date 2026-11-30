@@ -53,17 +53,15 @@ export default function PartiesScreen() {
                 <td style={{ color: '#dc2626', fontWeight: 600 }}>{INR(p.total_pending)}</td>
                 <td className="actions" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
                   <button onClick={() => showParty(p.id)}>View Party</button>
-                  {!isAgent && (
-                    <button
-                      className="muted"
-                      onClick={() => {
-                        setPartyForm(p);
-                        setScreen('partyForm');
-                      }}
-                    >
-                      Edit
-                    </button>
-                  )}
+                  <button
+                    className="muted"
+                    onClick={() => {
+                      setPartyForm(p);
+                      setScreen('partyForm');
+                    }}
+                  >
+                    Edit
+                  </button>
                   {!isAgent && (
                     <button className="danger" onClick={() => del('party', p.id)}>
                       Delete

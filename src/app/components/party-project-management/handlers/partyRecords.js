@@ -10,11 +10,11 @@ export function registerPartyRecords(ctx, h) {
     e.preventDefault();
     try {
       if (partyForm.id) {
-        await api(`/api/admin/project-management/parties/${partyForm.id}`, { method: 'PATCH', body: JSON.stringify(partyForm) });
+        const editedPartyId = partyForm.id;
+        await api(`/api/admin/project-management/parties/${editedPartyId}`, { method: 'PATCH', body: JSON.stringify(partyForm) });
         setMessage('Party updated');
         setPartyForm(partyBlank);
-        setScreen('parties');
-        loadParties();
+        await h.showParty(editedPartyId);
       } else {
         const res = await api('/api/admin/project-management/parties', { method: 'POST', body: JSON.stringify(partyForm) });
         setMessage(res.is_existing ? 'Existing party found. You can add a project here.' : 'Party created');

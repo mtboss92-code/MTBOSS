@@ -374,8 +374,8 @@ export async function PATCH(req, { params }) {
     try {
         await ensureProjectManagementPhase5Schema();
         const id = Number(paramId);
-        const values = valid(await req.json());
-        if (!Number.isInteger(id) || !values) {
+        const body = await req.json();
+        if (!Number.isInteger(id)) {
             return NextResponse.json({ success: false, error: 'Provide valid project details' }, { status: 400 });
         }
 
@@ -387,6 +387,29 @@ export async function PATCH(req, { params }) {
             if (!old) {
                 await client.query('ROLLBACK');
                 return NextResponse.json({ success: false, error: 'Project not found' }, { status: 404 });
+            }
+
+            // Agents may edit the assigned project's visible details, but cannot
+            // move it to another party or change hidden financial/benchmark data.
+            const isAgent = admin.role === 'agent';
+            const canEditPayments = (admin.specializations || []).includes('payments');
+            const effectiveBody = isAgent ? {
+                ...body,
+                party_id: old.party_id,
+                contract_value: canEditPayments ? body.contract_value : old.contract_value,
+                project_type: old.project_type,
+                floors: old.floors,
+                quality_tier: old.quality_tier,
+                city: old.city,
+                foundation_type: old.foundation_type,
+                include_in_benchmark: old.include_in_benchmark,
+                completed_date: old.completed_date,
+                progress_percent: old.progress_percent,
+            } : body;
+            const values = valid(effectiveBody);
+            if (!values) {
+                await client.query('ROLLBACK');
+                return NextResponse.json({ success: false, error: 'Provide valid project details' }, { status: 400 });
             }
 
             const result = await client.query(

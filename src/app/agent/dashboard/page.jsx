@@ -1678,7 +1678,13 @@ function AgentDashboardContent() {
 
         {activeTab === 'project-management' && agent?.has_project_management_access && (
           <section className="animate-fade-in">
-            <PartyProjectManagement initialScreen="projects" isDarkMode={dark} isAgent={true} agent={agent} />
+            <PartyProjectManagement
+              initialScreen="parties"
+              initialProjectId={searchParams.get('projectId')}
+              isDarkMode={dark}
+              isAgent={true}
+              agent={agent}
+            />
           </section>
         )}
 

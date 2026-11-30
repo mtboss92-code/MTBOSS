@@ -6,7 +6,7 @@ import { Input } from '../shared';
 
 export default function ProjectFormScreen() {
   const {
-    submitAction, setMessage, projectForm, setProjectForm, saveProject,
+    isAgent, hasAgentPayment, submitAction, setMessage, projectForm, setProjectForm, saveProject,
   } = usePm();
 
   return (
@@ -19,7 +19,9 @@ export default function ProjectFormScreen() {
           <Input label="Site Address" name="site_address" value={projectForm.site_address} set={setProjectForm} />
           <Input label="Start Date" name="start_date" type="date" value={projectForm.start_date} set={setProjectForm} required />
           <Input label="Expected End Date" name="expected_end_date" type="date" value={projectForm.expected_end_date} set={setProjectForm} />
-          <Input label="Contract Value (₹)" name="contract_value" type="number" step="any" min="0" value={projectForm.contract_value} set={setProjectForm} required />
+          {(!isAgent || hasAgentPayment) && (
+            <Input label="Contract Value (₹)" name="contract_value" type="number" step="any" min="0" value={projectForm.contract_value} set={setProjectForm} required />
+          )}
           <Input label="Built-up Area (sq ft)" name="built_up_area" type="number" step="any" min="0" value={projectForm.built_up_area} set={setProjectForm} />
           <label>
             <small style={{ display: 'block', marginBottom: 4, fontWeight: 600, color: '#475569' }}>Status</small>

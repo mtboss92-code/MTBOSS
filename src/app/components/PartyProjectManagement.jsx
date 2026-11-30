@@ -58,7 +58,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
     enableAgentApiContext();
   }
   // Navigation: 'parties' | 'party' | 'partyForm' | 'project' | 'projectForm' | 'reports'
-  const [screen, setScreen] = useState(initialProjectId ? 'project' : (isAgent ? 'projects' : initialScreen));
+  const [screen, setScreen] = useState(initialProjectId ? 'project' : initialScreen);
   const [role, setRole] = useState(isAgent ? 'agent' : 'admin');
 
   // Check supervisor role
