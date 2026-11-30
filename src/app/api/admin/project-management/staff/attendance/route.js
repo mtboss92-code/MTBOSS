@@ -3,6 +3,7 @@ import pool from '@/lib/db';
 import { ensureStaffSchema, actorFromAdmin, writePmPhase2Audit, assertAgentAccess, isWithin48HoursIST } from '@/lib/project-management';
 
 const validDate = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) && !Number.isNaN(Date.parse(x));
+const validTime = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x || ''));
 
 export async function GET(req) {
   try {
@@ -67,6 +68,8 @@ export async function GET(req) {
                 COALESCE(sa.wage_amount, 0) AS wage_amount,
                 COALESCE(sa.overtime_hours, 0) AS overtime_hours,
                 COALESCE(sa.overtime_amount, 0) AS overtime_amount,
+                sa.in_time,
+                sa.out_time,
                 sa.note,
                 sa.created_by,
                 (sa.status IS NOT NULL) AS is_marked
@@ -110,9 +113,16 @@ export async function POST(req) {
         const shiftType = String(item.shift_type || 'day').toLowerCase().trim();
         const note = item.note ? String(item.note).trim() : null;
         const overtimeHours = Number(item.overtime_hours || 0);
+        const inTime = status === 'absent' || !item.in_time ? null : String(item.in_time).slice(0, 5);
+        const outTime = status === 'absent' || !item.out_time ? null : String(item.out_time).slice(0, 5);
 
         if (!Number.isInteger(staffId) || staffId <= 0 || !validDate(attendanceDate) || !['present', 'absent', 'half_day'].includes(status)) {
           continue;
+        }
+
+        if ((inTime && !validTime(inTime)) || (outTime && !validTime(outTime))) {
+          await c.query('ROLLBACK');
+          return NextResponse.json({ success: false, error: 'In Time aur Out Time valid format (HH:MM) mein honi chahiye.' }, { status: 400 });
         }
 
         if (!isWithin48HoursIST(attendanceDate)) {
@@ -156,8 +166,8 @@ export async function POST(req) {
         const r = await c.query(
           `INSERT INTO pm_staff_attendance(
              project_id, staff_id, attendance_date, status, shift_type, wage_amount,
-             overtime_hours, overtime_amount, note, created_by
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+             overtime_hours, overtime_amount, in_time, out_time, note, created_by
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
            ON CONFLICT (staff_id, attendance_date)
            DO UPDATE SET
              status = EXCLUDED.status,
@@ -165,10 +175,12 @@ export async function POST(req) {
              wage_amount = EXCLUDED.wage_amount,
              overtime_hours = EXCLUDED.overtime_hours,
              overtime_amount = EXCLUDED.overtime_amount,
+             in_time = EXCLUDED.in_time,
+             out_time = EXCLUDED.out_time,
              note = EXCLUDED.note,
              created_by = EXCLUDED.created_by
            RETURNING *`,
-          [staff.project_id, staffId, attendanceDate, status, shiftType, wageAmount, overtimeHours, overtimeAmount, note, actor]
+          [staff.project_id, staffId, attendanceDate, status, shiftType, wageAmount, overtimeHours, overtimeAmount, inTime, outTime, note, actor]
         );
 
         await writePmPhase2Audit(c, 'pm_staff_attendance', r.rows[0].id, 'upsert', actor, null, r.rows[0]);

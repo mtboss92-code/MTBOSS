@@ -590,6 +590,8 @@ export const ensureProjectManagementSchema = createInitializationGuard(async () 
       wage_amount NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (wage_amount >= 0),
       overtime_hours NUMERIC(6,2) NOT NULL DEFAULT 0,
       overtime_amount NUMERIC(14,2) NOT NULL DEFAULT 0,
+      in_time TIME,
+      out_time TIME,
       note TEXT,
       created_by TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -875,7 +877,9 @@ export const ensureStaffSchema = createInitializationGuard(async () => {
     // Ensure all evolutionary columns exist on existing tables
     await pool.query(`
       ALTER TABLE pm_staff_attendance
-        ADD COLUMN IF NOT EXISTS shift_type VARCHAR(20) DEFAULT 'day';
+        ADD COLUMN IF NOT EXISTS shift_type VARCHAR(20) DEFAULT 'day',
+        ADD COLUMN IF NOT EXISTS in_time TIME,
+        ADD COLUMN IF NOT EXISTS out_time TIME;
       ALTER TABLE pm_material_received
         ADD COLUMN IF NOT EXISTS vehicle_no    VARCHAR(100),
         ADD COLUMN IF NOT EXISTS driver_name   VARCHAR(150),
@@ -927,6 +931,8 @@ export const ensureStaffSchema = createInitializationGuard(async () => {
       wage_amount     NUMERIC(14,2) NOT NULL DEFAULT 0,
       overtime_hours  NUMERIC(6,2)  NOT NULL DEFAULT 0,
       overtime_amount NUMERIC(14,2) NOT NULL DEFAULT 0,
+      in_time         TIME,
+      out_time        TIME,
       note            TEXT,
       created_by      TEXT NOT NULL,
       created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -936,7 +942,9 @@ export const ensureStaffSchema = createInitializationGuard(async () => {
 
   await pool.query(`
     ALTER TABLE pm_staff_attendance
-      ADD COLUMN IF NOT EXISTS shift_type VARCHAR(20) DEFAULT 'day'
+      ADD COLUMN IF NOT EXISTS shift_type VARCHAR(20) DEFAULT 'day',
+      ADD COLUMN IF NOT EXISTS in_time TIME,
+      ADD COLUMN IF NOT EXISTS out_time TIME
   `);
 
   // 4. Salary / commission payments
@@ -971,5 +979,5 @@ export const ensureStaffSchema = createInitializationGuard(async () => {
   for (const sql of idxList) {
     await pool.query(sql);
   }
-});
+}, 24 * 60 * 60 * 1000, 'pm-staff-schema-v2-attendance-times');
 

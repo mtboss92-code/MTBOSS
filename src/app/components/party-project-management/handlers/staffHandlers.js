@@ -41,6 +41,8 @@ const saveAllStaffAttendance = async () => {
         status: r.status,
         shift_type: r.shift_type || 'day',
         overtime_hours: Number(r.overtime_hours || 0),
+        in_time: r.status === 'absent' ? null : (r.in_time || null),
+        out_time: r.status === 'absent' ? null : (r.out_time || null),
         wage_amount: r.wage_amount,
         note: r.note || '',
       }));

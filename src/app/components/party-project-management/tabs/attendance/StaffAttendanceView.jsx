@@ -31,12 +31,14 @@ export default function StaffAttendanceView() {
               <div style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>Loading attendance…</div>
             ) : (
               <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', margin: '8px 0 16px', borderRadius: 8, border: '1px solid rgba(148,163,184,0.2)' }}>
-                <table style={{ minWidth: 1060, width: '100%', borderCollapse: 'collapse', margin: 0 }}>
+                <table style={{ minWidth: 1260, width: '100%', borderCollapse: 'collapse', margin: 0 }}>
                   <thead>
                     <tr>
                       <th style={{ minWidth: 170, whiteSpace: 'nowrap' }}>Staff Member</th>
                       <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Role</th>
                       <th style={{ minWidth: 200, whiteSpace: 'nowrap' }}>Status</th>
+                      <th style={{ minWidth: 105, whiteSpace: 'nowrap' }}>In Time</th>
+                      <th style={{ minWidth: 105, whiteSpace: 'nowrap' }}>Out Time</th>
                       <th style={{ minWidth: 140, whiteSpace: 'nowrap' }}>Shift</th>
                       <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Overtime (OT)</th>
                       <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Rate / Pay</th>
@@ -69,6 +71,10 @@ export default function StaffAttendanceView() {
                                   if (!isStaffDateToday) return;
                                   const next = [...staffDailyAttendance];
                                   next[idx].status = st;
+                                  if (st === 'absent') {
+                                    next[idx].in_time = '';
+                                    next[idx].out_time = '';
+                                  }
                                   next[idx].dirty = true;
                                   next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, st, next[idx].shift_type, next[idx].overtime_hours);
                                   setStaffDailyAttendance(next);
@@ -90,6 +96,46 @@ export default function StaffAttendanceView() {
                               </button>
                             ))}
                           </div>
+                        </td>
+                        <td>
+                          <input
+                            type="time"
+                            aria-label={`In time for ${row.staff_name}`}
+                            disabled={!isStaffDateToday || row.status === 'absent'}
+                            value={row.in_time || ''}
+                            onChange={(e) => {
+                              if (!isStaffDateToday) return;
+                              const next = [...staffDailyAttendance];
+                              next[idx].in_time = e.target.value;
+                              next[idx].dirty = true;
+                              if (!next[idx].status || next[idx].status === 'unmarked') {
+                                next[idx].status = 'present';
+                                next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, 'present', next[idx].shift_type, next[idx].overtime_hours);
+                              }
+                              setStaffDailyAttendance(next);
+                            }}
+                            style={{ width: 92, padding: '5px 6px', fontSize: 12, borderRadius: 4, cursor: (!isStaffDateToday || row.status === 'absent') ? 'not-allowed' : 'text', opacity: (!isStaffDateToday || row.status === 'absent') ? 0.6 : 1 }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="time"
+                            aria-label={`Out time for ${row.staff_name}`}
+                            disabled={!isStaffDateToday || row.status === 'absent'}
+                            value={row.out_time || ''}
+                            onChange={(e) => {
+                              if (!isStaffDateToday) return;
+                              const next = [...staffDailyAttendance];
+                              next[idx].out_time = e.target.value;
+                              next[idx].dirty = true;
+                              if (!next[idx].status || next[idx].status === 'unmarked') {
+                                next[idx].status = 'present';
+                                next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, 'present', next[idx].shift_type, next[idx].overtime_hours);
+                              }
+                              setStaffDailyAttendance(next);
+                            }}
+                            style={{ width: 92, padding: '5px 6px', fontSize: 12, borderRadius: 4, cursor: (!isStaffDateToday || row.status === 'absent') ? 'not-allowed' : 'text', opacity: (!isStaffDateToday || row.status === 'absent') ? 0.6 : 1 }}
+                          />
                         </td>
                         <td>
                           <select
@@ -189,7 +235,7 @@ export default function StaffAttendanceView() {
                     ))}
                     {staffDailyAttendance.length === 0 && (
                       <tr>
-                        <td colSpan={8} style={{ textAlign: 'center', padding: '2rem', color: '#94a3b8' }}>
+                        <td colSpan={10} style={{ textAlign: 'center', padding: '2rem', color: '#94a3b8' }}>
                           No active staff members assigned to this project to mark attendance. Click &quot;Staff&quot; tab to assign staff.
                         </td>
                       </tr>
@@ -210,13 +256,15 @@ export default function StaffAttendanceView() {
             </h4>
             {projectStaffAttendanceHistory.length > 0 ? (
               <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', margin: '8px 0 16px', borderRadius: 8, border: '1px solid rgba(148,163,184,0.2)' }}>
-                <table style={{ minWidth: 920, width: '100%', borderCollapse: 'collapse', margin: 0 }}>
+                <table style={{ minWidth: 1100, width: '100%', borderCollapse: 'collapse', margin: 0 }}>
                   <thead>
                     <tr>
                       <th style={{ minWidth: 100 }}>Date</th>
                       <th style={{ minWidth: 150 }}>Staff Member</th>
                       <th style={{ minWidth: 110 }}>Role</th>
                       <th style={{ minWidth: 120 }}>Status</th>
+                      <th style={{ minWidth: 85 }}>In Time</th>
+                      <th style={{ minWidth: 85 }}>Out Time</th>
                       <th style={{ minWidth: 90 }}>Shift</th>
                       <th style={{ minWidth: 80 }}>Overtime</th>
                       <th style={{ minWidth: 110 }}>Wage Amount</th>
@@ -250,6 +298,8 @@ export default function StaffAttendanceView() {
                             {h.status === 'present' ? '✅ Present' : h.status === 'half_day' ? '⛅ Half Day' : '❌ Absent'}
                           </span>
                         </td>
+                        <td>{h.in_time ? String(h.in_time).slice(0, 5) : '-'}</td>
+                        <td>{h.out_time ? String(h.out_time).slice(0, 5) : '-'}</td>
                         <td>
                           <span style={{ textTransform: 'capitalize' }}>
                             {h.shift_type === 'double' ? '⚡ Double' : h.shift_type === 'night' ? '🌙 Night' : '☀️ Day'}

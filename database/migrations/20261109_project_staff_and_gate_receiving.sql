@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS pm_staff_attendance (
   wage_amount NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (wage_amount >= 0),
   overtime_hours NUMERIC(6,2) NOT NULL DEFAULT 0,
   overtime_amount NUMERIC(14,2) NOT NULL DEFAULT 0,
+  in_time TIME,
+  out_time TIME,
   note TEXT,
   created_by TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

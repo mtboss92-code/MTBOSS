@@ -1114,6 +1114,8 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
         dirty: false,
         shift_type: r.shift_type || 'day',
         overtime_hours: Number(r.overtime_hours || 0),
+        in_time: r.in_time ? String(r.in_time).slice(0, 5) : '',
+        out_time: r.out_time ? String(r.out_time).slice(0, 5) : '',
         wage_amount: Number(r.wage_amount || 0) || computeStaffWage(r.salary_rate, r.pay_type, r.status, r.shift_type, r.overtime_hours),
         note: r.note || '',
       }));
