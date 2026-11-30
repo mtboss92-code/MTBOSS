@@ -248,8 +248,10 @@ async function validProduct(body, { allowUnassigned = false } = {}) {
   if (images.length > 15 || images.some((url) => typeof url !== 'string' || url.length > 1000)) {
     return { error: 'Add up to 15 image URLs' };
   }
-  if (Object.keys(specifications).length > 40) {
-    return { error: 'Add up to 40 specifications' };
+  // Existing catalog imports can legitimately contain many technical fields.
+  // Keep them editable instead of blocking unrelated product updates.
+  if (Object.keys(specifications).length > 100) {
+    return { error: 'Add up to 100 specifications' };
   }
   if (bulkPricing.length > 10 || bulkPricing.some((tier) => !Number.isInteger(Number(tier.min_quantity)) || Number(tier.min_quantity) < 1 || !Number.isFinite(Number(tier.price)) || Number(tier.price) <= 0)) {
     return { error: 'Bulk tiers need a minimum quantity (>=1) and positive price' };
