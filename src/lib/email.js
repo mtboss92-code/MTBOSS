@@ -8,12 +8,12 @@ export function isSmtpConfigured() {
   return Boolean(host && user && pass);
 }
 
-export async function sendMail({ to, subject, html, text, replyTo, attachments }) {
+async function sendSmtpMail({ to, subject, html, text, replyTo, attachments, from: brandedFrom }) {
   const host = process.env.SMTP_HOST || process.env.EMAIL_HOST;
   const port = parseInt(process.env.SMTP_PORT || '587', 10);
   const user = process.env.SMTP_USER || process.env.EMAIL_USER;
   const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.EMAIL_PASSWORD;
-  const from = process.env.SMTP_FROM || process.env.EMAIL_FROM || user || 'noreply@MTBOSS.in';
+  const from = brandedFrom || process.env.SMTP_FROM || process.env.EMAIL_FROM || user || 'noreply@MTBOSS.in';
   const configuredReplyTo = replyTo || process.env.SMTP_REPLY_TO || user;
 
   if (!isSmtpConfigured()) {
@@ -33,9 +33,12 @@ export async function sendMail({ to, subject, html, text, replyTo, attachments }
       port: candidatePort,
       secure: candidatePort === 465,
       requireTLS: candidatePort !== 465,
+      // Prefer IPv4 for Gmail SMTP. Some local/hosting networks advertise an
+      // IPv6 route that accepts DNS resolution but intermittently times out.
+      family: Number.parseInt(process.env.SMTP_IP_FAMILY || '4', 10),
       auth: { user, pass },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
       socketTimeout: 20000,
     });
 
@@ -70,6 +73,59 @@ export async function sendMail({ to, subject, html, text, replyTo, attachments }
   console.warn(`[EMAIL failed] ${lastError?.message || 'Unknown SMTP error'}`);
   throw lastError || new Error('Email delivery failed');
 }
+
+const BRAND_NAME = 'MT-Boss';
+
+function getAssetBaseUrl() {
+  return (process.env.EMAIL_ASSET_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '').replace(/\/$/, '');
+}
+
+function getBodyContent(html = '') {
+  const match = String(html).trim().match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  return match ? match[1] : html;
+}
+
+function createPlainText(html = '') {
+  return String(html).replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>|<\/div>|<\/li>|<\/h[1-6]>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** A table-based, client-compatible wrapper shared by every MT-Boss email. */
+export function createBrandedEmail({ content, preheader = '' }) {
+  const logo = `<img src="cid:mtboss-official-logo" width="150" alt="MT-Boss" style="display:block;width:150px;max-width:100%;height:auto;margin:0 auto;border:0;outline:none;text-decoration:none;" />`;
+  return `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1.0" /></head><body style="margin:0;padding:0;background:#f3f4f6;"><div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${preheader}</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#f3f4f6;border-collapse:collapse;"><tr><td align="center" style="padding:28px 12px;"><table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-collapse:collapse;"><tr><td align="center" style="padding:28px 28px 20px;border-bottom:1px solid #e5e7eb;">${logo}<div style="margin-top:10px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;letter-spacing:.4px;color:#111827;">MT-Boss</div></td></tr><tr><td style="padding:28px;font-family:Arial,Helvetica,sans-serif;color:#374151;font-size:15px;line-height:1.6;">${getBodyContent(content)}</td></tr><tr><td align="center" style="padding:18px 28px;background:#f9fafb;border-top:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;color:#6b7280;font-size:12px;line-height:1.5;">© ${new Date().getFullYear()} MT-Boss. Please do not reply with passwords or one-time codes.</td></tr></table></td></tr></table></body></html>`;
+}
+
+function emailAddress(value) {
+  const match = String(value || '').match(/<([^>]+)>/);
+  return (match ? match[1] : value || '').trim();
+}
+
+/** Central delivery function. Existing callers retain their current parameters and business rules. */
+export async function sendBrandedEmail({ to, subject, html, text, replyTo, attachments, preheader }) {
+  const user = process.env.SMTP_USER || process.env.EMAIL_USER;
+  const rawHtml = html || `<p>${String(text || '').replace(/\n/g, '<br />')}</p>`;
+  const path = (await import('node:path')).default;
+  return sendSmtpMail({
+    to,
+    subject,
+    text: text || createPlainText(rawHtml),
+    html: createBrandedEmail({ content: rawHtml, preheader: preheader || subject }),
+    attachments: [
+      ...(attachments || []),
+      {
+        filename: 'mtboss-logo.png',
+        path: path.join(process.cwd(), 'public', 'logo.png'),
+        cid: 'mtboss-official-logo',
+        contentDisposition: 'inline',
+      },
+    ],
+    replyTo,
+    from: `${BRAND_NAME} <${emailAddress(process.env.SMTP_FROM || process.env.EMAIL_FROM || user)}>`,
+  });
+}
+
+// All existing calls now receive the branded layout without API changes.
+export const sendMail = sendBrandedEmail;
 
 export async function sendEnquiryAcceptedEmail({ to, userName, shopName, categoryName, phone }) {
   await sendMail({

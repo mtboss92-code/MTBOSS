@@ -167,10 +167,17 @@ export async function POST(req) {
         });
       } catch (err) {
         console.error('Email send failed:', err.message);
-        await pool.query(
-          `UPDATE password_reset_otps SET used = TRUE WHERE email = $1 AND user_type = $2 AND used = FALSE`,
-          [normalizedEmail, user_type]
-        );
+        try {
+          await pool.query(
+            `UPDATE password_reset_otps SET used = TRUE WHERE email = $1 AND user_type = $2 AND used = FALSE`,
+            [normalizedEmail, user_type]
+          );
+        } catch (cleanupError) {
+          // Preserve the real delivery response even if the database connection
+          // also dropped while SMTP was timing out. A later OTP request marks
+          // all previous unused codes as used before issuing a replacement.
+          console.error('Failed to invalidate undelivered password reset OTP:', cleanupError.message);
+        }
         return NextResponse.json({ success: false, error: 'Failed to send OTP email. Please try again.' }, { status: 502 });
       }
     }

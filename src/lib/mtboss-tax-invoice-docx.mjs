@@ -90,6 +90,12 @@ function replacePlaceholders(xml, values) {
   return out;
 }
 
+function pngSize(bytes) {
+  const buffer = Buffer.from(bytes);
+  if (buffer.subarray(0, 8).compare(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) !== 0) return { width: 1, height: 1 };
+  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+}
+
 function jpegSize(bytes) {
   const buffer = Buffer.from(bytes);
   let index = 2;
@@ -106,23 +112,23 @@ function jpegSize(bytes) {
 function ensureLogo(files, documentXml) {
   const mediaKey = Object.keys(files).find((key) => key.startsWith('word/media/') && !key.endsWith('/'));
   if (mediaKey && documentXml.includes('<a:blip')) return documentXml;
-  const logoFile = assetPath('mtboss-logo.jpeg');
+  const logoFile = path.join(process.cwd(), 'public', 'logo.png');
   if (!existsSync(logoFile)) throw new Error('Official MT BOSS logo asset is missing');
   const logo = readFileSync(logoFile);
-  const { width, height } = jpegSize(logo);
+  const { width, height } = pngSize(logo);
   const cx = 1143000;
   const cy = Math.max(1, Math.round(cx * (height / width)));
-  files['word/media/image1.jpeg'] = logo;
+  files['word/media/image1.png'] = logo;
   const relKey = 'word/_rels/document.xml.rels';
   let rels = strFromU8(files[relKey]);
-  if (!rels.includes('media/image1.jpeg')) {
-    rels = rels.replace('</Relationships>', '<Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.jpeg"/></Relationships>');
+  if (!rels.includes('media/image1.png')) {
+    rels = rels.replace('</Relationships>', '<Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>');
     files[relKey] = strToU8(rels);
   }
   const typesKey = '[Content_Types].xml';
   let types = strFromU8(files[typesKey]);
-  if (!/Extension="jpeg"/.test(types)) {
-    files[typesKey] = strToU8(types.replace('</Types>', '<Default Extension="jpeg" ContentType="image/jpeg"/></Types>'));
+  if (!/Extension="png"/.test(types)) {
+    files[typesKey] = strToU8(types.replace('</Types>', '<Default Extension="png" ContentType="image/png"/></Types>'));
   }
   const drawing = `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:noProof/></w:rPr><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="1" name="MTBOSS Logo"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="MTBOSS Logo"/><pic:cNvPicPr><a:picLocks noChangeAspect="1" noChangeArrowheads="1"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
   if (!documentXml.includes('<w:body')) throw new Error('Invoice template body is missing');
