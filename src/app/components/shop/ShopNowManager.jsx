@@ -330,6 +330,8 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
   const [productPagination, setProductPagination] = useState({ page: 1, limit: 25, total: 0, pages: 1 });
   const [productSearch, setProductSearch] = useState(() => searchParams.get('q') || '');
   const [debouncedProductSearch, setDebouncedProductSearch] = useState(() => searchParams.get('q') || '');
+  const [productSuggestions, setProductSuggestions] = useState([]);
+  const [showProductSuggestions, setShowProductSuggestions] = useState(false);
   const [pageInput, setPageInput] = useState('');
   const [pageError, setPageError] = useState('');
   const [highlightedProductId, setHighlightedProductId] = useState(null);
@@ -466,6 +468,28 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
     }, 300);
     return () => clearTimeout(t);
   }, [productSearch, listQuery, updateListUrl]);
+
+  // Search the full catalogue for suggestions, not only the products on the
+  // visible page. This makes product IDs and codes discoverable immediately.
+  useEffect(() => {
+    const query = productSearch.trim();
+    if (isSeller || !query) {
+      setProductSuggestions([]);
+      return undefined;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ q: query, limit: '8', fields: 'list', sort: 'name', order: 'asc' });
+        const response = await fetch(`${productEndpoint}?${params}`, { headers: shopHeaders(ownerRole) });
+        const data = await readApiJson(response);
+        if (!cancelled && response.ok) setProductSuggestions(data.data || []);
+      } catch {
+        if (!cancelled) setProductSuggestions([]);
+      }
+    }, 180);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [isSeller, ownerRole, productEndpoint, productSearch]);
 
   // The URL is the list's source of truth, so refreshes and browser history
   // restore the exact page and active list context.
@@ -2902,12 +2926,26 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
             <h3>{isSeller ? 'My Products' : 'All Products'} ({isSeller ? products.length : productPagination.total})</h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               {!isSeller && (
-                <input
+                <div style={{ position: 'relative' }}><input
                   value={productSearch}
-                  onChange={(e) => setProductSearch(e.target.value)}
+                  onChange={(e) => { setProductSearch(e.target.value); setShowProductSuggestions(true); }}
+                  onFocus={() => setShowProductSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowProductSuggestions(false), 150)}
+                  autoComplete="off"
                   placeholder="Search by Name, SKU, ID, Barcode…"
                   style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--shop-admin-border)', minWidth: 230 }}
                 />
+                  {showProductSuggestions && productSearch.trim() && (
+                    <div role="listbox" style={{ position: 'absolute', zIndex: 20, top: 'calc(100% + 4px)', left: 0, width: '100%', maxHeight: 280, overflowY: 'auto', background: '#fff', border: '1px solid #cbd5e1', borderRadius: 7, boxShadow: '0 8px 18px rgba(15,23,42,.16)' }}>
+                      {productSuggestions.length ? productSuggestions.map((product) => (
+                        <button key={product.id} type="button" role="option" aria-selected="false" onMouseDown={(e) => e.preventDefault()} onClick={() => { setProductSearch(product.product_code || product.sku || String(product.id)); setShowProductSuggestions(false); }} style={{ display: 'block', width: '100%', minHeight: 0, padding: '8px 10px', textAlign: 'left', border: 0, borderBottom: '1px solid #e2e8f0', borderRadius: 0, background: '#fff', color: '#0f172a' }}>
+                          <strong style={{ display: 'block', fontSize: 13 }}>{product.name}</strong>
+                          <span style={{ fontSize: 11, color: '#64748b' }}>ID: {product.id}{product.product_code ? ` | ${product.product_code}` : ''}{product.sku ? ` | ${product.sku}` : ''}</span>
+                        </button>
+                      )) : <div style={{ padding: '9px 10px', color: '#64748b', fontSize: 13 }}>No matching products</div>}
+                    </div>
+                  )}
+                </div>
               )}
               <label className="shop-admin-tier-filter">
                 Quality Tier

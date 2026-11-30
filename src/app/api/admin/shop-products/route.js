@@ -439,6 +439,7 @@ export async function GET(req) {
       params.push(`%${q}%`);
       const pIdx = params.length;
       where.push(`(
+        CAST(id AS TEXT) ILIKE $${pIdx} OR
         name ILIKE $${pIdx} OR 
         category ILIKE $${pIdx} OR 
         COALESCE(brand,'') ILIKE $${pIdx} OR 
