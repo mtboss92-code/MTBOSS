@@ -89,7 +89,7 @@ export function specifications(value) {
 export function bulkPricing(value) {
   return pipeList(value, 10).map((item) => {
     const [minimum, price] = item.split(/[:=-]/).map((part) => number(part));
-    return Number.isInteger(minimum) && minimum >= 2 && price > 0 ? { min_quantity: minimum, price } : null;
+    return Number.isInteger(minimum) && minimum >= 1 && price > 0 ? { min_quantity: minimum, price } : null;
   }).filter(Boolean).sort((a, b) => a.min_quantity - b.min_quantity);
 }
 

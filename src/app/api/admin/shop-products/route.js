@@ -251,8 +251,8 @@ async function validProduct(body, { allowUnassigned = false } = {}) {
   if (Object.keys(specifications).length > 40) {
     return { error: 'Add up to 40 specifications' };
   }
-  if (bulkPricing.length > 10 || bulkPricing.some((tier) => !Number.isInteger(Number(tier.min_quantity)) || Number(tier.min_quantity) < 2 || !Number.isFinite(Number(tier.price)) || Number(tier.price) <= 0)) {
-    return { error: 'Bulk tiers need a minimum quantity (>=2) and positive price' };
+  if (bulkPricing.length > 10 || bulkPricing.some((tier) => !Number.isInteger(Number(tier.min_quantity)) || Number(tier.min_quantity) < 1 || !Number.isFinite(Number(tier.price)) || Number(tier.price) <= 0)) {
+    return { error: 'Bulk tiers need a minimum quantity (>=1) and positive price' };
   }
 
   const lowStockThreshold = Number.isInteger(Number(body.low_stock_threshold)) ? Math.max(0, Number(body.low_stock_threshold)) : 5;

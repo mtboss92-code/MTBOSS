@@ -140,8 +140,8 @@ async function validProduct(body, { allowUnassigned = false } = {}) {
   if (Object.keys(specifications).length > 20 || Object.entries(specifications).some(([k, v]) => k.length > 100 || typeof v !== 'string' || v.length > 500)) {
     return { error: 'Add up to 20 short specifications' };
   }
-  if (bulkPricing.length > 10 || bulkPricing.some((tier) => !Number.isInteger(Number(tier.min_quantity)) || Number(tier.min_quantity) < 2 || !Number.isFinite(Number(tier.price)) || Number(tier.price) <= 0)) {
-    return { error: 'Bulk tiers need a minimum quantity and positive price' };
+  if (bulkPricing.length > 10 || bulkPricing.some((tier) => !Number.isInteger(Number(tier.min_quantity)) || Number(tier.min_quantity) < 1 || !Number.isFinite(Number(tier.price)) || Number(tier.price) <= 0)) {
+    return { error: 'Bulk tiers need a minimum quantity (>=1) and positive price' };
   }
   if (bulkPricing.length && !(rawPrice > 0)) {
     return { error: 'Set a selling price before adding bulk tiers' };
