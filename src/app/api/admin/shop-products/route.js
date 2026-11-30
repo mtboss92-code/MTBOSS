@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import pool from '@/lib/db';
+import pool, { connectWithRetry } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { createInitializationGuard } from '@/lib/api-utils';
 import { QUALITY_TIER_COLUMN_SQL, normalizeQualityTier } from '@/lib/quality-tier';
@@ -544,7 +544,7 @@ export async function POST(req) {
   const adminUser = requireRole(req, 'admin');
   if (!adminUser) return unauthorized();
 
-  const client = await pool.connect();
+  const client = await connectWithRetry();
   try {
     await ensureTable();
     const rawBody = await req.json();
@@ -683,7 +683,7 @@ export async function PUT(req) {
   const adminUser = requireRole(req, 'admin');
   if (!adminUser) return unauthorized();
 
-  const client = await pool.connect();
+  const client = await connectWithRetry();
   try {
     await ensureTable();
     const body = await req.json();
