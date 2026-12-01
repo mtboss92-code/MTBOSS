@@ -3,7 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
-const tok = () => (typeof localStorage !== 'undefined' ? localStorage.getItem('admin-token') || localStorage.getItem('token') || '' : '');
+const tok = () => {
+  if (typeof localStorage === 'undefined') return '';
+  const isAgentPanel = window.location.pathname.startsWith('/agent');
+  return isAgentPanel
+    ? localStorage.getItem('agent-token') || localStorage.getItem('token') || ''
+    : localStorage.getItem('admin-token') || localStorage.getItem('token') || localStorage.getItem('agent-token') || '';
+};
 const h = () => ({ Authorization: `Bearer ${tok()}`, 'Content-Type': 'application/json' });
 async function apiFetch(url, opts = {}) {
   const r = await fetch(url, { ...opts, headers: { ...h(), ...(opts.headers || {}) } });

@@ -2,7 +2,13 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
-const tok = () => (typeof localStorage !== 'undefined' ? localStorage.getItem('admin-token') || localStorage.getItem('token') || '' : '');
+const tok = () => {
+  if (typeof localStorage === 'undefined') return '';
+  const isAgentPanel = window.location.pathname.startsWith('/agent');
+  return isAgentPanel
+    ? localStorage.getItem('agent-token') || localStorage.getItem('token') || ''
+    : localStorage.getItem('admin-token') || localStorage.getItem('token') || localStorage.getItem('agent-token') || '';
+};
 async function apiFetch(url) {
   const r = await fetch(url, { headers: { Authorization: `Bearer ${tok()}` } });
   return r.json();

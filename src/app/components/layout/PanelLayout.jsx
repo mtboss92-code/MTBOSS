@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -32,6 +33,7 @@ export default function PanelLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [expandedItems, setExpandedItems] = useState({});
 
   // Detect dark mode from root element class (matches Admin layout)
   useEffect(() => {
@@ -65,6 +67,21 @@ export default function PanelLayout({
 
   const visibleItems = menuItems.filter((item) => !item.hidden);
   const roleDisplay = roleBadge || user?.role || '';
+
+  useEffect(() => {
+    const activeParent = menuItems.find((item) =>
+      item.children?.some((child) => {
+        const childKey = child.key || child.tab || child.id;
+        return activeTab === childKey || activeTab === child.tab || activeTab === child.key;
+      })
+    );
+    if (!activeParent) return;
+    const parentKey = activeParent.key || activeParent.tab || activeParent.id;
+    setExpandedItems((current) => ({ ...current, [parentKey]: true }));
+    // menuItems is commonly created inline by dashboards; activeTab is the
+    // stable signal that determines which parent must be open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   return (
     <div className={`panel-layout-root admin-dashboard-root flex h-[calc(100dvh-4rem)] overflow-hidden ${pageBgClass} font-sans`}>
@@ -119,54 +136,98 @@ export default function PanelLayout({
           {visibleItems.map((item, idx) => {
             const itemKey = item.key || item.tab || item.id || `nav-item-${idx}`;
             const IconComponent = item.icon;
-            const isActive = activeTab === itemKey || activeTab === item.tab || activeTab === item.key;
+            const visibleChildren = (item.children || []).filter((child) => !child.hidden);
+            const hasChildren = visibleChildren.length > 0;
+            const hasActiveChild = visibleChildren.some((child) => {
+              const childKey = child.key || child.tab || child.id;
+              return activeTab === childKey || activeTab === child.tab || activeTab === child.key;
+            });
+            const isActive = activeTab === itemKey || activeTab === item.tab || activeTab === item.key || hasActiveChild;
+            const isExpanded = Boolean(expandedItems[itemKey]);
 
             return (
-              <button
-                key={itemKey}
-                type="button"
-                onClick={() => {
-                  onTabChange(itemKey);
-                  closeSidebarOnMobile();
-                }}
-                title={item.label}
-                className={`w-full relative flex items-center gap-3 px-2.5 py-2 rounded-lg transition-all text-left ${
-                  isActive
-                    ? 'bg-[rgba(33,150,243,0.12)] text-[#0284c7] font-semibold'
-                    : isDarkMode
-                    ? 'text-gray-300 hover:text-white hover:bg-white/5 font-medium'
-                    : 'text-[#0f172a] hover:text-[#0284c7] hover:bg-slate-100/80 font-medium'
-                }`}
-              >
-                <span
-                  className={`flex items-center justify-center shrink-0 w-8 h-8 rounded-md transition-colors ${
-                    isActive ? 'bg-[rgba(33,150,243,0.18)] text-[#0284c7]' : 'text-current'
+              <div key={itemKey}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (hasChildren) {
+                      if (!sidebarOpen) setSidebarOpen(true);
+                      setExpandedItems((current) => ({ ...current, [itemKey]: !current[itemKey] }));
+                      return;
+                    }
+                    onTabChange(itemKey);
+                    closeSidebarOnMobile();
+                  }}
+                  title={item.label}
+                  aria-expanded={hasChildren ? isExpanded : undefined}
+                  className={`w-full relative flex items-center gap-3 px-2.5 py-2 rounded-lg transition-all text-left ${
+                    isActive
+                      ? 'bg-[rgba(33,150,243,0.12)] text-[#0284c7] font-semibold'
+                      : isDarkMode
+                      ? 'text-gray-300 hover:text-white hover:bg-white/5 font-medium'
+                      : 'text-[#0f172a] hover:text-[#0284c7] hover:bg-slate-100/80 font-medium'
                   }`}
                 >
-                  {IconComponent ? (
-                    <IconComponent size={20} strokeWidth={1.75} color="currentColor" aria-hidden="true" />
-                  ) : null}
-                </span>
-
-                {sidebarOpen ? (
-                  <span className="flex-1 flex items-center justify-between text-sm truncate select-none">
-                    <span className="truncate">{item.label}</span>
-                    {item.badge !== undefined && item.badge !== null && item.badge !== 0 && (
-                      <span
-                        className={`ml-auto inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none rounded-full shadow-xs ${
-                          item.badgeColor || 'text-white bg-amber-500'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
+                  <span
+                    className={`flex items-center justify-center shrink-0 w-8 h-8 rounded-md transition-colors ${
+                      isActive ? 'bg-[rgba(33,150,243,0.18)] text-[#0284c7]' : 'text-current'
+                    }`}
+                  >
+                    {IconComponent ? (
+                      <IconComponent size={20} strokeWidth={1.75} color="currentColor" aria-hidden="true" />
+                    ) : null}
                   </span>
-                ) : (
-                  item.badge !== undefined && item.badge !== null && item.badge !== 0 && (
-                    <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-amber-500 rounded-full ring-2 ring-white dark:ring-zinc-900" />
-                  )
+
+                  {sidebarOpen ? (
+                    <span className="flex-1 flex items-center justify-between text-sm truncate select-none">
+                      <span className="truncate">{item.label}</span>
+                      {hasChildren ? (
+                        <ChevronDown
+                          size={16}
+                          aria-hidden="true"
+                          className={`ml-auto shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                        />
+                      ) : item.badge !== undefined && item.badge !== null && item.badge !== 0 ? (
+                        <span className={`ml-auto inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none rounded-full shadow-xs ${item.badgeColor || 'text-white bg-amber-500'}`}>
+                          {item.badge}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : (
+                    item.badge !== undefined && item.badge !== null && item.badge !== 0 && (
+                      <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-amber-500 rounded-full ring-2 ring-white dark:ring-zinc-900" />
+                    )
+                  )}
+                </button>
+
+                {hasChildren && sidebarOpen && isExpanded && (
+                  <div className={`ml-6 mt-1 border-l ${borderColor} pl-3 space-y-1`}>
+                    {visibleChildren.map((child, childIndex) => {
+                      const childKey = child.key || child.tab || child.id || `${itemKey}-child-${childIndex}`;
+                      const childActive = activeTab === childKey || activeTab === child.tab || activeTab === child.key;
+                      return (
+                        <button
+                          key={childKey}
+                          type="button"
+                          onClick={() => {
+                            onTabChange(childKey);
+                            closeSidebarOnMobile();
+                          }}
+                          className={`w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                            childActive
+                              ? 'bg-[rgba(33,150,243,0.12)] text-[#0284c7] font-semibold'
+                              : isDarkMode
+                              ? 'text-gray-400 hover:bg-white/5 hover:text-white'
+                              : 'text-slate-600 hover:bg-slate-100 hover:text-[#0284c7]'
+                          }`}
+                        >
+                          {child.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              </button>
+              </div>
             );
           })}
         </nav>

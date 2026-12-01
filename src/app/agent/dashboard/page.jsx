@@ -30,6 +30,16 @@ const PartyProjectManagement = dynamic(
     ),
   }
 );
+const OperationalProjectsManager = dynamic(() => import('@/app/components/projects/OperationalProjectsManager'), { ssr: false });
+const ProjectsManager = dynamic(() => import('@/app/components/projects/ProjectsManager'), { ssr: false });
+const PmDashboard = dynamic(() => import('@/app/components/projects/PmDashboard'), { ssr: false });
+const PmAuditLog = dynamic(() => import('@/app/components/projects/PmAuditLog'), { ssr: false });
+
+const AGENT_TABS = [
+  'overview', 'leads', 'projects', 'tasks', 'team-tasks', 'schedule', 'activity', 'profile',
+  'pm-dashboard', 'project-management', 'party-project-management', 'pm-reports', 'pm-audit',
+  'portfolio-projects',
+];
 
 const leadStatuses = ['New', 'Contacted', 'Follow-up', 'Converted', 'Lost'];
 const leadStages = ['New', 'Meeting Done', 'Estimate Sent', 'Negotiation', 'Final', 'Lost'];
@@ -75,7 +85,7 @@ function AgentDashboardContent() {
   const [projectOps, setProjectOps] = useState({ payments: [], labour: [], contractors: [], materials: [], expenses: [], transport: [] });
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = searchParams.get('tab');
-    return ['overview', 'leads', 'projects', 'tasks', 'team-tasks', 'schedule', 'activity', 'profile', 'project-management'].includes(requestedTab) ? requestedTab : 'overview';
+    return AGENT_TABS.includes(requestedTab) ? requestedTab : 'overview';
   });
   const loadedTabsRef = useRef(new Set());
   const [message, setMessage] = useState('');
@@ -120,7 +130,7 @@ function AgentDashboardContent() {
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (['overview', 'leads', 'projects', 'tasks', 'team-tasks', 'schedule', 'activity', 'profile', 'project-management'].includes(tab)) {
+    if (AGENT_TABS.includes(tab)) {
       setActiveTab(tab);
     }
   }, [searchParams]);
@@ -580,8 +590,8 @@ function AgentDashboardContent() {
   async function openConvertModal(lead) {
     if (lead.converted_project_id) {
       if (agent?.has_project_management_access) {
-        setActiveTab('project-management');
-        router.push(`/agent/dashboard?tab=project-management&projectId=${lead.converted_project_id}`);
+        setActiveTab('party-project-management');
+        router.push(`/agent/dashboard?tab=party-project-management&projectId=${lead.converted_project_id}`);
       } else {
         router.push(`/dashboard/projects/${lead.converted_project_id}`);
       }
@@ -662,8 +672,8 @@ function AgentDashboardContent() {
         setMessage('Lead converted to project successfully.');
         await refreshLeads();
         if (agent?.has_project_management_access) {
-          setActiveTab('project-management');
-          router.push(`/agent/dashboard?tab=project-management&projectId=${targetProjectId}`);
+          setActiveTab('party-project-management');
+          router.push(`/agent/dashboard?tab=party-project-management&projectId=${targetProjectId}`);
         }
       } else {
         alert(data.error || 'Conversion failed');
@@ -843,6 +853,14 @@ function AgentDashboardContent() {
       label: 'Project Management',
       icon: Building2,
       hidden: !agent?.has_project_management_access,
+      children: [
+        { label: 'PM Dashboard', key: 'pm-dashboard' },
+        { label: 'Project Management', key: 'project-management' },
+        { label: 'Party Project Management', key: 'party-project-management' },
+        { label: 'PM Reports', key: 'pm-reports' },
+        { label: 'PM Activity Log', key: 'pm-audit' },
+        { label: 'Portfolio Projects', key: 'portfolio-projects' },
+      ],
     },
     { key: 'schedule', label: 'Schedule', icon: CalendarDays },
     {
@@ -1676,7 +1694,15 @@ function AgentDashboardContent() {
           </section>
         )}
 
+        {activeTab === 'pm-dashboard' && agent?.has_project_management_access && (
+          <section className="animate-fade-in"><PmDashboard isDarkMode={dark} /></section>
+        )}
+
         {activeTab === 'project-management' && agent?.has_project_management_access && (
+          <section className="animate-fade-in"><OperationalProjectsManager isDarkMode={dark} /></section>
+        )}
+
+        {activeTab === 'party-project-management' && agent?.has_project_management_access && (
           <section className="animate-fade-in">
             <PartyProjectManagement
               initialScreen="parties"
@@ -1686,6 +1712,20 @@ function AgentDashboardContent() {
               agent={agent}
             />
           </section>
+        )}
+
+        {activeTab === 'pm-reports' && agent?.has_project_management_access && (
+          <section className="animate-fade-in">
+            <PartyProjectManagement initialScreen="reports" isDarkMode={dark} isAgent={true} agent={agent} />
+          </section>
+        )}
+
+        {activeTab === 'pm-audit' && agent?.has_project_management_access && (
+          <section className="animate-fade-in"><PmAuditLog isDarkMode={dark} /></section>
+        )}
+
+        {activeTab === 'portfolio-projects' && agent?.has_project_management_access && (
+          <section className="animate-fade-in"><ProjectsManager /></section>
         )}
 
         {convertingLead && conversionData && (
