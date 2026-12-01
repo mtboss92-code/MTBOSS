@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireRole, unauthorized } from '@/lib/auth';
 import { requirePmAccess, ensureProjectManagementSchema, assertAgentAccess } from '@/lib/project-management';
+import { ensureAssetInventorySchema } from '@/lib/asset-inventory';
 
 function toCsvString(headers, rows) {
   const escapeCell = (val) => {
@@ -43,6 +44,7 @@ export async function GET(req) {
       const reportCatMap = {
         material_consumption: 'construction',
         stock_running: 'construction',
+        asset_movement: 'construction',
         labor_summary: 'labor',
         vendor_balance: 'vendor',
         cost_summary: 'payments',
@@ -870,6 +872,159 @@ export async function GET(req) {
         total_expense: data.reduce((acc, row) => acc + (Number(row.total_expense) || 0), 0),
         total_profit: data.reduce((acc, row) => acc + (Number(row.net_profit) || 0), 0),
         parties_count: data.length,
+      };
+
+    } else if (type === 'asset_movement') {
+      await ensureAssetInventorySchema();
+      reportTitle = 'Tools / Machinery / Shuttering Movement Report';
+      headers = [
+        { key: 'tx_date', label: 'Date' },
+        { key: 'record_type', label: 'Record Type' },
+        { key: 'material_name', label: 'Material' },
+        { key: 'asset_class', label: 'Asset Class' },
+        { key: 'acquisition_type', label: 'Ownership' },
+        { key: 'from_location', label: 'From' },
+        { key: 'to_location', label: 'To / Site' },
+        { key: 'quantity', label: 'Quantity' },
+        { key: 'qty_received', label: 'Received Qty' },
+        { key: 'status_or_loss', label: 'Status / Loss' },
+        { key: 'sender', label: 'Sender' },
+        { key: 'receiver', label: 'Receiver' },
+        { key: 'expense_site', label: 'Expense Site' },
+        { key: 'amount', label: 'Purchase Amount (₹)' },
+        { key: 'note', label: 'Note' },
+      ];
+
+      const r = await pool.query(
+        `WITH movement_rows AS (
+           SELECT
+             mv.dispatch_date AS tx_date,
+             CASE
+               WHEN mv.to_location_type = 'warehouse' THEN 'Return to Warehouse'
+               WHEN mv.from_location_type = 'warehouse' THEN 'Issue from Warehouse'
+               ELSE 'Site Transfer'
+             END AS record_type,
+             m.name AS material_name,
+             l.asset_class,
+             l.acquisition_type,
+             CASE WHEN mv.from_location_type = 'warehouse' THEN 'Company warehouse' ELSE COALESCE(fp.name, 'Site') END AS from_location,
+             CASE WHEN mv.to_location_type = 'warehouse' THEN 'Company warehouse' ELSE COALESCE(tp.name, 'Site') END AS to_location,
+             mv.quantity_dispatched AS quantity,
+             mv.quantity_received AS qty_received,
+             mv.status AS status_or_loss,
+             COALESCE(mv.issued_by, '—') AS sender,
+             COALESCE(mv.received_by, '—') AS receiver,
+             COALESCE(pp.name, CASE WHEN l.acquisition_type = 'company_owned' THEN 'Company stock' ELSE '—' END) AS expense_site,
+             COALESCE(l.amount, 0) AS amount,
+             COALESCE(mv.note, '') AS note,
+             mv.from_project_id AS from_project_id,
+             mv.to_project_id AS to_project_id,
+             l.purchase_project_id AS purchase_project_id,
+             mv.material_id
+           FROM pm_material_movements mv
+           JOIN pm_materials m ON m.id = mv.material_id
+           JOIN pm_material_lots l ON l.id = mv.lot_id
+           LEFT JOIN pm_projects fp ON fp.id = mv.from_project_id
+           LEFT JOIN pm_projects tp ON tp.id = mv.to_project_id
+           LEFT JOIN pm_projects pp ON pp.id = l.purchase_project_id
+           WHERE NOT mv.is_deleted
+             AND ($3::date IS NULL OR mv.dispatch_date >= $3::date)
+             AND ($4::date IS NULL OR mv.dispatch_date <= $4::date)
+
+           UNION ALL
+
+           SELECT
+             ls.loss_date AS tx_date,
+             'Loss' AS record_type,
+             m.name AS material_name,
+             l.asset_class,
+             l.acquisition_type,
+             COALESCE(p.name, 'Site') AS from_location,
+             '—' AS to_location,
+             ls.quantity AS quantity,
+             NULL AS qty_received,
+             ls.loss_type AS status_or_loss,
+             COALESCE(ls.reported_by, '—') AS sender,
+             '—' AS receiver,
+             COALESCE(pp.name, CASE WHEN l.acquisition_type = 'company_owned' THEN 'Company stock' ELSE '—' END) AS expense_site,
+             0 AS amount,
+             COALESCE(ls.note, '') AS note,
+             ls.project_id AS from_project_id,
+             NULL::bigint AS to_project_id,
+             l.purchase_project_id AS purchase_project_id,
+             ls.material_id
+           FROM pm_material_losses ls
+           JOIN pm_materials m ON m.id = ls.material_id
+           JOIN pm_material_lots l ON l.id = ls.lot_id
+           LEFT JOIN pm_projects p ON p.id = ls.project_id
+           LEFT JOIN pm_projects pp ON pp.id = l.purchase_project_id
+           WHERE NOT ls.is_deleted
+             AND ($3::date IS NULL OR ls.loss_date >= $3::date)
+             AND ($4::date IS NULL OR ls.loss_date <= $4::date)
+
+           UNION ALL
+
+           SELECT
+             COALESCE(l.created_at::date, CURRENT_DATE) AS tx_date,
+             'Lot Acquired' AS record_type,
+             m.name AS material_name,
+             l.asset_class,
+             l.acquisition_type,
+             CASE
+               WHEN l.acquisition_type = 'company_owned' THEN 'Company stock'
+               WHEN l.acquisition_type = 'rented' THEN 'Rented'
+               ELSE COALESCE(pp.name, 'Site purchase')
+             END AS from_location,
+             COALESCE(pp.name, 'Warehouse / Site') AS to_location,
+             l.quantity_acquired AS quantity,
+             l.quantity_acquired AS qty_received,
+             l.acquisition_type AS status_or_loss,
+             COALESCE(l.supplier_name, '—') AS sender,
+             '—' AS receiver,
+             COALESCE(pp.name, CASE WHEN l.acquisition_type = 'company_owned' THEN 'Company stock' ELSE '—' END) AS expense_site,
+             COALESCE(l.amount, 0) AS amount,
+             COALESCE(l.note, '') AS note,
+             l.purchase_project_id AS from_project_id,
+             l.purchase_project_id AS to_project_id,
+             l.purchase_project_id AS purchase_project_id,
+             l.material_id
+           FROM pm_material_lots l
+           JOIN pm_materials m ON m.id = l.material_id
+           LEFT JOIN pm_projects pp ON pp.id = l.purchase_project_id
+           WHERE NOT l.is_deleted
+             AND ($3::date IS NULL OR COALESCE(l.created_at::date, CURRENT_DATE) >= $3::date)
+             AND ($4::date IS NULL OR COALESCE(l.created_at::date, CURRENT_DATE) <= $4::date)
+         )
+         SELECT
+           tx_date, record_type, material_name, asset_class, acquisition_type,
+           from_location, to_location, quantity, qty_received, status_or_loss,
+           sender, receiver, expense_site, amount, note
+         FROM movement_rows
+         WHERE ($1::bigint IS NULL
+                OR from_project_id = $1::bigint
+                OR to_project_id = $1::bigint
+                OR purchase_project_id = $1::bigint)
+           AND ($2::bigint IS NULL OR material_id = $2::bigint)
+           AND ($5::text IS NULL OR $5 = ''
+                OR material_name ILIKE '%' || $5 || '%'
+                OR record_type ILIKE '%' || $5 || '%'
+                OR from_location ILIKE '%' || $5 || '%'
+                OR to_location ILIKE '%' || $5 || '%'
+                OR sender ILIKE '%' || $5 || '%'
+                OR receiver ILIKE '%' || $5 || '%')
+         ORDER BY tx_date DESC, material_name ASC`,
+        [projectId, materialId, startDate, endDate, search]
+      );
+      data = r.rows;
+
+      summary = {
+        movements_count: data.filter((row) => row.record_type !== 'Loss' && row.record_type !== 'Lot Acquired').length,
+        returns_count: data.filter((row) => row.record_type === 'Return to Warehouse').length,
+        losses_count: data.filter((row) => row.record_type === 'Loss').length,
+        lots_count: data.filter((row) => row.record_type === 'Lot Acquired').length,
+        total_purchase_amount: data
+          .filter((row) => row.record_type === 'Lot Acquired')
+          .reduce((acc, row) => acc + (Number(row.amount) || 0), 0),
       };
 
     } else {

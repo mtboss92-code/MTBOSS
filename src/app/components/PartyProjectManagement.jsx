@@ -186,6 +186,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
     if (!sub) return null;
     const s = sub.toLowerCase().trim();
     if (s === 'used' || s === 'material_used' || s === 'material-used' || s === 'daily_usage' || s === 'daily-usage' || s === 'consumption') return 'used';
+    if (s === 'assets' || s === 'asset' || s === 'asset_inventory' || s === 'asset-inventory' || s === 'tools' || s === 'machinery' || s === 'shuttering' || s === 'inventory') return 'assets';
     if (s === 'adjustments' || s === 'adjustment' || s === 'wastage') return 'adjustments';
     if (s === 'return' || s === 'return_material' || s === 'return-material' || s === 'returns') return 'return';
     if (s === 'scrap' || s === 'scrap_material' || s === 'scrap-material') return 'scrap';
@@ -855,7 +856,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
   // ── Show Single Project Overview ─────────────────────────────────────────────
   const showProject = async (id) => {
     try {
-      const [projRes, ppRes, pvRes, vListRes, laborRes, assignedAgentsRes, allAgentsRes, suppliersRes] = await Promise.all([
+      const [projRes, ppRes, pvRes, vListRes, laborRes, assignedAgentsRes, allAgentsRes, suppliersRes, staffRes, staffPayRes] = await Promise.all([
         api(`/api/admin/project-management/projects/${id}`),
         api(`/api/admin/project-management/payments?projectId=${id}&page=1&pageSize=100`).catch(() => ({ data: [] })),
         api(`/api/admin/project-management/project-vendors?projectId=${id}&page=1&pageSize=100`).catch(() => ({ data: [] })),
@@ -864,9 +865,9 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
         api(`/api/admin/project-management/projects/${id}/agents`).catch(() => ({ data: [] })),
         api(`/api/admin/lead-management?assigneesOnly=1`).catch(() => ({ agents: [] })),
         api(`/api/admin/project-management/suppliers?projectId=${id}`).catch(() => ({ projectSuppliers: [], allSuppliers: [] })),
-        api(`/api/admin/project-management/supplier-payments?projectId=${id}&pageSize=200`).catch(() => ({ data: [] })),
+        api(`/api/admin/project-management/staff?projectId=${id}&pageSize=100`).catch(() => ({ data: [], summary: null })),
+        api(`/api/admin/project-management/staff/payments?projectId=${id}&pageSize=100`).catch(() => ({ data: [], summary: null })),
       ]);
-      const supPayRes = arguments[0] || {};
       setProject(projRes.data);
       setPartyPayments(ppRes.data || []);
       setProjectVendors(pvRes.data || []);
@@ -877,6 +878,10 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
       setProjectLabors(laborRes.data || []);
       setProjectAgents(assignedAgentsRes.data || []);
       setAllAgentsList(allAgentsRes.agents || []);
+      setProjectStaff(staffRes.data || []);
+      if (staffRes.summary) setStaffSummary(staffRes.summary);
+      setStaffPayments(staffPayRes.data || []);
+      if (staffPayRes.summary) setStaffPaymentsSummary(staffPayRes.summary);
       setSelectedVendor(null);
       setSelectedLabor(null);
       setTimelineMaterial(null);

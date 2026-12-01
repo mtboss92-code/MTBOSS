@@ -10,6 +10,7 @@ import MaterialUsedView from './construction/MaterialUsedView';
 import ReturnMaterialView from './construction/ReturnMaterialView';
 import ScrapMaterialView from './construction/ScrapMaterialView';
 import StockView from './construction/StockView';
+import AssetInventoryView from '../asset-inventory/AssetInventoryView';
 
 export default function ConstructionTab() {
   const {
@@ -30,6 +31,12 @@ export default function ConstructionTab() {
               onClick={() => handleConstructionSubChange('used')}
             >
               🧱 Daily Material Used ({usedRows.length})
+            </button>
+            <button
+              className={constructionSubTab === 'assets' ? 'active-btn' : 'muted'}
+              onClick={() => handleConstructionSubChange('assets')}
+            >
+              Tools / Machinery / Shuttering
             </button>
             <button
               className={constructionSubTab === 'adjustments' ? 'active-btn' : 'muted'}
@@ -134,6 +141,10 @@ export default function ConstructionTab() {
         {materialsSubTab === 'used' && (
       <MaterialUsedView />
       )}
+
+        {constructionSubTab === 'assets' && (
+          <AssetInventoryView />
+        )}
 
       {/* SUBTAB 4: ADJUSTMENTS HISTORY */}
 

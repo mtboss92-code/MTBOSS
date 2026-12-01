@@ -51,10 +51,11 @@ export default function ReportControls() {
             { id: 'cost_summary', label: '1. Project Cost Summary' },
             { id: 'material_consumption', label: '2. Material Consumption' },
             { id: 'stock_running', label: '3. Stock Across Running Projects' },
-            { id: 'vendor_balance', label: '4. Vendor Balance Summary' },
-            { id: 'labor_summary', label: '5. Labor & Worker Summary' },
-            { id: 'party_summary', label: '6. Party-wise Contract & Payment' },
-            { id: 'cross_project_entity', label: '7. Cross-Project Entity Ledger (Universal Search)' },
+            { id: 'asset_movement', label: '4. Tools / Machinery / Shuttering Movement' },
+            { id: 'vendor_balance', label: '5. Vendor Balance Summary' },
+            { id: 'labor_summary', label: '6. Labor & Worker Summary' },
+            { id: 'party_summary', label: '7. Party-wise Contract & Payment' },
+            { id: 'cross_project_entity', label: '8. Cross-Project Entity Ledger (Universal Search)' },
           ].map((tab) => (
             <button
               type="button"
@@ -179,7 +180,7 @@ export default function ReportControls() {
             </div>
 
             {/* 5. Material Filter (For Material Consumption & Stock tabs) */}
-            {(reportType === 'material_consumption' || reportType === 'stock_running') && (
+            {(reportType === 'material_consumption' || reportType === 'stock_running' || reportType === 'asset_movement') && (
               <div>
                 <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#64748b', marginBottom: 3 }}>
                   Material

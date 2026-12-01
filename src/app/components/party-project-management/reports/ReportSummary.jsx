@@ -107,6 +107,35 @@ export default function ReportSummary() {
           </>
         )}
 
+        {reportType === 'asset_movement' && (
+          <>
+            <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '10px 14px' }}>
+              <div style={{ fontSize: 11, color: '#1e40af', fontWeight: 600 }}>Transfers / Issues</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#2563eb', marginTop: 2 }}>
+                {Number(reportData.summary?.movements_count || 0)}
+              </div>
+            </div>
+            <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, padding: '10px 14px' }}>
+              <div style={{ fontSize: 11, color: '#166534', fontWeight: 600 }}>Returns</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#15803d', marginTop: 2 }}>
+                {Number(reportData.summary?.returns_count || 0)}
+              </div>
+            </div>
+            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: '10px 14px' }}>
+              <div style={{ fontSize: 11, color: '#991b1b', fontWeight: 600 }}>Loss records</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#dc2626', marginTop: 2 }}>
+                {Number(reportData.summary?.losses_count || 0)}
+              </div>
+            </div>
+            <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '10px 14px' }}>
+              <div style={{ fontSize: 11, color: '#92400e', fontWeight: 600 }}>Purchase amount</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#b45309', marginTop: 2 }}>
+                {INR(reportData.summary?.total_purchase_amount || 0)}
+              </div>
+            </div>
+          </>
+        )}
+
         {(reportType === 'vendor_balance' || reportType === 'labor_summary') && (
           <>
             <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '10px 14px' }}>
