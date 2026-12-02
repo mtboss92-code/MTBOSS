@@ -30,15 +30,11 @@ const PartyProjectManagement = dynamic(
     ),
   }
 );
-const OperationalProjectsManager = dynamic(() => import('@/app/components/projects/OperationalProjectsManager'), { ssr: false });
-const ProjectsManager = dynamic(() => import('@/app/components/projects/ProjectsManager'), { ssr: false });
 const PmDashboard = dynamic(() => import('@/app/components/projects/PmDashboard'), { ssr: false });
-const PmAuditLog = dynamic(() => import('@/app/components/projects/PmAuditLog'), { ssr: false });
 
 const AGENT_TABS = [
   'overview', 'leads', 'projects', 'tasks', 'team-tasks', 'schedule', 'activity', 'profile',
-  'pm-dashboard', 'project-management', 'party-project-management', 'pm-reports', 'pm-audit',
-  'portfolio-projects',
+  'pm-dashboard', 'party-project-management', 'pm-reports',
 ];
 
 const leadStatuses = ['New', 'Contacted', 'Follow-up', 'Converted', 'Lost'];
@@ -855,11 +851,8 @@ function AgentDashboardContent() {
       hidden: !agent?.has_project_management_access,
       children: [
         { label: 'PM Dashboard', key: 'pm-dashboard' },
-        { label: 'Project Management', key: 'project-management' },
         { label: 'Party Project Management', key: 'party-project-management' },
         { label: 'PM Reports', key: 'pm-reports' },
-        { label: 'PM Activity Log', key: 'pm-audit' },
-        { label: 'Portfolio Projects', key: 'portfolio-projects' },
       ],
     },
     { key: 'schedule', label: 'Schedule', icon: CalendarDays },
@@ -1698,10 +1691,6 @@ function AgentDashboardContent() {
           <section className="animate-fade-in"><PmDashboard isDarkMode={dark} /></section>
         )}
 
-        {activeTab === 'project-management' && agent?.has_project_management_access && (
-          <section className="animate-fade-in"><OperationalProjectsManager isDarkMode={dark} /></section>
-        )}
-
         {activeTab === 'party-project-management' && agent?.has_project_management_access && (
           <section className="animate-fade-in">
             <PartyProjectManagement
@@ -1718,14 +1707,6 @@ function AgentDashboardContent() {
           <section className="animate-fade-in">
             <PartyProjectManagement initialScreen="reports" isDarkMode={dark} isAgent={true} agent={agent} />
           </section>
-        )}
-
-        {activeTab === 'pm-audit' && agent?.has_project_management_access && (
-          <section className="animate-fade-in"><PmAuditLog isDarkMode={dark} /></section>
-        )}
-
-        {activeTab === 'portfolio-projects' && agent?.has_project_management_access && (
-          <section className="animate-fade-in"><ProjectsManager /></section>
         )}
 
         {convertingLead && conversionData && (
