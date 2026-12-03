@@ -32,6 +32,13 @@ function withPaymentParams(path, status, message) {
   return `${url.pathname}${url.search}`;
 }
 
+function shopOrderReturn(reference) {
+  const params = new URLSearchParams({ role: 'user' });
+  const primary = String(reference || '').split(',')[0].trim();
+  if (primary) params.set('order', primary);
+  return `/material-orders?${params.toString()}`;
+}
+
 function resolveReturnTo(intent, succeeded, resultMessage) {
   if (!intent) return '/userdashboard';
   if (intent.purpose === 'vendor_package') return '/vendor/dashboard?tab=packages';
@@ -67,6 +74,8 @@ export async function POST(req) {
     const intent = result.intent;
     const booking = result.booking;
     const userStatus = result.userStatus || 'failed';
+    const isShopOrder = intent?.purpose === 'shop_order' || fields.udf3 === 'shop_order';
+    const shopReturn = shopOrderReturn(fields.udf2 || result.paymentNotice?.orderReferences);
 
     if (userStatus === 'pending') {
       return resultRedirect(
@@ -74,12 +83,14 @@ export async function POST(req) {
         'pending',
         booking?.booking_reference || intent?.txnid || fields.udf2 || fields.txnid,
         result.message || mapPayUUserMessage({ status: 'pending' }, { reference: fields.txnid }).message,
-        resolveReturnTo(intent, false, result.message),
+        isShopOrder ? shopReturn : resolveReturnTo(intent, false, result.message),
       );
     }
 
     if (userStatus === 'success') {
-      const successMessage = intent
+      const successMessage = isShopOrder
+        ? 'Payment received. Your order is confirmed.'
+        : intent
         ? (
           intent.purpose.includes('package')
             ? 'Payment received. Package is pending admin approval.'
@@ -88,17 +99,23 @@ export async function POST(req) {
               : null
         )
         : null;
+      const orderReference = isShopOrder
+        ? (result.paymentNotice?.orderReferences || result.paymentNotice?.reference || fields.udf2 || null)
+        : (intent?.purpose === 'booking_final' ? fields.udf2 : (booking?.booking_reference || null));
+      const purchased = isShopOrder
+        ? (result.paymentNotice?.itemSummary || result.paymentNotice?.service || fields.productinfo || null)
+        : result.paymentNotice?.service;
 
       return resultRedirect(
         req,
         'success',
-        intent?.purpose === 'booking_final' ? fields.udf2 : (booking?.booking_reference || null),
+        orderReference,
         successMessage,
-        resolveReturnTo(intent, true, successMessage),
-        result.paymentNotice
+        isShopOrder ? shopReturn : resolveReturnTo(intent, true, successMessage),
+        (result.paymentNotice || isShopOrder)
           ? {
-            service: result.paymentNotice.service,
-            amount: result.paymentNotice.amount,
+            service: purchased,
+            amount: result.paymentNotice?.amount ?? fields.amount,
             paymentId: String(fields.mihpayid || ''),
           }
           : null,
@@ -115,7 +132,7 @@ export async function POST(req) {
       'failed',
       booking?.booking_reference || fields.udf2 || fields.txnid,
       failureMessage,
-      resolveReturnTo(intent, false, failureMessage),
+      isShopOrder ? shopReturn : resolveReturnTo(intent, false, failureMessage),
     );
   } catch (error) {
     console.error('PayU callback error:', error);

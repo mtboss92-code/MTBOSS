@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { navigateCompanionTab } from '@/lib/payu-client';
 
 const TRACKED_ENDPOINTS = new Map([
   ['/api/contact', 'Contact Form'],
@@ -107,6 +108,19 @@ export default function FreeWhatsAppNotifier() {
         if (responseData?.success === false || responseData?.error) return response;
         const message = makeMessage(type, details, responseData);
         const shareUrl = `https://wa.me/${adminNumber}?text=${encodeURIComponent(message)}`;
+        const leavingForPayment = Boolean(responseData?.payment?.endpoint);
+        if (leavingForPayment) {
+          try { sessionStorage.setItem('mtboss-order-whatsapp', shareUrl); } catch { /* private mode */ }
+          if (window.__MTBOSS_companion_sent) {
+            window.__MTBOSS_companion_sent = false;
+            return response;
+          }
+          const openedReservedTab = navigateCompanionTab(shareUrl);
+          if (!openedReservedTab) {
+            try { sessionStorage.setItem('mtboss-wa-needs-open', '1'); } catch { /* private mode */ }
+          }
+          return response;
+        }
         setPendingShare({ type, shareUrl });
         window.open(shareUrl, '_blank', 'noopener,noreferrer');
       } catch (error) {

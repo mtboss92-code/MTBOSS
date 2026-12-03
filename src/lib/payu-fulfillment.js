@@ -119,19 +119,28 @@ async function applyIntentPaidSideEffects(client, intent, fields, paymentNoticeH
     const primaryOrder = await client.query(
       `SELECT user_name, user_email, user_phone, order_reference, category_name, material_type,
               quantity_text, order_unit, selected_city, delivery_address, delivery_date
-       FROM material_enquiries WHERE id = $1`,
-      [intent.entity_id]
+       FROM material_enquiries WHERE id = ANY($1::int[])
+       ORDER BY id`,
+      [orderIds]
     );
 
     if (primaryOrder.rows[0]) {
-      const o = primaryOrder.rows[0];
+      const rows = primaryOrder.rows;
+      const o = rows[0];
+      const itemSummary = rows
+        .map((row) => [row.material_type || row.category_name, row.quantity_text].filter(Boolean).join(' · '))
+        .join(' | ')
+        .slice(0, 240);
+      const orderReferences = rows.map((row) => row.order_reference).filter(Boolean).join(', ');
       paymentNoticeHolder.current = {
         name: o.user_name,
         email: o.user_email,
         phone: o.user_phone,
-        reference: o.order_reference || fields.txnid,
-        service: `Material Order (${o.material_type || o.category_name})`,
+        reference: orderReferences || o.order_reference || fields.txnid,
+        service: itemSummary || `Material Order (${o.material_type || o.category_name})`,
         amount: intent.amount,
+        itemSummary,
+        orderReferences,
         materialReceipt: {
           email: o.user_email,
           customerName: o.user_name,

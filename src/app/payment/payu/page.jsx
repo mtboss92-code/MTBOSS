@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import OrderWhatsAppButton from './OrderWhatsAppButton';
 
 export default async function PayUResultPage({ searchParams }) {
   const params = await searchParams;
@@ -10,15 +11,19 @@ export default async function PayUResultPage({ searchParams }) {
     && !params.returnTo.startsWith('//')
     ? params.returnTo
     : '/userdashboard';
+  const isShopOrder = returnTo.startsWith('/material-orders');
+  const purchasedItems = typeof params.service === 'string' ? params.service : '';
 
   const title = success
-    ? 'Payment successful'
+    ? (isShopOrder ? 'Order confirmed' : 'Payment successful')
     : pending
       ? 'Payment confirmation pending'
       : 'Payment unsuccessful';
 
   const defaultMessage = success
-    ? 'Your booking is confirmed and nearby vendors have been notified.'
+    ? (isShopOrder
+      ? 'Payment received. The material you bought is saved in your orders.'
+      : 'Your booking is confirmed and nearby vendors have been notified.')
     : pending
       ? 'Your payment is being confirmed with the bank. Please do not pay again. This page will update after verification.'
       : 'Your payment was not completed. No successful payment was recorded.';
@@ -49,14 +54,25 @@ export default async function PayUResultPage({ searchParams }) {
         <p className="text-sm text-zinc-400 leading-6 mb-3">
           {params.message || defaultMessage}
         </p>
+        {success && isShopOrder && purchasedItems && (
+          <div className="mb-5 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-4 text-left">
+            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-yellow-400 mb-2">You bought</p>
+            <p className="text-sm font-bold leading-6 text-white">{purchasedItems}</p>
+            {params.amount && (
+              <p className="mt-2 text-sm text-zinc-300">
+                Amount paid: ₹{Number(params.amount).toLocaleString('en-IN')}
+              </p>
+            )}
+          </div>
+        )}
         {params.booking && (
           <p className="text-sm font-bold mb-7">
-            {pending ? 'Merchant reference' : 'Booking reference'}: {params.booking}
+            {isShopOrder ? 'Order reference' : pending ? 'Merchant reference' : 'Booking reference'}: {params.booking}
           </p>
         )}
         <div className="flex gap-3 justify-center flex-wrap">
           <Link href={returnTo} className="px-5 py-3 bg-yellow-400 text-black text-xs font-black uppercase tracking-wider">
-            Continue
+            {isShopOrder ? 'View your order' : 'Continue'}
           </Link>
           {!success && !pending && (
             <Link href={returnTo} className="px-5 py-3 border border-zinc-700 text-xs font-black uppercase tracking-wider">
@@ -69,9 +85,7 @@ export default async function PayUResultPage({ searchParams }) {
             </Link>
           )}
           {success && (
-            <a href={whatsappShareUrl} target="_blank" rel="noopener noreferrer" className="px-5 py-3 bg-[#25D366] text-black text-xs font-black uppercase tracking-wider">
-              Share on WhatsApp
-            </a>
+            <OrderWhatsAppButton fallbackUrl={whatsappShareUrl} />
           )}
         </div>
       </section>

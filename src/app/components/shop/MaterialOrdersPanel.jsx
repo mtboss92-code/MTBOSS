@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import '@/app/material-orders/material-orders.css';
 
 const TOKEN_KEYS = {
@@ -54,6 +54,8 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState(null);
+  const [focusReference, setFocusReference] = useState('');
+  const focusedOrder = useRef(false);
   const [drafts, setDrafts] = useState({});
   const [saving, setSaving] = useState(null);
 
@@ -86,6 +88,21 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
     const interval = setInterval(() => loadOrders(true), 20000);
     return () => clearInterval(interval);
   }, [loadOrders]);
+
+  useEffect(() => {
+    if (focusedOrder.current || !orders.length || typeof window === 'undefined') return;
+    const ref = new URLSearchParams(window.location.search).get('order');
+    if (!ref) return;
+    const match = orders.find((order) => order.order_reference === ref);
+    if (!match) return;
+    focusedOrder.current = true;
+    setFocusReference(ref);
+    setExpanded(match.id);
+    const timer = setTimeout(() => {
+      document.getElementById(`material-order-${match.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [orders]);
 
   const handleOpenReturnModal = (order) => {
     setReturnModalOrder(order);
@@ -265,7 +282,8 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
             return (
               <article
                 key={order.id}
-                className="material-order-card overflow-hidden rounded-xl border shadow-sm"
+                id={`material-order-${order.id}`}
+                className={`material-order-card overflow-hidden rounded-xl border shadow-sm ${order.order_reference === focusReference ? 'ring-2 ring-emerald-500' : ''}`}
               >
                 <div className="p-5">
                   <div className="flex flex-wrap items-start justify-between gap-4">

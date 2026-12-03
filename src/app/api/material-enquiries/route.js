@@ -294,20 +294,22 @@ export async function POST(req) {
         let sourceCity = '';
         let product = null;
         let isFreeTierSupplier = false;
-        const coverage = await client.query(`SELECT 1 WHERE EXISTS (
-          SELECT 1 FROM suppliers s WHERE LOWER(TRIM(s.city))=LOWER(TRIM($1))
-            AND s.status='approved' AND s.is_active=TRUE
-            AND EXISTS (SELECT 1 FROM unnest(s.product_categories) cat WHERE LOWER(cat)=LOWER($2))
-        ) OR EXISTS (
-          SELECT 1 FROM supplier_materials m WHERE m.supplier_id=0 AND m.is_available=TRUE AND m.quantity>0
-            AND (m.vendor_id IS NULL OR COALESCE(m.specifications->'__approval__'->>'status', 'approved') = 'approved')
-            AND LOWER(TRIM(m.category))=LOWER(TRIM($2))
-            AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(m.available_cities, '[]'::jsonb)) city WHERE LOWER(TRIM(city))=LOWER(TRIM($1)))
-        )`, [canonicalCity, cleanText(item.category_name)]);
-        if (!coverage.rows.length) {
-          const failure = new Error(`${item.category_name} is not available for delivery in ${canonicalCity}.`);
-          failure.status = 409;
-          throw failure;
+        if (!item.product_id) {
+          const coverage = await client.query(`SELECT 1 WHERE EXISTS (
+            SELECT 1 FROM suppliers s WHERE LOWER(TRIM(s.city))=LOWER(TRIM($1))
+              AND s.status='approved' AND s.is_active=TRUE
+              AND EXISTS (SELECT 1 FROM unnest(s.product_categories) cat WHERE LOWER(cat)=LOWER($2))
+          ) OR EXISTS (
+            SELECT 1 FROM supplier_materials m WHERE m.supplier_id=0 AND m.is_available=TRUE AND m.quantity>0
+              AND (m.vendor_id IS NULL OR COALESCE(m.specifications->'__approval__'->>'status', 'approved') = 'approved')
+              AND LOWER(TRIM(m.category))=LOWER(TRIM($2))
+              AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(m.available_cities, '[]'::jsonb)) city WHERE LOWER(TRIM(city))=LOWER(TRIM($1)))
+          )`, [canonicalCity, cleanText(item.category_name)]);
+          if (!coverage.rows.length) {
+            const failure = new Error(`${item.category_name} is not available for delivery in ${canonicalCity}.`);
+            failure.status = 409;
+            throw failure;
+          }
         }
         if (item.product_id) {
           const requestedQuantity = isCart ? Number(item.quantity) : Number.parseInt(String(quantity_text || ''), 10);
