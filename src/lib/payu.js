@@ -48,7 +48,6 @@ function assertEnvConsistency(environment, key) {
 
 /**
  * Validate PayU environment variables. Safe to call repeatedly; caches on success.
- * Throws in production when required vars are missing or inconsistent.
  */
 export function validatePayUEnv({ soft = false } = {}) {
   if (validatedConfig) return validatedConfig;
@@ -64,7 +63,6 @@ export function validatePayUEnv({ soft = false } = {}) {
 
   if (missing.length) {
     const message = `PayU is not configured. Set ${missing.join(' and ')}.`;
-    if (!soft && process.env.NODE_ENV === 'production') throw new Error(message);
     if (!soft) throw new Error(message);
     return null;
   }
@@ -172,12 +170,11 @@ export function extractSafePayUFields(fields = {}) {
     if (SENSITIVE_FIELD_PATTERN.test(name)) continue;
     safe[name] = String(fields[name]);
   }
-  // Normalize error message key
   if (!safe.error_Message && safe.error_message) {
     safe.error_Message = safe.error_message;
   }
   delete safe.error_message;
-  delete safe.hash; // do not persist hash long-term in audit payloads that may be logged
+  delete safe.hash;
   delete safe.key;
   return safe;
 }
@@ -419,7 +416,6 @@ export async function parsePayURequestBody(req) {
     return Object.fromEntries(formData.entries());
   }
 
-  // Fallback: try formData first, then urlencoded text
   try {
     const formData = await req.formData();
     return Object.fromEntries(formData.entries());
