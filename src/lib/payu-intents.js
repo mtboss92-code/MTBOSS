@@ -1,5 +1,6 @@
 import pool from '@/lib/db';
 import { createInitializationGuard } from '@/lib/api-utils';
+import { getPublicAppOrigin } from '@/lib/public-app-url';
 
 const ensurePayUIntentSchemaOnce = createInitializationGuard(async () => {
   await pool.query(`
@@ -44,6 +45,7 @@ export async function createPayUIntent({
 }
 
 export function getPayUCallbackUrl(req) {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '');
-  return `${configured || new URL(req.url).origin}/api/payu/callback`;
+  const origin = getPublicAppOrigin(req);
+  if (!origin) throw new Error('Unable to determine the public PayU callback URL.');
+  return `${origin}/api/payu/callback`;
 }

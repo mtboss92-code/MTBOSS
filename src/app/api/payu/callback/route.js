@@ -4,10 +4,10 @@ import { getPayUConfig, verifyPayUResponse } from '@/lib/payu';
 import { ensurePayUIntentSchema } from '@/lib/payu-intents';
 import { ensurePackageSchema, getPackageById } from '@/lib/packages';
 import { deliverPaymentInvoice, deliverMaterialOrderReceipt, notifyAdminSubmission } from '@/lib/customer-communications';
+import { getPublicAppOrigin } from '@/lib/public-app-url';
 
 function resultRedirect(req, status, reference, message, returnTo = '/userdashboard', receipt = null) {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '');
-  const url = new URL('/payment/payu', configured || new URL(req.url).origin);
+  const url = new URL('/payment/payu', getPublicAppOrigin(req) || new URL(req.url).origin);
   url.searchParams.set('status', status);
   if (reference) url.searchParams.set('booking', reference);
   if (message) url.searchParams.set('message', message);
