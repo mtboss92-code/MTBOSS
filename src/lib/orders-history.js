@@ -4,6 +4,7 @@ import { formatIndianPhone, toIndianPhoneTel, normalizePhoneSearch } from './pho
 import { creditDeliveredCashback, reverseOrderCashback } from './cashback/service.js';
 import { releaseWalletRedeem } from './wallet/redeem.js';
 import { ensureMaterialOrderSchema } from './material-orders.js';
+import { recordStockMovement } from './stock-movements.js';
 
 export { formatIndianPhone, toIndianPhoneTel, normalizePhoneSearch };
 
@@ -719,25 +720,18 @@ export async function updateAdminOrderStatus({
               const threshold = Number(pRes.rows[0].low_stock_threshold) || 10;
               const newStatus = newStock <= 0 ? 'out_of_stock' : (newStock <= threshold ? 'low_stock' : 'in_stock');
               await client.query('UPDATE supplier_materials SET quantity = $1, stock_status = $2, updated_at = NOW() WHERE id = $3', [newStock, newStatus, oldData.product_id]);
-              await client.query(
-                `INSERT INTO stock_movements (
-                  product_id, movement_type, quantity, previous_stock, new_stock,
-                  reference_type, reference_id, reason, performed_by, performed_by_role, notes, created_at
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())`,
-                [
-                  oldData.product_id,
-                  'return',
-                  returnQty,
-                  currentStock,
-                  newStock,
-                  'order',
-                  String(recordId),
-                  `Order #${oldData.order_reference || recordId} marked as ${normalizedStatus}`,
-                  adminUser.id || 0,
-                  'admin',
-                  `Stock restored due to order ${normalizedStatus} by ${adminIdentifier}`,
-                ]
-              );
+              await recordStockMovement({
+                clientOrPool: client,
+                productId: oldData.product_id,
+                changeType: 'order_return',
+                quantityChange: returnQty,
+                quantityBefore: currentStock,
+                quantityAfter: newStock,
+                reason: `Order #${oldData.order_reference || recordId} marked as ${normalizedStatus}`,
+                userId: adminUser.id || null,
+                userRole: 'admin',
+                userName: adminIdentifier,
+              });
             }
           } catch (rErr) {
             console.warn('Could not restore stock for cancelled order:', rErr.message);

@@ -99,12 +99,23 @@ export default function FreeWhatsAppNotifier() {
         return originalFetch(input, init);
       }
 
+      // Never interrupt Pay Online with a WhatsApp redirect.
+      if (
+        endpoint === '/api/material-enquiries'
+        && String(details.payment_method || '').toUpperCase() === 'ONLINE'
+      ) {
+        return originalFetch(input, init);
+      }
+
       const response = await originalFetch(input, init);
       if (!response.ok) return response;
 
       try {
         const responseData = await response.clone().json().catch(() => ({}));
         if (responseData?.success === false || responseData?.error) return response;
+        // If the server is sending the browser to PayU, do not open WhatsApp.
+        if (responseData?.payment?.endpoint) return response;
+
         const message = makeMessage(type, details, responseData);
         const shareUrl = `https://wa.me/${adminNumber}?text=${encodeURIComponent(message)}`;
         setPendingShare({ type, shareUrl });

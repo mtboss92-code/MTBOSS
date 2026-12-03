@@ -822,6 +822,8 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       setImportRows([]);
       setImportFileName('');
       notifyShopProductsUpdated();
+      setShowImportModal(false);
+      setImportProgress(null);
       await load();
       if (!isSeller) await loadStats();
     } catch (err) {

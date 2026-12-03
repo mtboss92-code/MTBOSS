@@ -1336,7 +1336,7 @@ export default function CheckoutView({ productId: initialProductId }) {
                 {submitting && activePaymentMethod === "ONLINE" ? (
                   <span className="flex items-center justify-center gap-1.5">
                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    Connecting…
+                    Opening PayU…
                   </span>
                 ) : (
                   "Pay Online"

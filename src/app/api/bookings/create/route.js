@@ -8,6 +8,7 @@ import pool from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { cleanText, normalizePhone, validateContactFields } from '@/lib/validation';
 import { createPayURequest } from '@/lib/payu';
+import { getPublicAppOrigin } from '@/lib/public-app-url';
 import { getQuickServiceTax, getQuickServiceTotal } from '@/lib/quick-service-pricing';
 import { resolveManagedCity } from '@/lib/cities';
 import { ensureServiceBookingSubcategorySchema } from '@/lib/booking-schema';
@@ -354,8 +355,8 @@ export async function POST(req) {
       }, { status: 201 });
     }
  
-    const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '');
-    const appUrl = configuredAppUrl || new URL(req.url).origin;
+    const appUrl = getPublicAppOrigin(req);
+    if (!appUrl) throw new Error('Unable to determine the public PayU callback URL.');
     const callbackUrl = `${appUrl}/api/payu/callback`;
     const payment = createPayURequest({
       txnid: paymentTxnId,

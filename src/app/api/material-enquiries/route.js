@@ -15,6 +15,24 @@ import { snapshotOrderCashback, ensureCashbackSchema } from '@/lib/cashback/serv
 import { computeRedeemLimit, reserveWalletRedeem } from '@/lib/wallet/redeem';
 import { createPayURequest } from '@/lib/payu';
 import { createPayUIntent, getPayUCallbackUrl, newPayUTxnId } from '@/lib/payu-intents';
+import { recordStockMovement } from '@/lib/stock-movements';
+
+async function runOptionalCheckoutStep(client, label, operation, fallback = null) {
+  // Catching a PostgreSQL query error is not enough: the surrounding
+  // transaction remains aborted until it is rolled back. A savepoint lets an
+  // optional checkout feature fail without breaking order/payment creation.
+  await client.query('SAVEPOINT checkout_optional_step');
+  try {
+    const result = await operation();
+    await client.query('RELEASE SAVEPOINT checkout_optional_step');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK TO SAVEPOINT checkout_optional_step');
+    await client.query('RELEASE SAVEPOINT checkout_optional_step');
+    console.warn(`[material-enquiries] ${label}:`, error.message);
+    return fallback;
+  }
+}
 
 const ensureTable = createInitializationGuard(async () => {
   await pool.query(`
@@ -246,7 +264,12 @@ export async function POST(req) {
       let validatedPromotion = null;
       let promoDiscount = 0;
       if (productIds.length) {
-        const activePromos = await client.query("SELECT * FROM shop_promotions WHERE is_active=TRUE").catch(() => ({ rows: [] }));
+        const activePromos = await runOptionalCheckoutStep(
+          client,
+          'Could not load active promotions',
+          () => client.query("SELECT * FROM shop_promotions WHERE is_active=TRUE"),
+          { rows: [] }
+        );
         if (activePromos.rows.length) {
           const promoProducts = await client.query(`SELECT id, price, compare_at_price, category, bulk_pricing FROM supplier_materials WHERE id=ANY($1::int[]) AND is_available=TRUE`, [productIds]);
           const prodMap = new Map(promoProducts.rows.map((p) => [p.id, p]));
@@ -271,20 +294,22 @@ export async function POST(req) {
         let sourceCity = '';
         let product = null;
         let isFreeTierSupplier = false;
-        const coverage = await client.query(`SELECT 1 WHERE EXISTS (
-          SELECT 1 FROM suppliers s WHERE LOWER(TRIM(s.city))=LOWER(TRIM($1))
-            AND s.status='approved' AND s.is_active=TRUE
-            AND EXISTS (SELECT 1 FROM unnest(s.product_categories) cat WHERE LOWER(cat)=LOWER($2))
-        ) OR EXISTS (
-          SELECT 1 FROM supplier_materials m WHERE m.supplier_id=0 AND m.is_available=TRUE AND m.quantity>0
-            AND (m.vendor_id IS NULL OR COALESCE(m.specifications->'__approval__'->>'status', 'approved') = 'approved')
-            AND LOWER(TRIM(m.category))=LOWER(TRIM($2))
-            AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(m.available_cities, '[]'::jsonb)) city WHERE LOWER(TRIM(city))=LOWER(TRIM($1)))
-        )`, [canonicalCity, cleanText(item.category_name)]);
-        if (!coverage.rows.length) {
-          const failure = new Error(`${item.category_name} is not available for delivery in ${canonicalCity}.`);
-          failure.status = 409;
-          throw failure;
+        if (!item.product_id) {
+          const coverage = await client.query(`SELECT 1 WHERE EXISTS (
+            SELECT 1 FROM suppliers s WHERE LOWER(TRIM(s.city))=LOWER(TRIM($1))
+              AND s.status='approved' AND s.is_active=TRUE
+              AND EXISTS (SELECT 1 FROM unnest(s.product_categories) cat WHERE LOWER(cat)=LOWER($2))
+          ) OR EXISTS (
+            SELECT 1 FROM supplier_materials m WHERE m.supplier_id=0 AND m.is_available=TRUE AND m.quantity>0
+              AND (m.vendor_id IS NULL OR COALESCE(m.specifications->'__approval__'->>'status', 'approved') = 'approved')
+              AND LOWER(TRIM(m.category))=LOWER(TRIM($2))
+              AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(m.available_cities, '[]'::jsonb)) city WHERE LOWER(TRIM(city))=LOWER(TRIM($1)))
+          )`, [canonicalCity, cleanText(item.category_name)]);
+          if (!coverage.rows.length) {
+            const failure = new Error(`${item.category_name} is not available for delivery in ${canonicalCity}.`);
+            failure.status = 409;
+            throw failure;
+          }
         }
         if (item.product_id) {
           const requestedQuantity = isCart ? Number(item.quantity) : Number.parseInt(String(quantity_text || ''), 10);
@@ -459,11 +484,12 @@ export async function POST(req) {
           itemWalletUsed, itemWalletStatus,
         ]
       );
-        // Best-effort update of payment method if column exists
+        // These columns are guaranteed by ensureMaterialOrderSchema(). Do not
+        // swallow an error here because that would leave PostgreSQL aborted.
         await client.query(
           `UPDATE material_enquiries SET payment_method = $1, payment_status = $2 WHERE id = $3`,
           [itemPaymentMethod, itemPaymentStatus, result.rows[0].id]
-        ).catch(() => {});
+        );
         const orderId = result.rows[0].id;
 
         // Perform transactional wallet debit & FIFO lot reservation
@@ -501,7 +527,7 @@ export async function POST(req) {
 
         // Deduct inventory and record stock movement on order placement
         if (item.product_id && orderIntent === 'buy') {
-          try {
+          await runOptionalCheckoutStep(client, 'Inventory deduction skipped', async () => {
             const orderQty = Math.max(1, Math.round(Number(item.quantity) || Number.parseFloat(String(quantity_text || '')) || 1));
             const prodRow = await client.query(
               `SELECT id, quantity, low_stock_threshold, stock_status FROM supplier_materials WHERE id = $1 FOR UPDATE`,
@@ -520,27 +546,19 @@ export async function POST(req) {
                 [newStock, newStatus, item.product_id]
               );
 
-              await client.query(
-                `INSERT INTO stock_movements (
-                  product_id, variant_id, movement_type, quantity,
-                  previous_stock, new_stock, reference_type, reference_id,
-                  reason, performed_by, performed_by_role, notes, created_at
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())`,
-                [
-                  item.product_id,
-                  item.variant_id ? Number(item.variant_id) : null,
-                  'sale',
-                  -orderQty,
-                  currentStock,
-                  newStock,
-                  'order',
-                  String(result.rows[0].id),
-                  `Order #${result.rows[0].order_reference || result.rows[0].id} placed`,
-                  user.id || 0,
-                  'customer',
-                  `Customer checkout: ${cleanName}`,
-                ]
-              );
+              await recordStockMovement({
+                clientOrPool: client,
+                productId: item.product_id,
+                variantId: item.variant_id ? Number(item.variant_id) : null,
+                changeType: 'order_deduction',
+                quantityChange: -orderQty,
+                quantityBefore: currentStock,
+                quantityAfter: newStock,
+                reason: `Order #${result.rows[0].order_reference || result.rows[0].id} placed`,
+                userId: user.id || null,
+                userRole: 'customer',
+                userName: cleanName,
+              });
 
               // Deduct from variant if variant_id was specified
               if (item.variant_id) {
@@ -561,9 +579,7 @@ export async function POST(req) {
                 }
               }
             }
-          } catch (invErr) {
-            console.warn('Inventory deduction warning on order placement:', invErr.message);
-          }
+          });
         }
 
         // Step 3: Check product source - apply fee calculation on vendor- and supplier-sourced products (skip Admin direct products)
@@ -575,7 +591,7 @@ export async function POST(req) {
         // otherwise use the first attached vendor as the fulfilment/commission
         // vendor for this order.
         if (!vendorId && item.product_id) {
-          try {
+          vendorId = await runOptionalCheckoutStep(client, 'Could not resolve attached product vendor', async () => {
             const requestedVendorId = Number(item.vendor_id || item.vendorId) || null;
             const assignedVendor = await client.query(
               `SELECT vendor_id FROM shop_product_vendors
@@ -584,26 +600,22 @@ export async function POST(req) {
                ORDER BY vendor_id ASC LIMIT 1`,
               [Number(item.product_id), requestedVendorId]
             );
-            vendorId = assignedVendor.rows[0] ? Number(assignedVendor.rows[0].vendor_id) : null;
-          } catch (assignmentError) {
-            // The migration may not have been run yet; retain legacy flow.
-            console.warn('Could not resolve attached product vendor:', assignmentError.message);
-          }
+            return assignedVendor.rows[0] ? Number(assignedVendor.rows[0].vendor_id) : null;
+          }, null);
         }
 
         // If vendorId is null but supplierId > 0 (supplier added the product), resolve matching vendor
         if (!vendorId && supplierId && supplierId > 0) {
-          try {
-            vendorId = await ensureVendorForSupplier(supplierId, { client });
-            if (vendorId && item.product_id) {
+          vendorId = await runOptionalCheckoutStep(client, 'Could not auto-link vendor for supplier in order', async () => {
+            const linkedVendorId = await ensureVendorForSupplier(supplierId, { client });
+            if (linkedVendorId && item.product_id) {
               await client.query(
                 'UPDATE supplier_materials SET vendor_id = $1 WHERE id = $2 AND (vendor_id IS NULL OR vendor_id = 0)',
-                [vendorId, item.product_id]
+                [linkedVendorId, item.product_id]
               );
             }
-          } catch (vErr) {
-            console.warn('Could not auto-link vendor for supplier in order:', vErr.message);
-          }
+            return linkedVendorId;
+          }, null);
         }
 
         if (vendorId && vendorId > 0) {

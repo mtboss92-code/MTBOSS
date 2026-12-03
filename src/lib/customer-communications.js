@@ -37,6 +37,7 @@ async function sendWhatsApp({ to, text }) {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: recipient, type: 'text', text: { preview_url: false, body: text } }),
+      signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) {
       const errText = await response.text();
