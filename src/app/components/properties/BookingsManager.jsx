@@ -81,6 +81,8 @@ export default function BookingsManager({ isDarkMode, title = 'Service Bookings'
   const [editingPhone, setEditingPhone] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
   const [savingPhone, setSavingPhone] = useState(false);
+  const [recheckLoading, setRecheckLoading] = useState(false);
+  const [recheckStatus, setRecheckStatus] = useState('');
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -178,6 +180,34 @@ export default function BookingsManager({ isDarkMode, title = 'Service Bookings'
       setActionError(error.message);
     } finally {
       setActionLoading(false);
+    }
+  }
+
+  async function handleRecheckPayment() {
+    if (!selectedBooking?.id) return;
+    setRecheckLoading(true);
+    setRecheckStatus('');
+    try {
+      const token = localStorage.getItem('token') || localStorage.getItem('admin-token');
+      const res = await fetch('/api/admin/payu/recheck', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          booking_id: selectedBooking.id,
+          txnid: selectedBooking.payment_txnid || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Recheck failed');
+      setRecheckStatus(
+        `Verify result: ${data.verified_outcome || 'unknown'} · Payment status: ${data.payment_status || 'unknown'}${data.message ? ` · ${data.message}` : ''}`
+      );
+      await openBookingDetail(selectedBooking);
+      await fetchBookings();
+    } catch (error) {
+      setRecheckStatus(error.message || 'Recheck failed');
+    } finally {
+      setRecheckLoading(false);
     }
   }
 
@@ -745,7 +775,37 @@ export default function BookingsManager({ isDarkMode, title = 'Service Bookings'
               <div className="detail-label">Total Amount</div>
               <div className="detail-value">₹{selectedBooking.total_amount}</div>
             </div>
+            <div className="detail-field">
+              <div className="detail-label">Payment Status</div>
+              <div className="detail-value">{selectedBooking.payment_status || '—'}</div>
+            </div>
+            <div className="detail-field">
+              <div className="detail-label">PayU Txn</div>
+              <div className="detail-value" style={{ fontSize: '0.75rem', wordBreak: 'break-all' }}>
+                {selectedBooking.payment_txnid || selectedBooking.payment_gateway_id || '—'}
+              </div>
+            </div>
           </div>
+
+          {(selectedBooking.payment_txnid || selectedBooking.payment_status === 'PENDING' || selectedBooking.payment_status === 'FAILED' || selectedBooking.status === 'PAYMENT_FAILED' || selectedBooking.status === 'AWAITING_PAYMENT') && (
+            <div style={{ marginBottom: '1rem', padding: '0.9rem', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '6px' }}>
+              <div className="detail-label">PayU Recovery</div>
+              <p className="detail-value" style={{ margin: '0.4rem 0 0.75rem' }}>
+                Recheck calls PayU Verify Payment on the server. Orders are marked paid only after verified confirmation.
+              </p>
+              <button
+                className="filter-btn active"
+                type="button"
+                disabled={recheckLoading || actionLoading}
+                onClick={handleRecheckPayment}
+              >
+                {recheckLoading ? 'Rechecking…' : 'Recheck Payment'}
+              </button>
+              {recheckStatus && (
+                <p style={{ marginTop: '0.75rem', fontSize: '0.78rem', color: 'var(--muted)' }}>{recheckStatus}</p>
+              )}
+            </div>
+          )}
 
           {selectedBooking.vendor_id && (
             <div style={{ marginBottom: '1rem', padding: '0.75rem', background: 'var(--bg)', borderRadius: '6px' }}>
