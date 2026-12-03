@@ -32,7 +32,7 @@ import { useCities } from "@/hooks/useCities";
 import { displayUnit, getProductImage, ShopImage } from "./Storefront";
 import { getCartStep } from "@/lib/cart-step";
 import { evaluateCartPromotions } from "@/lib/promotion-calculations";
-import { closeCompanionTab, redirectToPayU } from "@/lib/payu-client";
+import { redirectToPayU } from "@/lib/payu-client";
 import "./shop.css";
 
 function getNextDayDate() {
@@ -509,40 +509,7 @@ export default function CheckoutView({ productId: initialProductId }) {
   };
 
   // ── Execute Order with chosen payment method (COD or ONLINE) ───────────────
-  const openOrderWhatsApp = () => {
-    const adminNumber = process.env.NEXT_PUBLIC_ADMIN_WHATSAPP_NUMBER;
-    if (!adminNumber || typeof window === "undefined") return;
-    const lines = ["*New Material Order - MTBOSS*"];
-    if (product) {
-      const material = product.variant_title ? `${product.name} (${product.variant_title})` : product.name;
-      lines.push(`*Material:* ${material}`);
-      lines.push(`*Quantity:* ${qty} ${displayUnit(product.unit)}`);
-    } else {
-      cartItems.forEach((item) => {
-        const name = item.product?.variant_title
-          ? `${item.product?.name} (${item.product.variant_title})`
-          : item.product?.name;
-        if (name) lines.push(`*Item:* ${name} x ${item.quantity}`);
-      });
-    }
-    if (formData.name) lines.push(`*Name:* ${formData.name}`);
-    if (formData.phone) lines.push(`*Phone:* ${formData.phone}`);
-    if (formData.email) lines.push(`*Email:* ${formData.email}`);
-    if (selectedCity) lines.push(`*City:* ${selectedCity}`);
-    if (formData.address) lines.push(`*Address:* ${formData.address}`);
-    if (grandTotal > 0) lines.push(`*Amount:* ₹${Number(grandTotal).toLocaleString("en-IN")}`);
-    lines.push("*Payment:* Online (PayU)");
-    const shareUrl = `https://wa.me/${adminNumber}?text=${encodeURIComponent(lines.join("\n"))}`;
-    const popup = window.open(shareUrl, "_blank");
-    window.__MTBOSS_companion_tab = popup && !popup.closed ? popup : null;
-    window.__MTBOSS_companion_sent = Boolean(popup);
-    try { sessionStorage.setItem("mtboss-order-whatsapp", shareUrl); } catch { /* private mode */ }
-  };
-
   const handleExecuteOrder = async (chosenMethod) => {
-    if (chosenMethod === "ONLINE") {
-      openOrderWhatsApp();
-    }
     setActivePaymentMethod(chosenMethod);
     setSubmitting(true);
     setSubmitError("");
@@ -636,7 +603,6 @@ export default function CheckoutView({ productId: initialProductId }) {
       setShowPaymentModal(false);
       setSubmitted(true);
     } catch (err) {
-      closeCompanionTab();
       setSubmitError(err.message);
     } finally {
       setSubmitting(false);
