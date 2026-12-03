@@ -19,8 +19,9 @@ function authorizeCron(req) {
 }
 
 /**
- * Automatic pending payment recheck at ~5m / 15m / 1h intervals
- * (driven by next_recheck_at on payu_payment_intents).
+ * Daily sweep of pending payments (Vercel Hobby allows one cron run per day).
+ * Real-time confirmation still comes from the PayU webhook and callback.
+ * Due rows are selected by next_recheck_at on payu_payment_intents.
  * Also recovers initial service bookings stuck in PENDING with a payment_txnid.
  */
 export async function POST(req) {
