@@ -1,0 +1,89 @@
+// app/(meerut_keywords)/architect-near-me-meerut/page.jsx
+import Banner from './Banner';
+import Content from './Content';
+import QuickServices from '../../components/home/QuickServices';
+import CalculatorCTA from '../../components/home/CalculatorCTA';
+import Services from '../../components/home/Services';
+
+
+
+export const metadata = {
+  title: 'Architect Near Me Meerut | Plans & 3D Design | MTBOSS',
+  description:
+    'Searching architect near me Meerut? Talk to MTBOSS for house plans, 3D views and itemised costs. Call or WhatsApp +91 94584 10866.',
+  keywords:
+    'architect near me Meerut, architect near me in Meerut, local architect Meerut, residential architect Meerut, commercial architect Meerut, house plan Meerut, building design Meerut, architect for home Meerut, online architect Meerut, architect and builder Meerut, architectural services Meerut, MTBOSS Meerut, MTBOSS Moradabad, MTBOSS Bareilly, MTBOSS budget calculator',
+  alternates: {
+    canonical: 'https://www.MTBOSS.in/architect-near-me-meerut',
+  },
+  openGraph: {
+    title: 'Architect Near Me Meerut | Plans & 3D Design | MTBOSS',
+    description:
+      'Searching architect near me Meerut? Talk to MTBOSS for house plans, 3D views and itemised costs. Call or WhatsApp +91 94584 10866.',
+    url: 'https://www.MTBOSS.in/architect-near-me-meerut',
+    siteName: 'MTBOSS Construction Private Limited',
+    images: [
+      {
+        url: 'https://www.MTBOSS.in/og-architect-near-me-meerut.jpg',
+        width: 1200,
+        height: 630,
+        alt: 'Architect Near Me Meerut - MTBOSS',
+      },
+    ],
+    locale: 'en_IN',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Architect Near Me Meerut | Plans & 3D Design | MTBOSS',
+    description:
+      'Searching architect near me Meerut? Talk to MTBOSS for house plans, 3D views and itemised costs. Call or WhatsApp +91 94584 10866.',
+    images: ['https://www.MTBOSS.in/og-architect-near-me-meerut.jpg'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+};
+
+
+
+export default function Page() {
+  const localBusinessSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'GeneralContractor',
+    name: 'MTBOSS Construction Private Limited',
+    url: 'https://www.MTBOSS.in/architect-near-me-meerut',
+    telephone: '+91-9458410866',
+    email: 'inquiry@mtboss.in',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress:
+        "Harthala Kanth Road, Behind Kr Collection, near Domino's",
+      addressLocality: 'Moradabad',
+      addressRegion: 'Uttar Pradesh',
+      addressCountry: 'IN',
+    },
+    areaServed: {
+      '@type': 'City',
+      name: 'Meerut',
+    },
+    priceRange: '₹₹',
+  };
+
+
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessSchema) }}
+      />
+      <Banner />
+      <Content />
+      <QuickServices />
+      <Services />
+      <CalculatorCTA />
+    </>
+  );
+}
