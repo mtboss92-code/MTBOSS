@@ -76,3 +76,16 @@ test('blog and SEO document imports use the editable full review workspace', () 
   assert.match(pageImport, /onOpenEditor/);
 });
 
+test('production build applies and verifies the complete SEO schema first', () => {
+  const pkg = JSON.parse(read('package.json'));
+  const runner = read('database/migrate-production.mjs');
+  assert.equal(pkg.scripts.prebuild, 'npm run migrate:production');
+  assert.equal(pkg.scripts['migrate:production'], 'node database/migrate-production.mjs');
+  assert.match(runner, /pg_advisory_lock/);
+  assert.match(runner, /app_schema_migrations/);
+  assert.match(runner, /20261203_seo_staff_portal/);
+  assert.match(runner, /20261204_blog_seo_content_import/);
+  assert.match(runner, /20261204_seo_landing_pages/);
+  assert.match(runner, /verifySchema/);
+});
+
