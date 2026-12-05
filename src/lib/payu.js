@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 
 const REQUEST_UDF_FIELDS = ['udf1', 'udf2', 'udf3', 'udf4', 'udf5'];
 const SAFE_RESPONSE_FIELDS = [

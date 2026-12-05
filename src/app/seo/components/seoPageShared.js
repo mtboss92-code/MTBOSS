@@ -1,0 +1,100 @@
+export const uid = (p = 'id') => `${p}-${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36).slice(-3)}`;
+
+export const STATUS_META = {
+  DRAFT: ['Draft', 'grey'],
+  PENDING_APPROVAL: ['Pending Approval', 'orange'],
+  CHANGES_REQUESTED: ['Changes Requested', 'amber'],
+  APPROVED: ['Approved', 'blue'],
+  SCHEDULED: ['Scheduled', 'blue'],
+  PUBLISHED: ['Published', 'green'],
+  REJECTED: ['Rejected', 'red'],
+  ARCHIVED: ['Archived', 'dark'],
+  VALIDATION_FAILED: ['Validation Failed', 'red'],
+};
+export const STATUS_OPTIONS = Object.keys(STATUS_META);
+
+export function statusMeta(status) {
+  const key = String(status || 'DRAFT').toUpperCase();
+  return STATUS_META[key] || [key.replace(/_/g, ' '), 'grey'];
+}
+
+export function slugify(value = '') {
+  return String(value).toLowerCase().trim().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
+}
+
+export function emptyHero() {
+  return { badge: '', h1: '', subtitle: '', description: '', imageUrl: '', imageAlt: '', primaryCtaText: 'Get Free Quote', primaryCtaHref: '/contact', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] };
+}
+
+export function emptySection() {
+  return { id: uid('sec'), heading: '', headingLevel: 'H2', anchorId: '', layout: 'standard', html: '', imageUrl: '', imageAlt: '', imagePosition: 'right', ctaText: '', ctaHref: '', background: '' };
+}
+
+export function emptyFaq() { return { id: uid('faq'), question: '', answerHtml: '' }; }
+
+export function emptyPage() {
+  return {
+    title: '', slug: '', shortDescription: '', status: 'DRAFT',
+    metaTitle: '', metaDescription: '', focusKeyword: '', secondaryKeywords: '',
+    canonicalUrl: '', ogTitle: '', ogDescription: '', ogImageUrl: '', twitterTitle: '', twitterDescription: '', twitterImageUrl: '',
+    robotsIndex: true, robotsFollow: true, sitemapInclude: true, sitemapPriority: 0.7, changeFrequency: 'monthly',
+    featuredImageUrl: '', featuredImageAlt: '',
+    hero: emptyHero(), contentSections: [emptySection()], faqs: [], relatedServiceIds: [], relatedLinks: [], schemaJson: null,
+  };
+}
+
+/** Merge any (possibly partial / mapped) object over defaults and make arrays safe. */
+export function normalizePage(input) {
+  const base = emptyPage();
+  const src = input && typeof input === 'object' ? input : {};
+  const page = { ...base, ...src, hero: { ...base.hero, ...(src.hero || {}) } };
+  page.hero.stats = Array.isArray(page.hero.stats) ? page.hero.stats : [];
+  page.contentSections = (Array.isArray(src.contentSections) ? src.contentSections : base.contentSections).map((s) => ({ ...emptySection(), ...s, id: s.id || uid('sec') }));
+  page.faqs = (Array.isArray(src.faqs) ? src.faqs : []).map((f) => ({ ...emptyFaq(), ...f, id: f.id || uid('faq') }));
+  page.relatedServiceIds = Array.isArray(src.relatedServiceIds) ? src.relatedServiceIds.map(Number).filter(Number.isFinite) : [];
+  page.relatedLinks = Array.isArray(src.relatedLinks) ? src.relatedLinks : [];
+  if (Array.isArray(page.secondaryKeywords)) page.secondaryKeywords = page.secondaryKeywords.join(', ');
+  return page;
+}
+
+/** Prepare payload for API. */
+export function toPayload(page) {
+  const out = { ...page };
+  out.secondaryKeywords = String(page.secondaryKeywords || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const rawSchema = out.schemaJson ?? out.schema;
+  if (typeof rawSchema === 'string') {
+    const t = rawSchema.trim();
+    if (!t) { out.schemaJson = null; out.schema = null; }
+    else {
+      try {
+        const parsed = JSON.parse(t);
+        out.schemaJson = parsed;
+        out.schema = parsed;
+      } catch { /* keep string; server validates */ }
+    }
+  } else {
+    out.schema = rawSchema || null;
+    out.schemaJson = rawSchema || null;
+  }
+  return out;
+}
+
+export function schemaToText(schema) {
+  if (schema == null || schema === '') return '';
+  if (typeof schema === 'string') return schema;
+  try { return JSON.stringify(schema, null, 2); } catch { return ''; }
+}
+
+export async function readJson(response) {
+  const text = await response.text();
+  if (!text.trim()) return { success: false, error: `Empty response (${response.status}).` };
+  try { return JSON.parse(text); } catch { return { success: false, error: `Invalid response (${response.status}).` }; }
+}
+
+export function formatDate(value) {
+  if (!value) return '—';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+export const IMPORT_KEY = 'mtboss-seo-page-import';

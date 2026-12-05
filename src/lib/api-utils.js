@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import pool from './db';
+import pool from './db.js';
 
 export function isDatabaseConnectionError(error) {
   const nestedMessages = Array.isArray(error?.errors)

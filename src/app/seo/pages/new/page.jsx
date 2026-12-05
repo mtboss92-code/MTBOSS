@@ -1,0 +1,22 @@
+'use client';
+
+import { useMemo, useSyncExternalStore } from 'react';
+import SeoPageWizard from '../../components/SeoPageWizard';
+import { IMPORT_KEY } from '../../components/seoPageShared';
+
+function subscribe() { return () => {}; }
+function importedSnapshot() {
+  try {
+    if (new URLSearchParams(window.location.search).get('from') !== 'import') return '';
+    return sessionStorage.getItem(IMPORT_KEY) || '';
+  } catch { return ''; }
+}
+
+export default function NewSeoPage() {
+  const imported = useSyncExternalStore(subscribe, importedSnapshot, () => '');
+  const mapped = useMemo(() => {
+    if (!imported) return null;
+    try { return JSON.parse(imported); } catch { return null; }
+  }, [imported]);
+  return <SeoPageWizard key={imported ? 'imported' : 'new'} initialMapped={mapped} />;
+}

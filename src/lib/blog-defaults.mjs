@@ -1,3 +1,4 @@
+// Migration source for the original articles. Public pages load published rows from the database.
 export const DEFAULT_BLOGS = [
   {
     slug: 'house-construction-cost-estimation-guide-india-2026',
