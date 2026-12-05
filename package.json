@@ -4,12 +4,14 @@
     "private": true,
     "scripts": {
         "dev": "node --use-system-ca node_modules/next/dist/bin/next dev --webpack",
+        "prebuild": "npm run migrate:production",
         "build": "next build",
         "start": "next start",
         "lint": "eslint",
         "test": "node --test --test-isolation=none tests/content-import.test.mjs tests/blog-document-import.test.mjs tests/seo-landing-pages.test.mjs tests/seo-staff-security.test.mjs tests/admin-password.test.mjs tests/password-reset-security.test.mjs tests/payu-integration.test.mjs tests/public-app-url.test.mjs",
         "generate:blog-templates": "node scripts/generate-blog-templates.mjs",
         "test:blog-save": "node scripts/smoke-test-blog-save.mjs",
+        "migrate:production": "node database/migrate-production.mjs",
         "generate:seo-page-templates": "node scripts/generate-seo-page-templates.mjs",
         "postinstall": "node scripts/patch-next-router.mjs"
     },

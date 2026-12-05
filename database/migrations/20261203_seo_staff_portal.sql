@@ -21,6 +21,36 @@ CREATE TABLE IF NOT EXISTS seo_staff (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Repair partially-created production tables before indexes/queries use them.
+-- Every statement is additive and safe to run again on later deployments.
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS full_name VARCHAR(160);
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS login_id VARCHAR(160);
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS email VARCHAR(255);
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS phone VARCHAR(30);
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS profile_image TEXT;
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'ACTIVE';
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS permissions TEXT[] DEFAULT ARRAY[]::TEXT[];
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT TRUE;
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS failed_login_attempts INTEGER DEFAULT 0;
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS auth_version INTEGER DEFAULT 0;
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS created_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE seo_staff ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+UPDATE seo_staff
+   SET permissions = COALESCE(permissions, ARRAY[]::TEXT[]),
+       status = COALESCE(NULLIF(status, ''), 'ACTIVE'),
+       must_change_password = COALESCE(must_change_password, TRUE),
+       failed_login_attempts = COALESCE(failed_login_attempts, 0),
+       auth_version = COALESCE(auth_version, 0),
+       created_at = COALESCE(created_at, NOW()),
+       updated_at = COALESCE(updated_at, NOW());
+
 CREATE UNIQUE INDEX IF NOT EXISTS seo_staff_login_id_unique ON seo_staff (LOWER(login_id)) WHERE deleted_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS seo_staff_email_unique ON seo_staff (LOWER(email)) WHERE email IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS seo_staff_status_idx ON seo_staff (status);
