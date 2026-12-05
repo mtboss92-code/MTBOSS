@@ -2539,5 +2539,25 @@
     <loc>https://www.mtboss.in/trademark-certificate</loc>
     <priority>0.4</priority>
   </url>
+  <url>
+    <loc>https://www.MTBOSS.in/blog</loc>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.MTBOSS.in/blog/house-construction-cost-estimation-guide-india-2026</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.MTBOSS.in/blog/essential-building-materials-checklist-rates-guide</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.MTBOSS.in/blog/step-by-step-property-buying-checklist-uttar-pradesh-ncr</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.MTBOSS.in/blog/vastu-shastra-principles-for-modern-home-architecture</loc>
+    <priority>0.7</priority>
+  </url>
 
 </urlset>

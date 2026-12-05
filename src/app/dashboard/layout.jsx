@@ -214,6 +214,7 @@ const menuStructure = [
       { label: 'Contact Forms', tab: 'submissions' },
     ],
   },
+  { id: 'seo-staff', label: 'SEO Staff', icon: UserCog, tab: 'seo-staff' },
 ];
 
 function isTabAllowedForAgent(tab, user) {

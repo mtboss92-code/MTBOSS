@@ -25,8 +25,10 @@ export default function ClientLayout({ children }) {
   );
   const isHomePage = pathname === "/";
   const isAdminDashboard = pathname?.startsWith("/dashboard");
+  const isSeoWorkspace = pathname?.startsWith("/seo");
   const isSoftwarePanel = Boolean(
     pathname && (
+      isSeoWorkspace ||
       pathname.startsWith("/dashboard") ||
       pathname.startsWith("/agent/dashboard") ||
       pathname.startsWith("/agent/login") ||
@@ -161,9 +163,9 @@ export default function ClientLayout({ children }) {
     >
       <PrivacyConsentGuard />
       {!isSoftwarePanel && <FreeWhatsAppNotifier />}
-      {!isAdminDashboard && <Navbar isDarkMode={isDarkMode} toggleTheme={toggleTheme} />}
+      {!isAdminDashboard && !isSeoWorkspace && <Navbar isDarkMode={isDarkMode} toggleTheme={toggleTheme} />}
       {children}
-      {!isAdminDashboard && <Footer />}
+      {!isAdminDashboard && !isSeoWorkspace && <Footer />}
 
       {/* Floating Chatbot Assistant Widget - ONLY on public website, NEVER on software panels */}
       {!isSoftwarePanel && deferredWidgetsReady && <ChatbotWidget isDarkMode={isDarkMode} />}

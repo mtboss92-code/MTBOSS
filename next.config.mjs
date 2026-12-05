@@ -43,7 +43,7 @@ const nextConfig = {
     webpackMemoryOptimizations: true,
     serverSourceMaps: false,
   },
-  serverExternalPackages: ['pdfkit', 'pg', 'twilio', 'nodemailer', 'bcryptjs', 'jsonwebtoken'],
+  serverExternalPackages: ['docx', 'mammoth', 'pdf-parse', 'pdfkit', 'sanitize-html', 'pg', 'twilio', 'nodemailer', 'bcryptjs', 'jsonwebtoken'],
   // Keep development/HMR artifacts separate from production builds. Running
   // `next build` while `next dev` is open must not replace the live router
   // runtime, otherwise Next can dispatch Link prefetches against an old queue.
