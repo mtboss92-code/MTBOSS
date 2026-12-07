@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import pool, { connectWithRetry } from '../src/lib/db.js';
+import pool, { connectWithRetry, isTransientConnectionError } from '../src/lib/db.js';
 import { backfillHardcodedSeoPages } from './backfill-hardcoded-seo-pages.mjs';
 
 const MIGRATIONS = [
@@ -119,14 +119,22 @@ async function verifySchema(client) {
   console.log(`[migration] verified ${REQUIRED_TABLES.length} tables and ${REQUIRED_COLUMNS.length} critical columns`);
 }
 
-async function run() {
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function runAttempt() {
   let client;
   let locked = false;
+  let failure;
   try {
     // Production providers can take a few seconds to wake an idle database.
     // A transient timeout must not leave an older deployment live without the
     // schema and hardcoded-page backfill required by the new application.
-    client = await connectWithRetry({ maxAttempts: 5 });
+    client = await connectWithRetry({ maxAttempts: 3 });
+    client.on('error', (error) => {
+      // Checked-out pg clients emit an `error` event when the connection drops.
+      // Keeping a listener prevents Node from terminating before the retry loop.
+      console.warn('[migration] database client connection error:', error?.message || error);
+    });
     await client.query("SELECT pg_advisory_lock(hashtext('mtboss-production-schema-v1'))");
     locked = true;
     await client.query(`
@@ -143,16 +151,39 @@ async function run() {
       await client.query('COMMIT');
       console.log(`[migration] hardcoded SEO pages: discovered=${backfill.discovered} inserted=${backfill.inserted} updated=${backfill.updated} protected=${backfill.protected}`);
     } catch (error) {
-      await client.query('ROLLBACK');
+      try { await client.query('ROLLBACK'); } catch { /* connection may already be gone */ }
       throw error;
     }
     await verifySchema(client);
     console.log('[migration] production SEO schema is ready');
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
     if (locked) {
       try { await client.query("SELECT pg_advisory_unlock(hashtext('mtboss-production-schema-v1'))"); } catch { /* connection is closing */ }
     }
-    client?.release();
+    try { client?.release(failure || undefined); } catch { /* disconnected client */ }
+  }
+}
+
+async function run() {
+  const maxAttempts = 5;
+  let lastError;
+  try {
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        await runAttempt();
+        return;
+      } catch (error) {
+        lastError = error;
+        if (!isTransientConnectionError(error) || attempt === maxAttempts) throw error;
+        console.warn(`[migration] transient database failure; retrying full migration (${attempt}/${maxAttempts})`);
+        await wait(Math.min(5000, attempt * 1000));
+      }
+    }
+    throw lastError;
+  } finally {
     await pool.end();
   }
 }

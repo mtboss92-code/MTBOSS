@@ -81,7 +81,8 @@ test('production build applies and verifies the complete SEO schema first', () =
   const runner = read('database/migrate-production.mjs');
   assert.equal(pkg.scripts.prebuild, 'npm run migrate:production');
   assert.equal(pkg.scripts['migrate:production'], 'node database/migrate-production.mjs');
-  assert.match(runner, /connectWithRetry\(\{\s*maxAttempts:\s*5\s*\}\)/);
+  assert.match(runner, /connectWithRetry\(\{\s*maxAttempts:\s*3\s*\}\)/);
+  assert.match(runner, /retrying full migration/);
   assert.match(runner, /pg_advisory_lock/);
   assert.match(runner, /app_schema_migrations/);
   assert.match(runner, /20261203_seo_staff_portal/);

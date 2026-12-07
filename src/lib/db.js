@@ -168,6 +168,7 @@ export function isTransientConnectionError(error) {
   return (
     /timeout exceeded when trying to connect/i.test(combined)
     || /connection terminated due to connection timeout/i.test(combined)
+    || /connection terminated unexpectedly/i.test(combined)
     || /connection.*timed?\s*out/i.test(combined)
     || /connect etimedout/i.test(combined)
     || /econnrefused/i.test(combined)
