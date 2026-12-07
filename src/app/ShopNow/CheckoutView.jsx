@@ -295,7 +295,7 @@ export default function CheckoutView({ productId: initialProductId }) {
     }
   }, [selectedCity, product, cartItems, handleCheckCity]);
 
-  // Prefill city from MT-Boss Shop location selection
+  // Prefill city from MTBoss Shop location selection
   useEffect(() => {
     if (!selectedCity) {
       try {

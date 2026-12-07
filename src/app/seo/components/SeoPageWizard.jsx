@@ -283,7 +283,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </>}
 
         {tab === 3 && <>
-          <div className="seo-toolbar"><div><h3>Related MT BOSS Services</h3><p className="seo-muted">Select published services to feature on this landing page.</p></div><input className="seo-input" style={{ maxWidth: 280 }} placeholder="Search services…" value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} /></div>
+          <div className="seo-toolbar"><div><h3>Related MTBoss Services</h3><p className="seo-muted">Select published services to feature on this landing page.</p></div><input className="seo-input" style={{ maxWidth: 280 }} placeholder="Search services…" value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} /></div>
           <div className="cms-select-grid">
             {filteredServices.map((service) => {
               const id = Number(service.id);

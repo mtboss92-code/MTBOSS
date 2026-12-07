@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import pool from '../src/lib/db.js';
+import pool, { connectWithRetry } from '../src/lib/db.js';
 import { backfillHardcodedSeoPages } from './backfill-hardcoded-seo-pages.mjs';
 
 const MIGRATIONS = [
@@ -120,9 +120,13 @@ async function verifySchema(client) {
 }
 
 async function run() {
-  const client = await pool.connect();
+  let client;
   let locked = false;
   try {
+    // Production providers can take a few seconds to wake an idle database.
+    // A transient timeout must not leave an older deployment live without the
+    // schema and hardcoded-page backfill required by the new application.
+    client = await connectWithRetry({ maxAttempts: 5 });
     await client.query("SELECT pg_advisory_lock(hashtext('mtboss-production-schema-v1'))");
     locked = true;
     await client.query(`
@@ -148,7 +152,7 @@ async function run() {
     if (locked) {
       try { await client.query("SELECT pg_advisory_unlock(hashtext('mtboss-production-schema-v1'))"); } catch { /* connection is closing */ }
     }
-    client.release();
+    client?.release();
     await pool.end();
   }
 }

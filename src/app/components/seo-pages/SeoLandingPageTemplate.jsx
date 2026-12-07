@@ -93,7 +93,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
     </div></section>}
 
     <section className="sp-enquiry" id="enquiry"><div className="sp-wrap">
-      <div className="sp-section-title"><h2>Get a Free Quote</h2><p>Tell us about your requirement and the MT BOSS team will call you back.</p></div>
+      <div className="sp-section-title"><h2>Get a Free Quote</h2><p>Tell us about your requirement and the MTBoss team will call you back.</p></div>
       <LandingEnquiry landingPage={p.slug || 'seo-landing-page'} />
     </div></section>
 
@@ -129,7 +129,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
     </div></section>}
 
     <section className="sp-final"><div className="sp-wrap">
-      <h2>Ready to get started with MT BOSS?</h2>
+      <h2>Ready to get started with MTBoss?</h2>
       <p>Talk to our experts today for a free consultation and a transparent quote.</p>
       <div className="sp-cta-row center">
         <a className="sp-btn white" href="#enquiry">Get Free Quote</a>

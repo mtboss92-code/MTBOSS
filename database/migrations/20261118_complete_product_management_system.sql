@@ -1,6 +1,6 @@
 -- ==============================================================================
 -- Migration: Complete Product Management, Catalog & Inventory System
--- Compatible with existing MT-Boss database and all 46+ existing products
+-- Compatible with existing MTBoss database and all 46+ existing products
 -- ==============================================================================
 
 -- 1. Create concurrency-safe sequence for Product ID (MTB-PROD-XXXXXX)

@@ -89,7 +89,7 @@ export default function ContractorLoginPage() {
             </div>
 
             <h2 style={{ fontSize: '1.65rem', fontWeight: 800, lineHeight: 1.25, margin: '0 0 1rem', color: '#fff' }}>
-              MT-BOSS Contractor Portal
+              MTBoss Contractor Portal
             </h2>
 
             <p style={{ fontSize: '0.86rem', color: '#cbd5e1', lineHeight: 1.6, margin: '0 0 2rem' }}>
@@ -268,7 +268,7 @@ export default function ContractorLoginPage() {
 
           <div style={{ marginTop: '1.75rem', paddingTop: '1.25rem', borderTop: `1px solid ${border}`, textAlign: 'center' }}>
             <p style={{ fontSize: '0.8rem', color: muted, margin: '0 0 1rem' }}>
-              New to MT-BOSS?{' '}
+              New to MTBoss?{' '}
               <Link href="/contractor/signup" style={{ color: brandColor, fontWeight: 700, textDecoration: 'none' }}>
                 Register as a Contractor
               </Link>

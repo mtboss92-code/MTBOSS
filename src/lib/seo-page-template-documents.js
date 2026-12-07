@@ -1,25 +1,35 @@
 import {
-  AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, ShadingType,
-  Table, TableCell, TableRow, TextRun, WidthType,
+    AlignmentType,
+    BorderStyle,
+    Document,
+    HeadingLevel,
+    Packer,
+    Paragraph,
+    ShadingType,
+    Table,
+    TableCell,
+    TableRow,
+    TextRun,
+    WidthType,
 } from 'docx';
 
 const META_FIELDS = [
-  'Page Title', 'URL Slug', 'Short Description', 'Meta Title', 'Meta Description',
-  'Primary Keyword', 'Secondary Keywords', 'Canonical URL', 'Open Graph Title',
-  'Open Graph Description', 'Open Graph Image URL', 'Twitter Title', 'Twitter Description',
-  'Twitter Image URL', 'Robots', 'Featured Image URL', 'Featured Image Alt',
+    'Page Title', 'URL Slug', 'Short Description', 'Meta Title', 'Meta Description',
+    'Primary Keyword', 'Secondary Keywords', 'Canonical URL', 'Open Graph Title',
+    'Open Graph Description', 'Open Graph Image URL', 'Twitter Title', 'Twitter Description',
+    'Twitter Image URL', 'Robots', 'Featured Image URL', 'Featured Image Alt',
 ];
 const HERO_FIELDS = [
-  'Hero Badge', 'H1 Page Title', 'Hero Subtitle', 'Hero Description', 'Hero Image URL',
-  'Hero Image Alt', 'Primary Button Text', 'Primary Button Link', 'Secondary Button Text',
-  'Secondary Button Link', 'Phone / WhatsApp', 'Stat 1 Label', 'Stat 1 Value',
-  'Stat 2 Label', 'Stat 2 Value', 'Stat 3 Label', 'Stat 3 Value',
+    'Hero Badge', 'H1 Page Title', 'Hero Subtitle', 'Hero Description', 'Hero Image URL',
+    'Hero Image Alt', 'Primary Button Text', 'Primary Button Link', 'Secondary Button Text',
+    'Secondary Button Link', 'Phone / WhatsApp', 'Stat 1 Label', 'Stat 1 Value',
+    'Stat 2 Label', 'Stat 2 Value', 'Stat 3 Label', 'Stat 3 Value',
 ];
 const INSTRUCTIONS = [
-  'Do not remove the field labels. Replace only the text after each label.',
-  'Use MT BOSS services and cities in examples (waterproofing, construction, pest control, interiors).',
-  'Add more content headings and FAQ pairs as needed.',
-  'Upload the completed DOCX in SEO Workspace > Manage SEO Pages. Imports always save as drafts.',
+    'Do not remove the field labels. Replace only the text after each label.',
+    'Use MTBoss services and cities in examples (waterproofing, construction, pest control, interiors).',
+    'Add more content headings and FAQ pairs as needed.',
+    'Upload the completed DOCX in SEO Workspace > Manage SEO Pages. Imports always save as drafts.',
 ];
 
 const border = { style: BorderStyle.SINGLE, size: 1, color: 'B9CBE1' };
@@ -28,96 +38,105 @@ const fieldText = (text, options = {}) => new Paragraph({ spacing: { after: 0 },
 const sectionHeading = (text) => new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 320, after: 140 }, children: [new TextRun({ text, bold: true, color: '17365D', font: 'Aptos Display' })] });
 
 function fieldsTable(fields) {
-  return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE }, borders,
-    rows: fields.map((field) => new TableRow({ children: [
-      new TableCell({ width: { size: 34, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'EAF2FB' }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(`${field}:`, { bold: true, color: '17365D' })] }),
-      new TableCell({ width: { size: 66, type: WidthType.PERCENTAGE }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(field === 'Robots' ? 'index, follow' : '[Enter value]', { color: '667085' })] }),
-    ] })),
-  });
+    return new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders,
+        rows: fields.map((field) => new TableRow({
+            children: [
+                new TableCell({ width: { size: 34, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'EAF2FB' }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(`${field}:`, { bold: true, color: '17365D' })] }),
+                new TableCell({ width: { size: 66, type: WidthType.PERCENTAGE }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(field === 'Robots' ? 'index, follow' : '[Enter value]', { color: '667085' })] }),
+            ]
+        })),
+    });
 }
 
 export async function createSeoPageDocxTemplate({ sample = false } = {}) {
-  const sampleMap = {
-    'Page Title': 'Waterproofing Contractor in Moradabad',
-    'URL Slug': 'waterproofing-contractor-moradabad',
-    'Short Description': 'Professional terrace, bathroom and basement waterproofing by MT BOSS.',
-    'Meta Title': 'Waterproofing Contractor in Moradabad | MTBOSS',
-    'Meta Description': 'Hire MT BOSS for leak-proof terrace, bathroom and basement waterproofing in Moradabad with warranty-backed workmanship.',
-    'Primary Keyword': 'waterproofing contractor moradabad',
-    'Secondary Keywords': 'terrace waterproofing, bathroom waterproofing, basement sealing',
-    'Hero Badge': 'Trusted Home Protection Services',
-    'H1 Page Title': 'Waterproofing Contractor in Moradabad',
-    'Hero Subtitle': 'Stop leaks before they damage your structure.',
-    'Primary Button Text': 'Get Free Quote',
-    'Primary Button Link': '/contact',
-    'Phone / WhatsApp': '+91 94584 10866',
-    'Stat 1 Label': 'Years of Experience',
-    'Stat 1 Value': '10+',
-    'Stat 2 Label': 'Completed Projects',
-    'Stat 2 Value': '500+',
-    'Stat 3 Label': 'Service Warranty',
-    'Stat 3 Value': 'Up to 5 Years',
-  };
+    const sampleMap = {
+        'Page Title': 'Waterproofing Contractor in Moradabad',
+        'URL Slug': 'waterproofing-contractor-moradabad',
+        'Short Description': 'Professional terrace, bathroom and basement waterproofing by MTBoss.',
+        'Meta Title': 'Waterproofing Contractor in Moradabad | MTBOSS',
+        'Meta Description': 'Hire MTBoss for leak-proof terrace, bathroom and basement waterproofing in Moradabad with warranty-backed workmanship.',
+        'Primary Keyword': 'waterproofing contractor moradabad',
+        'Secondary Keywords': 'terrace waterproofing, bathroom waterproofing, basement sealing',
+        'Hero Badge': 'Trusted Home Protection Services',
+        'H1 Page Title': 'Waterproofing Contractor in Moradabad',
+        'Hero Subtitle': 'Stop leaks before they damage your structure.',
+        'Primary Button Text': 'Get Free Quote',
+        'Primary Button Link': '/contact',
+        'Phone / WhatsApp': '+91 94584 10866',
+        'Stat 1 Label': 'Years of Experience',
+        'Stat 1 Value': '10+',
+        'Stat 2 Label': 'Completed Projects',
+        'Stat 2 Value': '500+',
+        'Stat 3 Label': 'Service Warranty',
+        'Stat 3 Value': 'Up to 5 Years',
+    };
 
-  const fill = (field) => (sample && sampleMap[field]) || (field === 'Robots' ? 'index, follow' : '[Enter value]');
+    const fill = (field) => (sample && sampleMap[field]) || (field === 'Robots' ? 'index, follow' : '[Enter value]');
 
-  const document = new Document({
-    creator: 'MT BOSS',
-    title: sample ? 'MTBOSS SEO Page Sample' : 'MTBOSS SEO Page Template',
-    styles: { default: { document: { run: { font: 'Aptos', size: 21, color: '344054' }, paragraph: { spacing: { line: 276, after: 80 } } } } },
-    numbering: { config: [{ reference: 'instructions', levels: [{ level: 0, format: 'decimal', text: '%1.', alignment: AlignmentType.START, style: { paragraph: { indent: { left: 420, hanging: 220 } } } }] }] },
-    sections: [{
-      properties: { page: { margin: { top: 720, right: 840, bottom: 720, left: 840 } } },
-      children: [
-        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [new TextRun({ text: 'MT BOSS', bold: true, color: '1677C8', font: 'Aptos Display', size: 40 })] }),
-        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: sample ? 'SEO Page Sample Document' : 'SEO Page Content Template', bold: true, color: '17365D', font: 'Aptos Display', size: 30 })] }),
-        sectionHeading('INSTRUCTIONS'),
-        ...INSTRUCTIONS.map((item) => new Paragraph({ numbering: { reference: 'instructions', level: 0 }, children: [new TextRun({ text: item, font: 'Aptos', size: 20 })] })),
-        sectionHeading('SEO & METADATA'),
-        new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE }, borders,
-          rows: META_FIELDS.map((field) => new TableRow({ children: [
-            new TableCell({ width: { size: 34, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'EAF2FB' }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(`${field}:`, { bold: true, color: '17365D' })] }),
-            new TableCell({ width: { size: 66, type: WidthType.PERCENTAGE }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(fill(field), { color: sample ? '162033' : '667085' })] }),
-          ] })),
-        }),
-        sectionHeading('HERO BANNER'),
-        new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE }, borders,
-          rows: HERO_FIELDS.map((field) => new TableRow({ children: [
-            new TableCell({ width: { size: 34, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'EAF2FB' }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(`${field}:`, { bold: true, color: '17365D' })] }),
-            new TableCell({ width: { size: 66, type: WidthType.PERCENTAGE }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(fill(field), { color: sample ? '162033' : '667085' })] }),
-          ] })),
-        }),
-        sectionHeading('CONTENT SECTIONS'),
-        new Paragraph({ spacing: { before: 120, after: 60 }, children: [new TextRun({ text: 'H2: Why Choose MT BOSS Waterproofing', bold: true, color: '17365D' })] }),
-        new Paragraph({ children: [new TextRun({ text: sample ? 'Our certified team inspects the source of dampness, prepares the surface, and applies warranty-backed waterproofing systems for terraces, bathrooms and basements.' : '[Enter section paragraph]', color: sample ? '162033' : '667085' })] }),
-        new Paragraph({ spacing: { before: 160, after: 60 }, children: [new TextRun({ text: 'H3: Our Process', bold: true, color: '17365D' })] }),
-        new Paragraph({ children: [new TextRun({ text: sample ? 'Inspection, surface preparation, membrane application, curing and quality checks.' : '[Enter section paragraph]', color: sample ? '162033' : '667085' })] }),
-        sectionHeading('FAQS'),
-        new Paragraph({ children: [new TextRun({ text: 'Question: How long does terrace waterproofing last?', bold: true })] }),
-        new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: sample ? 'With proper surface preparation and maintenance, MT BOSS systems are designed for multi-year protection backed by service warranty terms.' : '[Enter answer]', color: sample ? '162033' : '667085' })] }),
-        new Paragraph({ children: [new TextRun({ text: 'Question: Do you cover bathrooms and basements?', bold: true })] }),
-        new Paragraph({ children: [new TextRun({ text: sample ? 'Yes. We handle terrace, bathroom, basement and exterior wall waterproofing across Moradabad, Bareilly, Rampur and nearby cities.' : '[Enter answer]', color: sample ? '162033' : '667085' })] }),
-        sectionHeading('SCHEMA JSON-LD'),
-        fieldsTable(['Schema JSON-LD']),
-      ],
-    }],
-  });
-  return Buffer.from(await Packer.toBuffer(document));
+    const document = new Document({
+        creator: 'MTBoss',
+        title: sample ? 'MTBOSS SEO Page Sample' : 'MTBOSS SEO Page Template',
+        styles: { default: { document: { run: { font: 'Aptos', size: 21, color: '344054' }, paragraph: { spacing: { line: 276, after: 80 } } } } },
+        numbering: { config: [{ reference: 'instructions', levels: [{ level: 0, format: 'decimal', text: '%1.', alignment: AlignmentType.START, style: { paragraph: { indent: { left: 420, hanging: 220 } } } }] }] },
+        sections: [{
+            properties: { page: { margin: { top: 720, right: 840, bottom: 720, left: 840 } } },
+            children: [
+                new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [new TextRun({ text: 'MTBoss', bold: true, color: '1677C8', font: 'Aptos Display', size: 40 })] }),
+                new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: sample ? 'SEO Page Sample Document' : 'SEO Page Content Template', bold: true, color: '17365D', font: 'Aptos Display', size: 30 })] }),
+                sectionHeading('INSTRUCTIONS'),
+                ...INSTRUCTIONS.map((item) => new Paragraph({ numbering: { reference: 'instructions', level: 0 }, children: [new TextRun({ text: item, font: 'Aptos', size: 20 })] })),
+                sectionHeading('SEO & METADATA'),
+                new Table({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    borders,
+                    rows: META_FIELDS.map((field) => new TableRow({
+                        children: [
+                            new TableCell({ width: { size: 34, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'EAF2FB' }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(`${field}:`, { bold: true, color: '17365D' })] }),
+                            new TableCell({ width: { size: 66, type: WidthType.PERCENTAGE }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(fill(field), { color: sample ? '162033' : '667085' })] }),
+                        ]
+                    })),
+                }),
+                sectionHeading('HERO BANNER'),
+                new Table({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    borders,
+                    rows: HERO_FIELDS.map((field) => new TableRow({
+                        children: [
+                            new TableCell({ width: { size: 34, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'EAF2FB' }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(`${field}:`, { bold: true, color: '17365D' })] }),
+                            new TableCell({ width: { size: 66, type: WidthType.PERCENTAGE }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(fill(field), { color: sample ? '162033' : '667085' })] }),
+                        ]
+                    })),
+                }),
+                sectionHeading('CONTENT SECTIONS'),
+                new Paragraph({ spacing: { before: 120, after: 60 }, children: [new TextRun({ text: 'H2: Why Choose MTBoss Waterproofing', bold: true, color: '17365D' })] }),
+                new Paragraph({ children: [new TextRun({ text: sample ? 'Our certified team inspects the source of dampness, prepares the surface, and applies warranty-backed waterproofing systems for terraces, bathrooms and basements.' : '[Enter section paragraph]', color: sample ? '162033' : '667085' })] }),
+                new Paragraph({ spacing: { before: 160, after: 60 }, children: [new TextRun({ text: 'H3: Our Process', bold: true, color: '17365D' })] }),
+                new Paragraph({ children: [new TextRun({ text: sample ? 'Inspection, surface preparation, membrane application, curing and quality checks.' : '[Enter section paragraph]', color: sample ? '162033' : '667085' })] }),
+                sectionHeading('FAQS'),
+                new Paragraph({ children: [new TextRun({ text: 'Question: How long does terrace waterproofing last?', bold: true })] }),
+                new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: sample ? 'With proper surface preparation and maintenance, MTBoss systems are designed for multi-year protection backed by service warranty terms.' : '[Enter answer]', color: sample ? '162033' : '667085' })] }),
+                new Paragraph({ children: [new TextRun({ text: 'Question: Do you cover bathrooms and basements?', bold: true })] }),
+                new Paragraph({ children: [new TextRun({ text: sample ? 'Yes. We handle terrace, bathroom, basement and exterior wall waterproofing across Moradabad, Bareilly, Rampur and nearby cities.' : '[Enter answer]', color: sample ? '162033' : '667085' })] }),
+                sectionHeading('SCHEMA JSON-LD'),
+                fieldsTable(['Schema JSON-LD']),
+            ],
+        }],
+    });
+    return Buffer.from(await Packer.toBuffer(document));
 }
 
 export function createSeoPageSampleTxt() {
-  return `MT BOSS
+    return `MTBoss
 SEO Page Sample Document
 
 SEO & METADATA
 Page Title: Waterproofing Contractor in Moradabad
 URL Slug: waterproofing-contractor-moradabad
-Short Description: Professional terrace, bathroom and basement waterproofing by MT BOSS.
+Short Description: Professional terrace, bathroom and basement waterproofing by MTBoss.
 Meta Title: Waterproofing Contractor in Moradabad | MTBOSS
-Meta Description: Hire MT BOSS for leak-proof terrace, bathroom and basement waterproofing in Moradabad with warranty-backed workmanship.
+Meta Description: Hire MTBoss for leak-proof terrace, bathroom and basement waterproofing in Moradabad with warranty-backed workmanship.
 Primary Keyword: waterproofing contractor moradabad
 Secondary Keywords: terrace waterproofing, bathroom waterproofing, basement sealing
 Robots: index, follow
@@ -126,7 +145,7 @@ HERO BANNER
 Hero Badge: Trusted Home Protection Services
 H1 Page Title: Waterproofing Contractor in Moradabad
 Hero Subtitle: Stop leaks before they damage your structure.
-Hero Description: Inspect, treat and protect your property with certified MT BOSS waterproofing experts.
+Hero Description: Inspect, treat and protect your property with certified MTBoss waterproofing experts.
 Primary Button Text: Get Free Quote
 Primary Button Link: /contact
 Phone / WhatsApp: +91 94584 10866
@@ -138,14 +157,14 @@ Stat 3 Label: Service Warranty
 Stat 3 Value: Up to 5 Years
 
 CONTENT SECTIONS
-H2: Why Choose MT BOSS Waterproofing
+H2: Why Choose MTBoss Waterproofing
 Our certified team inspects the source of dampness, prepares the surface, and applies warranty-backed waterproofing systems for terraces, bathrooms and basements.
 H3: Our Process
 Inspection, surface preparation, membrane application, curing and quality checks.
 
 FAQS
 Question: How long does terrace waterproofing last?
-Answer: With proper surface preparation and maintenance, MT BOSS systems are designed for multi-year protection.
+Answer: With proper surface preparation and maintenance, MTBoss systems are designed for multi-year protection.
 Question: Do you cover bathrooms and basements?
 Answer: Yes. We handle terrace, bathroom, basement and exterior wall waterproofing across Moradabad, Bareilly and Rampur.
 `;

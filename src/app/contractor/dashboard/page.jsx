@@ -550,7 +550,7 @@ function ContractorDashboardContent() {
 
                 {projects.length === 0 ? (
                   <div className="p-8 text-center text-slate-500 dark:text-zinc-400 text-xs">
-                    No active sites found. New assigned sites from MT-BOSS will appear here.
+                    No active sites found. New assigned sites from MTBoss will appear here.
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -630,7 +630,7 @@ function ContractorDashboardContent() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="p-4 rounded-lg bg-slate-50 dark:bg-zinc-900/60 border border-slate-100 dark:border-zinc-800 space-y-2">
                     <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Client & Contact</h4>
-                    <div className="text-xs text-slate-700 dark:text-zinc-300"><strong>Client:</strong> {selectedProject.client_name || 'MT-BOSS Partner'}</div>
+                    <div className="text-xs text-slate-700 dark:text-zinc-300"><strong>Client:</strong> {selectedProject.client_name || 'MTBoss Partner'}</div>
                     <div className="text-xs text-slate-700 dark:text-zinc-300"><strong>Phone:</strong> {selectedProject.client_phone || 'Available via site manager'}</div>
                     <div className="text-xs text-slate-700 dark:text-zinc-300"><strong>Start Date:</strong> {selectedProject.started_at ? new Date(selectedProject.started_at).toLocaleDateString('en-IN') : 'Scheduled'}</div>
                   </div>
@@ -638,7 +638,7 @@ function ContractorDashboardContent() {
                   <div className="p-4 rounded-lg bg-slate-50 dark:bg-zinc-900/60 border border-slate-100 dark:border-zinc-800 space-y-2">
                     <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Site Execution Details</h4>
                     <div className="text-xs text-slate-700 dark:text-zinc-300"><strong>Assigned Role:</strong> Contractor Execution Partner</div>
-                    <div className="text-xs text-slate-700 dark:text-zinc-300"><strong>Description:</strong> {selectedProject.description || 'Turnkey civil and structural site execution under MT-BOSS management.'}</div>
+                    <div className="text-xs text-slate-700 dark:text-zinc-300"><strong>Description:</strong> {selectedProject.description || 'Turnkey civil and structural site execution under MTBoss management.'}</div>
                   </div>
                 </div>
 

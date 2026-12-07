@@ -6,18 +6,18 @@ import CalculatorCTA from '../../components/home/CalculatorCTA';
 import Services from '../../components/home/Services';
 
 export const metadata = {
-  title: 'Best Waterproofing Company in Bareilly | MT Boss',
+  title: 'Best Waterproofing Company in Bareilly | MTBoss',
   description:
-    'Looking for the best waterproofing company in Bareilly? MT Boss offers terrace, bathroom, basement and tank waterproofing with inspection and clear pricing.',
+    'Looking for the best waterproofing company in Bareilly? MTBoss offers terrace, bathroom, basement and tank waterproofing with inspection and clear pricing.',
   keywords:
-    'best waterproofing company Bareilly, waterproofing contractor in Bareilly, terrace waterproofing Bareilly, bathroom leakage repair Bareilly, roof waterproofing cost Bareilly, water tank waterproofing Bareilly, damp proofing services Bareilly, MT Boss Bareilly, waterproofing services near me, best waterproofing contractor Bareilly',
+    'best waterproofing company Bareilly, waterproofing contractor in Bareilly, terrace waterproofing Bareilly, bathroom leakage repair Bareilly, roof waterproofing cost Bareilly, water tank waterproofing Bareilly, damp proofing services Bareilly, MTBoss Bareilly, waterproofing services near me, best waterproofing contractor Bareilly',
   alternates: {
     canonical: 'https://www.mtboss.in/best-waterproofing-company-bareilly',
   },
   openGraph: {
-    title: 'Best Waterproofing Company in Bareilly | MT Boss',
+    title: 'Best Waterproofing Company in Bareilly | MTBoss',
     description:
-      'Looking for the best waterproofing company in Bareilly? MT Boss offers terrace, bathroom, basement and tank waterproofing with inspection and clear pricing.',
+      'Looking for the best waterproofing company in Bareilly? MTBoss offers terrace, bathroom, basement and tank waterproofing with inspection and clear pricing.',
     url: 'https://www.mtboss.in/best-waterproofing-company-bareilly',
     siteName: 'MTBOSS Construction Private Limited',
     images: [
@@ -25,7 +25,7 @@ export const metadata = {
         url: 'https://www.mtboss.in/og-best-waterproofing-company-bareilly.jpg',
         width: 1200,
         height: 630,
-        alt: 'Best Waterproofing Company in Bareilly - MT Boss',
+        alt: 'Best Waterproofing Company in Bareilly - MTBoss',
       },
     ],
     locale: 'en_IN',
@@ -33,9 +33,9 @@ export const metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Best Waterproofing Company in Bareilly | MT Boss',
+    title: 'Best Waterproofing Company in Bareilly | MTBoss',
     description:
-      'Looking for the best waterproofing company in Bareilly? MT Boss offers terrace, bathroom, basement and tank waterproofing with inspection and clear pricing.',
+      'Looking for the best waterproofing company in Bareilly? MTBoss offers terrace, bathroom, basement and tank waterproofing with inspection and clear pricing.',
     images: ['https://www.mtboss.in/og-best-waterproofing-company-bareilly.jpg'],
   },
   robots: {
