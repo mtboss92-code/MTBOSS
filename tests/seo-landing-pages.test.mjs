@@ -4,6 +4,15 @@ import { emptySeoPage, generateAutoSchema, seoPagePath, validateSeoPage } from '
 import { parsePastedSeoPageText, validateSeoPageDocumentUpload } from '../src/lib/seo-page-document-import.js';
 import { createSeoPageDocxTemplate, createSeoPageSampleTxt } from '../src/lib/seo-page-template-documents.js';
 import { DEFAULT_SEO_PERMISSIONS, SEO_PERMISSIONS } from '../src/lib/seo-policy.js';
+import { discoverHardcodedSeoPages } from '../database/backfill-hardcoded-seo-pages.mjs';
+
+test('hardcoded SEO routes are discoverable for production backfill', async () => {
+  const pages = await discoverHardcodedSeoPages();
+  assert.ok(pages.length >= 500);
+  assert.equal(new Set(pages.map((page) => page.slug)).size, pages.length);
+  assert.ok(pages.every((page) => page.external_id.startsWith('hardcoded:/') && page.external_id.toLowerCase().endsWith(`/${page.slug}`)));
+  assert.ok(pages.every((page) => page.title && page.canonical_url));
+});
 
 test('SEO page permissions are dotted and defaults exclude publish', () => {
   for (const permission of SEO_PERMISSIONS) {

@@ -12,6 +12,7 @@
         "generate:blog-templates": "node scripts/generate-blog-templates.mjs",
         "test:blog-save": "node scripts/smoke-test-blog-save.mjs",
         "migrate:production": "node database/migrate-production.mjs",
+        "backfill:seo-pages": "node database/backfill-hardcoded-seo-pages.mjs",
         "generate:seo-page-templates": "node scripts/generate-seo-page-templates.mjs",
         "postinstall": "node scripts/patch-next-router.mjs"
     },

@@ -4,10 +4,10 @@ import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
 import { insertSeoPageDraft, listSeoPages } from '@/lib/seo-landing-page';
 
 export async function GET(req) {
-  const staff = await requireSeoStaff(req, 'seo.page.view');
-  if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
-  const { searchParams } = new URL(req.url);
   try {
+    const staff = await requireSeoStaff(req, 'seo.page.view');
+    if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    const { searchParams } = new URL(req.url);
     const result = await listSeoPages(pool, {
       search: searchParams.get('search') || '',
       status: searchParams.get('status') || '',
@@ -24,16 +24,23 @@ export async function GET(req) {
       counts: result.counts,
     });
   } catch (error) {
-    return NextResponse.json({ success: false, error: error.message || 'Could not list SEO pages.' }, { status: 500 });
+    console.error('List SEO pages error:', error);
+    const schemaMissing = ['42P01', '42703'].includes(error?.code);
+    return NextResponse.json({
+      success: false,
+      code: schemaMissing ? 'SEO_SCHEMA_MISSING' : 'SEO_PAGES_LIST_FAILED',
+      error: schemaMissing ? 'SEO database schema is not ready. Redeploy to apply migrations.' : 'Could not list SEO pages.',
+    }, { status: schemaMissing ? 503 : 500 });
   }
 }
 
 export async function POST(req) {
-  const staff = await requireSeoStaff(req, 'seo.page.create');
-  if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
-  const body = await req.json();
-  const client = await pool.connect();
+  let client;
   try {
+    const staff = await requireSeoStaff(req, 'seo.page.create');
+    if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    const body = await req.json();
+    client = await pool.connect();
     await client.query('BEGIN');
     const created = await insertSeoPageDraft(client, body, staff.id);
     await client.query('COMMIT');
@@ -44,7 +51,7 @@ export async function POST(req) {
     });
     return NextResponse.json({ success: true, data: created });
   } catch (error) {
-    await client.query('ROLLBACK');
+    if (client) await client.query('ROLLBACK');
     const status = error.code === '23505' ? 409 : (error.status || 500);
     return NextResponse.json({
       success: false,
@@ -52,6 +59,6 @@ export async function POST(req) {
       errors: error.errors || [],
     }, { status });
   } finally {
-    client.release();
+    client?.release();
   }
 }

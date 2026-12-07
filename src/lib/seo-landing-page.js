@@ -258,18 +258,18 @@ export async function listSeoPages(pool, { search = '', status = '', page = 1, l
   const pageNo = Math.max(1, Number(page) || 1);
   const perPage = Math.min(100, Math.max(1, Number(limit) || 20));
   const params = [];
-  const where = ['deleted_at IS NULL'];
+  const where = ['p.deleted_at IS NULL'];
   const st = String(status || '').toUpperCase();
-  if (PAGE_STATUSES.includes(st)) { params.push(st); where.push(`status = $${params.length}`); }
+  if (PAGE_STATUSES.includes(st)) { params.push(st); where.push(`p.status = $${params.length}`); }
   const q = String(search || '').trim().toLowerCase();
   if (q) {
     params.push(`%${q}%`);
-    where.push(`(LOWER(title) LIKE $${params.length} OR LOWER(slug) LIKE $${params.length} OR LOWER(COALESCE(focus_keyword, '')) LIKE $${params.length})`);
+    where.push(`(LOWER(p.title) LIKE $${params.length} OR LOWER(p.slug) LIKE $${params.length} OR LOWER(COALESCE(p.focus_keyword, '')) LIKE $${params.length})`);
   }
   const whereSql = `WHERE ${where.join(' AND ')}`;
   const sortCol = SORTABLE[sort] || 'updated_at';
   const dir = String(order).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
-  const total = (await pool.query(`SELECT COUNT(*)::int AS total FROM seo_landing_pages ${whereSql}`, params)).rows[0]?.total || 0;
+  const total = (await pool.query(`SELECT COUNT(*)::int AS total FROM seo_landing_pages p ${whereSql}`, params)).rows[0]?.total || 0;
   const counts = (await pool.query(
     `SELECT COUNT(*)::int AS total,
             COUNT(*) FILTER (WHERE status = 'DRAFT')::int AS drafts,
@@ -278,10 +278,13 @@ export async function listSeoPages(pool, { search = '', status = '', page = 1, l
        FROM seo_landing_pages WHERE deleted_at IS NULL`
   )).rows[0];
   const result = await pool.query(
-    `SELECT id, external_id, slug, title, short_description, status, focus_keyword, meta_title, featured_image_url,
-            rejection_comment, created_at, updated_at, published_at, created_by_staff
-       FROM seo_landing_pages ${whereSql}
-      ORDER BY ${sortCol} ${dir} NULLS LAST, id DESC
+    `SELECT p.id, p.external_id, p.slug, p.title, p.short_description, p.status, p.focus_keyword, p.meta_title, p.featured_image_url,
+            p.rejection_comment, p.created_at, p.updated_at, p.published_at, p.created_by_staff,
+            COALESCE(s.full_name, CASE WHEN p.external_id LIKE 'hardcoded:%' THEN 'Hardcoded Page' END) AS created_by_name
+       FROM seo_landing_pages p
+       LEFT JOIN seo_staff s ON s.id = p.created_by_staff
+       ${whereSql}
+      ORDER BY p.${sortCol} ${dir} NULLS LAST, p.id DESC
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, perPage, (pageNo - 1) * perPage]
   );

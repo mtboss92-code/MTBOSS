@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pool from '../src/lib/db.js';
+import { backfillHardcodedSeoPages } from './backfill-hardcoded-seo-pages.mjs';
 
 const MIGRATIONS = [
   ['20261203_seo_staff_portal', './migrations/20261203_seo_staff_portal.sql'],
@@ -132,6 +133,15 @@ async function run() {
       )
     `);
     for (const [name, file] of MIGRATIONS) await applyMigration(client, name, file);
+    await client.query('BEGIN');
+    try {
+      const backfill = await backfillHardcodedSeoPages(client);
+      await client.query('COMMIT');
+      console.log(`[migration] hardcoded SEO pages: discovered=${backfill.discovered} inserted=${backfill.inserted} updated=${backfill.updated} protected=${backfill.protected}`);
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
     await verifySchema(client);
     console.log('[migration] production SEO schema is ready');
   } finally {
