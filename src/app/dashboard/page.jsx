@@ -52,6 +52,7 @@ const PmAuditLog = dynamicManager(() => import('../components/projects/PmAuditLo
 const OrdersHistoryManager = dynamicManager(() => import('../components/shop/OrdersHistoryManager'));
 const CashbackManager = dynamicManager(() => import('../components/shop/CashbackManager'));
 const AgentTasksManager = dynamicManager(() => import('../components/agents/AgentTasksManager'));
+const SeoStaffAdmin = dynamicManager(() => import('../components/seo/SeoStaffAdmin'));
 
 import {
   LayoutDashboard, UserCog, Calculator, FileText, Briefcase, BriefcaseBusiness,
@@ -1286,6 +1287,7 @@ function AdminDashboard() {
           {(activeTab === 'users' || activeTab === 'vendors' || activeTab === 'agents' || activeTab === 'contractors') && (
             <UserManagementAdmin isDarkMode={isDarkMode} initialRoleView={activeTab} />
           )}
+          {activeTab === 'seo-staff' && <SeoStaffAdmin />}
           {activeTab === 'product-approvals' && <ProductApprovalsAdmin isDarkMode={isDarkMode} />}
 
           {activeTab === 'packages' && (

@@ -5,10 +5,14 @@ export function middleware(request) {
   const franchiseToken = request.cookies.get('franchise-auth-token')?.value;
   const agentToken = request.cookies.get('agent-auth-token')?.value;
   const vendorToken = request.cookies.get('vendor-auth-token')?.value;
+  const seoToken = request.cookies.get('seo-auth-token')?.value;
   
   // Protect dashboard routes - only full admin token can access /dashboard; partners are routed to their own portals
   if (request.nextUrl.pathname.startsWith('/dashboard')) {
     if (!token) {
+      if (seoToken) {
+        return NextResponse.redirect(new URL('/seo/dashboard', request.url));
+      }
       if (agentToken) {
         return NextResponse.redirect(new URL('/agent/dashboard', request.url));
       }
@@ -20,6 +24,14 @@ export function middleware(request) {
       }
       return NextResponse.redirect(new URL('/login', request.url));
     }
+  }
+
+  if (request.nextUrl.pathname.startsWith('/seo') && !request.nextUrl.pathname.startsWith('/seo/login') && !request.nextUrl.pathname.startsWith('/seo/reset-password')) {
+    if (!seoToken) return NextResponse.redirect(new URL('/seo/login', request.url));
+  }
+
+  if (request.nextUrl.pathname.startsWith('/seo/login') && seoToken) {
+    return NextResponse.redirect(new URL('/seo/dashboard', request.url));
   }
 
   if (request.nextUrl.pathname.startsWith('/franchise/dashboard')) {
@@ -71,5 +83,6 @@ export const config = {
     '/agent/dashboard/:path*',
     '/vendor/login',
     '/vendor/dashboard/:path*',
+    '/seo/:path*',
   ],
 };

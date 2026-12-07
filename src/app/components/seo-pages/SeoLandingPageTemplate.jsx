@@ -1,0 +1,208 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import LandingEnquiry from '@/app/components/home/LandingEnquiry';
+import { resolvePageSchema, safeJsonLd } from './seoPageSchema';
+
+const slugId = (s = '') => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+function linkHref(link) {
+  if (link.href) return link.href;
+  if (!link.slug) return '#';
+  if (link.type === 'blog') return `/blog/${link.slug}`;
+  if (link.type === 'service') return `/Services/all/${link.slug}`;
+  if (link.type === 'page') return `/landing/${link.slug}`;
+  return `/${link.slug}`;
+}
+
+function SmartLink({ href, className, children }) {
+  if (/^(https?:|tel:|mailto:)/i.test(href || '')) return <a className={className} href={href}>{children}</a>;
+  return <Link className={className} href={href || '#'}>{children}</Link>;
+}
+
+export default function SeoLandingPageTemplate({ page, embedded = false }) {
+  const [openFaq, setOpenFaq] = useState(0);
+  const p = page || {};
+  const hero = p.hero || {};
+  const h1 = hero.h1 || p.title || 'Untitled page';
+  const sections = (Array.isArray(p.contentSections) ? p.contentSections : [])
+    .filter((s) => s && (s.heading || s.html))
+    .map((s, i) => ({ ...s, _anchor: s.anchorId || slugId(s.heading) || `section-${i + 1}` }));
+  const faqs = (Array.isArray(p.faqs) ? p.faqs : []).filter((f) => f && f.question);
+  const stats = (Array.isArray(hero.stats) ? hero.stats : []).filter((s) => s && (s.value || s.label));
+  const services = Array.isArray(p.relatedServices) ? p.relatedServices : (Array.isArray(page?.relatedServices) ? page.relatedServices : []);
+  const links = (Array.isArray(p.relatedLinks) ? p.relatedLinks : []).filter((l) => l && (l.title || l.href || l.slug));
+  const schema = embedded ? null : resolvePageSchema(p);
+  const phone = hero.phone;
+
+  return <div className="sp-root">
+    {schema && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />}
+
+    <nav className="sp-crumbs" aria-label="Breadcrumb"><div className="sp-wrap">
+      <Link href="/">Home</Link><span>›</span><strong>{p.title || h1}</strong>
+    </div></nav>
+
+    <header className="sp-hero"><div className="sp-wrap sp-hero-grid">
+      <div>
+        {hero.badge && <span className="sp-badge">{hero.badge}</span>}
+        <h1>{h1}</h1>
+        {hero.subtitle && <p className="sp-sub">{hero.subtitle}</p>}
+        {(hero.description || p.shortDescription) && <p className="sp-desc">{hero.description || p.shortDescription}</p>}
+        <div className="sp-cta-row">
+          {hero.primaryCtaText && <SmartLink className="sp-btn" href={hero.primaryCtaHref || '/contact'}>{hero.primaryCtaText}</SmartLink>}
+          {hero.secondaryCtaText && <SmartLink className="sp-btn ghost" href={hero.secondaryCtaHref || '#enquiry'}>{hero.secondaryCtaText}</SmartLink>}
+          {phone && <a className="sp-btn ghost" href={`tel:${String(phone).replace(/[^+\d]/g, '')}`}>Call {phone}</a>}
+        </div>
+      </div>
+      {(hero.imageUrl || p.featuredImageUrl) && <div className="sp-hero-img">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={hero.imageUrl || p.featuredImageUrl} alt={hero.imageAlt || p.featuredImageAlt || h1} />
+      </div>}
+    </div></header>
+
+    {stats.length > 0 && <section className="sp-stats"><div className="sp-wrap sp-stats-grid">
+      {stats.map((s, i) => <div key={i} className="sp-stat"><strong>{s.value}</strong><span>{s.label}</span></div>)}
+    </div></section>}
+
+    {sections.length > 0 && <section className="sp-main"><div className="sp-wrap sp-main-grid">
+      <article className="sp-content">
+        {sections.map((s, i) => {
+          const level = Number(String(s.headingLevel || 2).replace(/\D/g, '')) || 2;
+          const Tag = `h${Math.min(4, Math.max(2, level))}`;
+          const cta = s.cta && typeof s.cta === 'object' ? s.cta : { text: s.ctaText, href: s.ctaHref };
+          const layout = s.layout || '';
+          const imgSide = s.imageUrl && (layout === 'image-left' || s.imagePosition === 'left') ? 'left' : s.imageUrl && (layout === 'image-right' || s.imagePosition === 'right') ? 'right' : '';
+          return <section key={s.id || i} id={s._anchor} className={`sp-sec ${imgSide ? 'with-img ' + imgSide : ''} ${layout === 'cta' ? 'is-cta' : ''}`}>
+            <div className="sp-sec-body">
+              {s.heading && <Tag>{s.heading}</Tag>}
+              {s.html && <div className="sp-prose" dangerouslySetInnerHTML={{ __html: s.html }} />}
+              {cta?.text && <SmartLink className="sp-btn small" href={cta.href || '#enquiry'}>{cta.text}</SmartLink>}
+            </div>
+            {s.imageUrl && <div className="sp-sec-img">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={s.imageUrl} alt={s.imageAlt || s.heading || ''} loading="lazy" />
+            </div>}
+          </section>;
+        })}
+      </article>
+      <aside className="sp-toc"><div className="sp-toc-card">
+        <h2>On this page</h2>
+        <ol>{sections.filter((s) => s.heading).map((s, i) => <li key={i}><a href={`#${s._anchor}`}>{s.heading}</a></li>)}</ol>
+      </div></aside>
+    </div></section>}
+
+    <section className="sp-enquiry" id="enquiry"><div className="sp-wrap">
+      <div className="sp-section-title"><h2>Get a Free Quote</h2><p>Tell us about your requirement and the MT BOSS team will call you back.</p></div>
+      <LandingEnquiry landingPage={p.slug || 'seo-landing-page'} />
+    </div></section>
+
+    {services.length > 0 && <section className="sp-block"><div className="sp-wrap">
+      <div className="sp-section-title"><h2>Related Services</h2></div>
+      <div className="sp-cards">
+        {services.map((s) => <Link key={s.id || s.slug} className="sp-card" href={`/Services/all/${s.slug}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {s.image && <img src={s.image} alt={s.title} loading="lazy" />}
+          <div><strong>{s.title}</strong>{s.description && <p>{String(s.description).slice(0, 110)}</p>}<span>Learn more →</span></div>
+        </Link>)}
+      </div>
+    </div></section>}
+
+    {faqs.length > 0 && <section className="sp-block alt"><div className="sp-wrap sp-narrow">
+      <div className="sp-section-title"><h2>Frequently Asked Questions</h2></div>
+      <div className="sp-faqs">
+        {faqs.map((f, i) => {
+          const open = openFaq === i;
+          return <div key={f.id || i} className={`sp-faq ${open ? 'open' : ''}`}>
+            <button type="button" aria-expanded={open} onClick={() => setOpenFaq(open ? -1 : i)}><span>{f.question}</span><i aria-hidden="true">{open ? '−' : '+'}</i></button>
+            {open && <div className="sp-faq-a sp-prose" dangerouslySetInnerHTML={{ __html: f.answerHtml || f.answer || '' }} />}
+          </div>;
+        })}
+      </div>
+    </div></section>}
+
+    {links.length > 0 && <section className="sp-block"><div className="sp-wrap">
+      <div className="sp-section-title"><h2>Related Links</h2></div>
+      <div className="sp-links">
+        {links.map((l, i) => <SmartLink key={i} className="sp-link" href={linkHref(l)}>{l.title || l.href || l.slug}<span>→</span></SmartLink>)}
+      </div>
+    </div></section>}
+
+    <section className="sp-final"><div className="sp-wrap">
+      <h2>Ready to get started with MT BOSS?</h2>
+      <p>Talk to our experts today for a free consultation and a transparent quote.</p>
+      <div className="sp-cta-row center">
+        <a className="sp-btn white" href="#enquiry">Get Free Quote</a>
+        {phone && <a className="sp-btn ghost" href={`tel:${String(phone).replace(/[^+\d]/g, '')}`}>Call {phone}</a>}
+      </div>
+    </div></section>
+
+    <style>{CSS}</style>
+  </div>;
+}
+
+const CSS = `
+.sp-root{container-type:inline-size;background:#fff;color:#0b1629;font-family:inherit;line-height:1.6}
+.sp-root *{box-sizing:border-box}
+.sp-wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.sp-narrow{max-width:860px}
+.sp-crumbs{background:#f3f7ff;border-bottom:1px solid #dbe6fb;padding:10px 0;font-size:14px}
+.sp-crumbs a{color:#1677ff;text-decoration:none}.sp-crumbs span{margin:0 8px;color:#7b8aa5}.sp-crumbs strong{color:#0b1629;font-weight:600}
+.sp-hero{background:linear-gradient(135deg,#0b1629 0%,#0f2a57 55%,#1677ff 140%);color:#fff;padding:56px 0}
+.sp-hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:center}
+.sp-badge{display:inline-block;background:rgba(22,119,255,.25);border:1px solid rgba(255,255,255,.3);padding:4px 14px;border-radius:999px;font-size:13px;font-weight:600;margin-bottom:14px}
+.sp-hero h1{font-size:clamp(28px,4.2vw,44px);line-height:1.15;margin:0 0 12px;font-weight:800}
+.sp-sub{font-size:19px;margin:0 0 10px;color:#cfe0ff}
+.sp-desc{margin:0 0 22px;color:#b6c8ea}
+.sp-cta-row{display:flex;flex-wrap:wrap;gap:12px}.sp-cta-row.center{justify-content:center}
+.sp-btn{display:inline-flex;align-items:center;justify-content:center;background:#1677ff;color:#fff;border:2px solid #1677ff;padding:12px 24px;border-radius:10px;font-weight:700;text-decoration:none;cursor:pointer;transition:.15s}
+.sp-btn:hover{background:#0958d9;border-color:#0958d9}
+.sp-btn.ghost{background:transparent;border-color:rgba(255,255,255,.55);color:#fff}.sp-btn.ghost:hover{background:rgba(255,255,255,.12)}
+.sp-btn.white{background:#fff;color:#0b1629;border-color:#fff}.sp-btn.white:hover{background:#e8f1ff}
+.sp-btn.small{padding:8px 18px;font-size:14px;margin-top:8px}
+.sp-hero-img img{width:100%;max-height:380px;object-fit:cover;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:block}
+.sp-stats{background:#fff;border-bottom:1px solid #e6edf9}
+.sp-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;padding-top:26px;padding-bottom:26px}
+.sp-stat{text-align:center}.sp-stat strong{display:block;font-size:30px;color:#1677ff;font-weight:800}.sp-stat span{color:#52627f;font-size:14px}
+.sp-main{padding:48px 0}
+.sp-main-grid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:40px;align-items:start}
+.sp-sec{margin-bottom:34px;scroll-margin-top:90px}
+.sp-sec.with-img{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
+.sp-sec.with-img.left .sp-sec-img{order:-1}
+.sp-sec.is-cta{background:#f3f7ff;border:1px solid #cfe0ff;border-radius:14px;padding:22px}
+.sp-sec h2{font-size:28px;color:#0b1629;margin:0 0 10px}.sp-sec h3{font-size:22px;margin:0 0 8px}.sp-sec h4{font-size:18px;margin:0 0 8px}
+.sp-sec-img img{width:100%;border-radius:12px;display:block}
+.sp-prose{color:#33425e}.sp-prose p{margin:0 0 12px}.sp-prose ul,.sp-prose ol{padding-left:22px;margin:0 0 12px}
+.sp-prose a{color:#1677ff}.sp-prose img{max-width:100%;border-radius:8px}
+.sp-prose table{border-collapse:collapse;width:100%;margin:0 0 14px}.sp-prose th,.sp-prose td{border:1px solid #dbe6fb;padding:8px 10px;text-align:left}.sp-prose th{background:#f3f7ff}
+.sp-prose blockquote{border-left:4px solid #1677ff;margin:0 0 12px;padding:4px 14px;background:#f3f7ff}
+.sp-toc{position:sticky;top:90px}
+.sp-toc-card{background:#f3f7ff;border:1px solid #dbe6fb;border-radius:14px;padding:18px}
+.sp-toc h2{font-size:16px;margin:0 0 10px;color:#0b1629}
+.sp-toc ol{margin:0;padding-left:18px;font-size:14px}.sp-toc li{margin-bottom:6px}.sp-toc a{color:#1677ff;text-decoration:none}.sp-toc a:hover{text-decoration:underline}
+.sp-enquiry{background:linear-gradient(180deg,#f3f7ff,#fff);padding:50px 0}
+.sp-section-title{text-align:center;margin-bottom:24px}.sp-section-title h2{font-size:30px;margin:0 0 6px;color:#0b1629}.sp-section-title p{margin:0;color:#52627f}
+.sp-block{padding:48px 0}.sp-block.alt{background:#f3f7ff}
+.sp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+.sp-card{display:block;background:#fff;border:1px solid #dbe6fb;border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;transition:.15s}
+.sp-card:hover{box-shadow:0 10px 26px rgba(22,119,255,.18);transform:translateY(-2px)}
+.sp-card img{width:100%;height:140px;object-fit:cover;display:block}.sp-card div{padding:14px}.sp-card strong{display:block;color:#0b1629}.sp-card p{color:#52627f;font-size:14px;margin:6px 0}.sp-card span{color:#1677ff;font-weight:600;font-size:14px}
+.sp-faqs{display:grid;gap:10px}
+.sp-faq{background:#fff;border:1px solid #dbe6fb;border-radius:12px;overflow:hidden}.sp-faq.open{border-color:#1677ff}
+.sp-faq button{width:100%;display:flex;justify-content:space-between;gap:14px;align-items:center;text-align:left;background:none;border:0;padding:15px 18px;font:inherit;font-weight:700;color:#0b1629;cursor:pointer}
+.sp-faq i{font-style:normal;font-size:22px;color:#1677ff}.sp-faq-a{padding:0 18px 16px}
+.sp-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.sp-link{display:flex;justify-content:space-between;gap:10px;background:#f3f7ff;border:1px solid #dbe6fb;border-radius:10px;padding:12px 16px;color:#0b1629;text-decoration:none;font-weight:600}
+.sp-link:hover{border-color:#1677ff;color:#1677ff}
+.sp-final{background:linear-gradient(135deg,#0b1629,#1677ff);color:#fff;text-align:center;padding:56px 0}
+.sp-final h2{font-size:30px;margin:0 0 8px}.sp-final p{margin:0 0 22px;color:#cfe0ff}
+@container (max-width:860px){
+ .sp-hero-grid,.sp-main-grid,.sp-sec.with-img{grid-template-columns:1fr}
+ .sp-toc{position:static;order:-1}.sp-sec.with-img.left .sp-sec-img{order:0}
+ .sp-hero{padding:36px 0}
+}
+@container (max-width:520px){
+ .sp-wrap{padding:0 14px}.sp-section-title h2,.sp-final h2{font-size:24px}.sp-sec h2{font-size:23px}
+ .sp-btn{width:100%}
+}
+`;

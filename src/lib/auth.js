@@ -21,6 +21,8 @@ const ROLE_COOKIE_NAMES = {
   supplier: 'supplier-auth-token',
   franchise: 'franchise-auth-token',
   agent: 'agent-auth-token',
+  SEO_STAFF: 'seo-auth-token',
+  seo: 'seo-auth-token',
 };
 
 export function getBearerToken(req, role) {
@@ -97,6 +99,7 @@ const AUTH_COOKIE_NAMES = [
   'supplier-auth-token',
   'franchise-auth-token',
   'agent-auth-token',
+  'seo-auth-token',
 ];
 
 /** Clear every auth cookie except the one being set for the new login. */
