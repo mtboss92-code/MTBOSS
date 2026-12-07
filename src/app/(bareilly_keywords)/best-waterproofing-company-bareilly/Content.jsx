@@ -9,7 +9,7 @@ const Content = () => {
         <div className="order-1 flex-1 px-4 py-12 sm:px-8 md:px-16 lg:order-1">
           <h2 className="mb-8 text-2xl font-bold text-gray-900 sm:text-3xl md:text-3xl">
             Best Waterproofing Company in Bareilly: Leak-Free Homes and
-            Buildings with MT Boss
+            Buildings with MTBoss
           </h2>
 
           <div className="max-w-4xl space-y-6 leading-relaxed text-gray-700">
@@ -23,7 +23,7 @@ const Content = () => {
               </p>
 
               <p className="mt-3">
-                MT Boss is a construction, renovation and home-services company
+                MTBoss is a construction, renovation and home-services company
                 serving Bareilly and Moradabad, and waterproofing is one of its
                 core services. This page explains how proper waterproofing
                 works, which method suits which problem, what it typically
@@ -132,7 +132,7 @@ const Content = () => {
 
             <section>
               <h3 className="mb-3 text-xl font-semibold text-gray-900 sm:text-2xl">
-                Waterproofing Services Offered by MT Boss in Bareilly
+                Waterproofing Services Offered by MTBoss in Bareilly
               </h3>
 
               <ul className="ml-4 list-inside list-disc space-y-2">
@@ -450,7 +450,7 @@ const Content = () => {
               </ul>
 
               <p className="mt-3">
-                Instead of quoting a vague rate over the phone, MT Boss inspects
+                Instead of quoting a vague rate over the phone, MTBoss inspects
                 the site and gives a written quotation with the scope and
                 materials listed.
               </p>
@@ -498,18 +498,18 @@ const Content = () => {
 
             <section>
               <h3 className="mb-3 text-xl font-semibold text-gray-900 sm:text-2xl">
-                Why Homeowners Choose MT Boss for Waterproofing in Bareilly
+                Why Homeowners Choose MTBoss for Waterproofing in Bareilly
               </h3>
 
               <ul className="ml-4 list-inside list-disc space-y-2">
                 <li>
-                  <strong>More than a waterproofing contractor:</strong> MT Boss
+                  <strong>More than a waterproofing contractor:</strong> MTBoss
                   also handles building repair, renovation, painting and tile
                   work, so one team can fix the leak and restore the finish.
                 </li>
                 <li>
                   <strong>Transparent pricing and on-time delivery:</strong>{" "}
-                  These are the commitments MT Boss makes on its website, and
+                  These are the commitments MTBoss makes on its website, and
                   they shape how each job is quoted and scheduled.
                 </li>
                 <li>
@@ -605,7 +605,7 @@ const Content = () => {
               </h3>
 
               <p>
-                MT Boss provides waterproofing services across Bareilly,
+                MTBoss provides waterproofing services across Bareilly,
                 including Civil Lines, Rampur Garden, Pilibhit Bypass Road,
                 Izzatnagar, Subhash Nagar, Prem Nagar, DD Puram and nearby
                 localities. If your area is not listed, call us and we will
@@ -615,12 +615,12 @@ const Content = () => {
 
             <section>
               <h3 className="mb-3 text-xl font-semibold text-gray-900 sm:text-2xl">
-                Book a Waterproofing Inspection with MT Boss
+                Book a Waterproofing Inspection with MTBoss
               </h3>
 
               <p className="mb-3">
                 If you want the best waterproofing company in Bareilly to look
-                at your leak, speak to the MT Boss team today.
+                at your leak, speak to the MTBoss team today.
               </p>
 
               <ul className="ml-4 list-inside list-disc space-y-2">
@@ -691,7 +691,7 @@ const Content = () => {
                   <br />
                   The best choice is the one that inspects first, uses the right
                   system for each surface, gives a written scope and warranty,
-                  and proves the work with a water test. MT Boss follows this
+                  and proves the work with a water test. MTBoss follows this
                   approach for homes and commercial buildings in Bareilly.
                 </li>
 
@@ -757,7 +757,7 @@ const Content = () => {
                     Q8. Do you offer waterproofing for commercial properties?
                   </strong>
                   <br />
-                  Yes. MT Boss handles shops, clinics, schools, showrooms and
+                  Yes. MTBoss handles shops, clinics, schools, showrooms and
                   warehouses, with planning that limits disruption to daily
                   operations.
                 </li>

@@ -5,64 +5,99 @@ export const SEO_PAGE_DOCUMENT_MAX_BYTES = Math.max(1024, Number(process.env.SEO
 
 /** Stable labels matching the DOCX template (lower-cased, digits removed). */
 export const FIELD_MAP = new Map([
-  // Tab 1 - Basic
-  ['page title', 'title'], ['url slug', 'slug'], ['short description', 'shortDescription'], ['external id', 'externalId'],
-  ['featured image url', 'featuredImageUrl'], ['featured image alt text', 'featuredImageAlt'],
-  // Tab 2 - Hero
-  ['hero badge', 'hero.badge'], ['hero h', 'hero.h1'], ['hero h1', 'hero.h1'], ['hero subtitle', 'hero.subtitle'], ['hero description', 'hero.description'],
-  ['hero image url', 'hero.imageUrl'], ['hero image alt text', 'hero.imageAlt'],
-  ['primary cta text', 'hero.primaryCtaText'], ['primary cta link', 'hero.primaryCtaHref'],
-  ['secondary cta text', 'hero.secondaryCtaText'], ['secondary cta link', 'hero.secondaryCtaHref'],
-  ['phone number', 'hero.phone'], ['hero theme', 'hero.theme'], ['hero stats', 'hero.stats'],
-  // Tab 3 - Content sections (repeatable)
-  ['section heading', 'section.heading'], ['section heading level', 'section.headingLevel'], ['section anchor', 'section.anchorId'],
-  ['section layout', 'section.layout'], ['section image url', 'section.imageUrl'], ['section image alt text', 'section.imageAlt'],
-  ['section image position', 'section.imagePosition'], ['section cta text', 'section.ctaText'], ['section cta link', 'section.ctaHref'],
-  ['section background', 'section.background'], ['section content', 'section.html'],
-  // Tab 4 - FAQs (repeatable)
-  ['faq question', 'faq.question'], ['faq answer', 'faq.answer'],
-  // Tab 5 - SEO
-  ['seo title', 'metaTitle'], ['meta description', 'metaDescription'], ['primary keyword', 'focusKeyword'], ['secondary keywords', 'secondaryKeywords'],
-  ['canonical url', 'canonicalUrl'], ['open graph title', 'ogTitle'], ['open graph description', 'ogDescription'], ['open graph image url', 'ogImageUrl'],
-  ['twitter title', 'twitterTitle'], ['twitter description', 'twitterDescription'], ['twitter image url', 'twitterImageUrl'],
-  ['robots', 'robots'], ['include in sitemap', 'sitemapInclude'], ['sitemap priority', 'sitemapPriority'], ['change frequency', 'changeFrequency'],
-  // Tab 6 - Links & schema
-  ['related service ids', 'relatedServiceIds'], ['related links', 'relatedLinks'], ['schema json', 'schema'],
+    // Tab 1 - Basic
+    ['page title', 'title'],
+    ['url slug', 'slug'],
+    ['short description', 'shortDescription'],
+    ['external id', 'externalId'],
+    ['featured image url', 'featuredImageUrl'],
+    ['featured image alt text', 'featuredImageAlt'],
+    // Tab 2 - Hero
+    ['hero badge', 'hero.badge'],
+    ['hero h', 'hero.h1'],
+    ['hero h1', 'hero.h1'],
+    ['hero subtitle', 'hero.subtitle'],
+    ['hero description', 'hero.description'],
+    ['hero image url', 'hero.imageUrl'],
+    ['hero image alt text', 'hero.imageAlt'],
+    ['primary cta text', 'hero.primaryCtaText'],
+    ['primary cta link', 'hero.primaryCtaHref'],
+    ['secondary cta text', 'hero.secondaryCtaText'],
+    ['secondary cta link', 'hero.secondaryCtaHref'],
+    ['phone number', 'hero.phone'],
+    ['hero theme', 'hero.theme'],
+    ['hero stats', 'hero.stats'],
+    // Tab 3 - Content sections (repeatable)
+    ['section heading', 'section.heading'],
+    ['section heading level', 'section.headingLevel'],
+    ['section anchor', 'section.anchorId'],
+    ['section layout', 'section.layout'],
+    ['section image url', 'section.imageUrl'],
+    ['section image alt text', 'section.imageAlt'],
+    ['section image position', 'section.imagePosition'],
+    ['section cta text', 'section.ctaText'],
+    ['section cta link', 'section.ctaHref'],
+    ['section background', 'section.background'],
+    ['section content', 'section.html'],
+    // Tab 4 - FAQs (repeatable)
+    ['faq question', 'faq.question'],
+    ['faq answer', 'faq.answer'],
+    // Tab 5 - SEO
+    ['seo title', 'metaTitle'],
+    ['meta description', 'metaDescription'],
+    ['primary keyword', 'focusKeyword'],
+    ['secondary keywords', 'secondaryKeywords'],
+    ['canonical url', 'canonicalUrl'],
+    ['open graph title', 'ogTitle'],
+    ['open graph description', 'ogDescription'],
+    ['open graph image url', 'ogImageUrl'],
+    ['twitter title', 'twitterTitle'],
+    ['twitter description', 'twitterDescription'],
+    ['twitter image url', 'twitterImageUrl'],
+    ['robots', 'robots'],
+    ['include in sitemap', 'sitemapInclude'],
+    ['sitemap priority', 'sitemapPriority'],
+    ['change frequency', 'changeFrequency'],
+    // Tab 6 - Links & schema
+    ['related service ids', 'relatedServiceIds'],
+    ['related links', 'relatedLinks'],
+    ['schema json', 'schema'],
 ]);
 
 const PLACEHOLDER = /^\s*\[(?:enter|add|one item|optional|required|one per line)[^\]]*\]\s*$/i;
-const BANNER = /^(MT BOSS|SEO LANDING PAGE TEMPLATE|TAB \d\b.*|INSTRUCTIONS|BASIC INFORMATION|HERO SECTION|CONTENT SECTIONS|FAQS|SEO SETTINGS|RELATED LINKS & SCHEMA)$/i;
+const BANNER = /^(MTBoss|SEO LANDING PAGE TEMPLATE|TAB \d\b.*|INSTRUCTIONS|BASIC INFORMATION|HERO SECTION|CONTENT SECTIONS|FAQS|SEO SETTINGS|RELATED LINKS & SCHEMA)$/i;
 
 export function validateSeoPageDocumentUpload({ filename = '', mime = '', bytes }) {
-  const ext = String(filename).split('.').pop()?.toLowerCase();
-  if (!['docx', 'txt'].includes(ext)) return { ok: false, error: 'Only .docx and .txt SEO page documents are allowed.' };
-  if (!bytes?.length) return { ok: false, error: 'The selected document is empty.' };
-  if (bytes.length > SEO_PAGE_DOCUMENT_MAX_BYTES) return { ok: false, error: `The document exceeds the ${Math.round(SEO_PAGE_DOCUMENT_MAX_BYTES / 1024 / 1024)} MB limit.` };
-  const allowedMime = ext === 'docx'
-    ? ['', 'application/octet-stream', 'application/zip', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
-    : ['', 'application/octet-stream', 'text/plain'];
-  if (mime && !allowedMime.includes(String(mime).toLowerCase())) return { ok: false, error: `The file MIME type does not match .${ext}.` };
-  if (ext === 'docx' && !(bytes[0] === 0x50 && bytes[1] === 0x4b)) return { ok: false, error: 'The DOCX signature is invalid or the file is corrupted.' };
-  if (ext === 'txt' && Buffer.from(bytes.subarray(0, 4096)).includes(0)) return { ok: false, error: 'The text file appears to be binary.' };
-  return { ok: true, ext };
+    const ext = String(filename).split('.').pop()?.toLowerCase();
+    if (!['docx', 'txt'].includes(ext)) return { ok: false, error: 'Only .docx and .txt SEO page documents are allowed.' };
+    if (!bytes?.length) return { ok: false, error: 'The selected document is empty.' };
+    if (bytes.length > SEO_PAGE_DOCUMENT_MAX_BYTES) return { ok: false, error: `The document exceeds the ${Math.round(SEO_PAGE_DOCUMENT_MAX_BYTES / 1024 / 1024)} MB limit.` };
+    const allowedMime = ext === 'docx' ?
+        ['', 'application/octet-stream', 'application/zip', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'] :
+        ['', 'application/octet-stream', 'text/plain'];
+    if (mime && !allowedMime.includes(String(mime).toLowerCase())) return { ok: false, error: `The file MIME type does not match .${ext}.` };
+    if (ext === 'docx' && !(bytes[0] === 0x50 && bytes[1] === 0x4b)) return { ok: false, error: 'The DOCX signature is invalid or the file is corrupted.' };
+    if (ext === 'txt' && Buffer.from(bytes.subarray(0, 4096)).includes(0)) return { ok: false, error: 'The text file appears to be binary.' };
+    return { ok: true, ext };
 }
 
 const escapeHtml = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function inlineHtml(value) {
-  return escapeHtml(value)
-    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/|mailto:|tel:)[^)\s]+)\)/g, '<a href="$2">$1</a>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
+    return escapeHtml(value)
+        .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/|mailto:|tel:)[^)\s]+)\)/g, '<a href="$2">$1</a>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
 }
 
 /** Convert plain labelled-content lines to HTML: blank-line paragraphs, "- " bullets, "1. " numbered lists. */
 export function linesToHtml(lines) {
-  const html = [];
-  let paragraph = [];
-  let list = null;
-  const flushParagraph = () => { if (paragraph.length) { html.push(`<p>${inlineHtml(paragraph.join(' '))}</p>`); paragraph = []; } };
-  const flushList = () => { if (list) { html.push(`<${list.tag}>${list.items.map((item) => `<li>${inlineHtml(item)}</li>`).join('')}</${list.tag}>`); list = null; } };
+    const html = [];
+    let paragraph = [];
+    let list = null;
+    const flushParagraph = () => { if (paragraph.length) { html.push(`<p>${inlineHtml(paragraph.join(' '))}</p>`);
+            paragraph = []; } };
+    const flushList = () => { if (list) { html.push(`<${list.tag}>${list.items.map((item) => `<li>${inlineHtml(item)}</li>`).join('')}</${list.tag}>`); list = null; } };
   for (const raw of lines) {
     const line = raw.trim();
     if (!line) { flushParagraph(); flushList(); continue; }

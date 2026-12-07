@@ -130,7 +130,7 @@ export default function SeoPagesListing() {
 
   return <main className="seo-content">
     <div className="cms-head">
-      <div><h1>Manage SEO Pages</h1><p className="seo-muted" style={{ margin: '4px 0 0' }}>Create and manage keyword-targeted MT BOSS landing pages</p></div>
+      <div><h1>Manage SEO Pages</h1><p className="seo-muted" style={{ margin: '4px 0 0' }}>Create and manage keyword-targeted MTBoss landing pages</p></div>
       <div className="cms-head-actions">
         <button type="button" className="seo-btn outline" onClick={() => { window.location.assign('/api/seo/exports?type=seo&entity=PAGE'); }}>Export Sheet</button>
         <button type="button" className="seo-btn outline" onClick={() => { window.location.assign('/api/seo/pages/template?format=docx'); }}>Template (.docx)</button>

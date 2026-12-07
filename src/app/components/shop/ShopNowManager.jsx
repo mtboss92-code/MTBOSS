@@ -2683,7 +2683,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
         <div className="shop-admin-heading product-management-header">
           <div>
             <h2>{isSeller ? 'My Products & Inventory' : 'Product & Inventory Management'}</h2>
-            <p>{isSeller ? 'Manage your catalog, stock and pricing. All updates comply with MT-Boss standards.' : 'Complete Product Management, Inventory Tracking & 27-Column CSV Engine.'}</p>
+            <p>{isSeller ? 'Manage your catalog, stock and pricing. All updates comply with MTBoss standards.' : 'Complete Product Management, Inventory Tracking & 27-Column CSV Engine.'}</p>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <button

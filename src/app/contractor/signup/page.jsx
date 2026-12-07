@@ -112,7 +112,7 @@ export default function ContractorSignupPage() {
               <span>Contractor Partner Registration</span>
             </div>
             <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: text, margin: '0 0 0.35rem' }}>
-              Join MT-BOSS Contractor Network
+              Join MTBoss Contractor Network
             </h1>
             <p style={{ fontSize: '0.84rem', color: muted, margin: 0 }}>
               Register your contracting firm to receive verified site work orders, project contracts & milestone payouts.
@@ -240,7 +240,7 @@ export default function ContractorSignupPage() {
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', background: dark ? '#18181e' : '#f8fafc', padding: '0.85rem 1rem', borderRadius: 8, border: `1px solid ${border}` }}>
             <input type="checkbox" required id="agree" style={{ marginTop: 3, accentColor: brandColor, cursor: 'pointer' }} />
             <label htmlFor="agree" style={{ fontSize: '0.78rem', color: muted, lineHeight: 1.5, cursor: 'pointer' }}>
-              I agree to the MT-BOSS Contractor Terms & Conditions. I confirm that all submitted experience and certifications are genuine and verifiable.
+              I agree to the MTBoss Contractor Terms & Conditions. I confirm that all submitted experience and certifications are genuine and verifiable.
             </label>
           </div>
 

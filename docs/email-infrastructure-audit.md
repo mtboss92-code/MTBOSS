@@ -1,11 +1,11 @@
-# MT-Boss email infrastructure and BIMI readiness audit
+# MTBoss email infrastructure and BIMI readiness audit
 
 ## Current delivery architecture
 
 - SMTP delivery is implemented with Nodemailer in `src/lib/email.js`.
 - Configuration is read only on the server from `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` (with legacy `EMAIL_*` fallbacks).
 - The authenticated SMTP user remains the SMTP envelope sender, preserving the existing SPF behavior.
-- The visible sender is now consistently `MT-Boss <SMTP_FROM>`; no SMTP provider or address has been changed.
+- The visible sender is now consistently `MTBoss <SMTP_FROM>`; no SMTP provider or address has been changed.
 - `NEXT_PUBLIC_APP_URL` is already configured and is used to form the public HTTPS logo URL: `/logo.png`.
 
 ## Email-sending locations
@@ -26,7 +26,7 @@ All locations below call `sendMail` from `src/lib/email.js` and therefore now us
 
 ## Branding behavior
 
-`sendBrandedEmail()` provides the shared table-based shell, centered MT-Boss header/logo, footer, branded sender name, and a plain-text fallback. Existing email body content, recipients, CC/BCC behavior, OTP generation, hashing, expiry, reset-token rules, and API response formats are intentionally unchanged.
+`sendBrandedEmail()` provides the shared table-based shell, centered MTBoss header/logo, footer, branded sender name, and a plain-text fallback. Existing email body content, recipients, CC/BCC behavior, OTP generation, hashing, expiry, reset-token rules, and API response formats are intentionally unchanged.
 
 ## BIMI readiness: manual work still required
 

@@ -90,7 +90,7 @@ export default function ImportSeoPageModal({ onClose, onOpenEditor, onSaved }) {
     <div className={`cms-modal seo-document-import ${mapped ? 'reviewing' : ''}`}>
       <header className="document-import-header">
         <div className="document-import-icon">⇧</div>
-        <div><h2>Import SEO Page Document</h2><p>Upload DOCX/TXT or paste content to map it to the MT BOSS SEO page template.</p></div>
+        <div><h2>Import SEO Page Document</h2><p>Upload DOCX/TXT or paste content to map it to the MTBoss SEO page template.</p></div>
         <button type="button" className="cms-modal-close" onClick={onClose} disabled={busy}>×</button>
       </header>
 

@@ -162,7 +162,7 @@ export default function SeoBlogsPage() {
     <div className="cms-head">
       <div>
         <h1>Manage Blogs</h1>
-        <p className="seo-muted">Create and manage MT BOSS articles with DOCX import, preview and approval.</p>
+        <p className="seo-muted">Create and manage MTBoss articles with DOCX import, preview and approval.</p>
       </div>
       <div className="cms-head-actions">
         <button className="seo-btn outline" type="button" onClick={() => { window.location.assign('/api/seo/exports?type=blog'); }}>Export Sheet</button>
