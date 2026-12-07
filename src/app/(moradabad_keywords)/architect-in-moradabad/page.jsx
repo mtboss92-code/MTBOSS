@@ -1,4 +1,5 @@
-// app/(moradabad_keywords)/architect-in-moradabad/page.jsx
+
+ // app/(moradabad_keywords)/architect-in-moradabad/page.jsx
 import Banner from "./Banner";
 import Content from "./Content";
 import QuickServices from "../../components/home/QuickServices";
@@ -6,18 +7,18 @@ import CalculatorCTA from "../../components/home/CalculatorCTA";
 import Services from "../../components/home/Services";
 
 export const metadata = {
-  title: "Architect in Moradabad | Design & Construction by MTBOSS",
+  title: "Architect in Moradabad | Design & Build – MTBOSS",
   description:
-    "Looking for a trusted architect in Moradabad? MTBOSS offers house design, commercial planning, construction and material supply under one roof. Call +91 94584 10866 for a free quote.",
+    "Trusted architect in Moradabad for homes, hospitals, schools & hotels. Map design, MDA approval support & construction. Call +91 94584 10866.",
   keywords:
     "architect in Moradabad, best architect in Moradabad, architect near me Moradabad, house design Moradabad, home architect Moradabad, commercial architect Moradabad, residential architect Moradabad, building plan Moradabad, house elevation design Moradabad, construction company Moradabad, architect and contractor Moradabad, MTBOSS construction Moradabad, house construction cost Moradabad, 3D elevation Moradabad, vastu architect Moradabad",
   alternates: {
     canonical: "https://www.MTBOSS.in/architect-in-moradabad",
   },
   openGraph: {
-    title: "Architect in Moradabad | Design & Construction by MTBOSS",
+    title: "Architect in Moradabad | Design & Build – MTBOSS",
     description:
-      "Looking for a trusted architect in Moradabad? MTBOSS offers house design, commercial planning, construction and material supply under one roof. Call +91 94584 10866 for a free quote.",
+      "Trusted architect in Moradabad for homes, hospitals, schools & hotels. Map design, MDA approval support & construction. Call +91 94584 10866.",
     url: "https://www.MTBOSS.in/architect-in-moradabad",
     siteName: "MTBOSS Construction Private Limited",
     images: [
@@ -33,7 +34,7 @@ export const metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Architect in Moradabad | Design & Construction by MTBOSS",
+    title: "Architect in Moradabad | Design & Build – MTBOSS",
     description:
       "Looking for a trusted architect in Moradabad? MTBOSS offers house design, commercial planning, construction and material supply under one roof. Call +91 94584 10866 for a free quote.",
     images: ["https://www.MTBOSS.in/og-architect-moradabad.jpg"],
@@ -45,59 +46,36 @@ export const metadata = {
 };
 
 export default function Page() {
-  const localBusinessSchema = {
+  const professionalServiceSchema = {
     "@context": "https://schema.org",
-    "@type": "GeneralContractor",
+    "@type": "ProfessionalService",
     name: "MTBOSS Construction Private Limited",
-    url: "https://www.MTBOSS.in/architect-in-moradabad",
-    telephone: "+91-9458410866",
+    url: "https://www.mtboss.in/",
+    description:
+      "Architect and construction company in Moradabad for homes, hospitals, schools, hotels, factories and commercial buildings.",
+    telephone: "+919458410866",
     email: "inquiry@mtboss.in",
     address: {
       "@type": "PostalAddress",
-      streetAddress: "Harthala Kanth Road, Behind KR Collection, near Domino's",
+      streetAddress:
+        "Harthala, Kanth Road, Behind KR Collection, Near Domino's",
       addressLocality: "Moradabad",
       addressRegion: "Uttar Pradesh",
       addressCountry: "IN",
     },
     areaServed: [
-      {
-        "@type": "City",
-        name: "Moradabad",
-      },
-      {
-        "@type": "State",
-        name: "Uttar Pradesh",
-      },
+      "Moradabad",
+      "Bilari",
+      "Rampur",
+      "Bareilly",
+      "Sambhal",
+      "Amroha",
     ],
-    priceRange: "₹₹",
-    serviceType: [
-      "Architectural Design",
-      "Residential Construction",
-      "Commercial Construction",
-      "Industrial Construction",
-      "Hospitality Construction",
-      "Construction Material Supply",
-      "Property Services",
+    sameAs: [
+      "https://www.instagram.com/mtboss.in_/",
+      "https://www.youtube.com/@mtbossconstruction4906",
+      "https://share.google/3XrWEuubaphL42pRd",
     ],
-  };
-
-  const serviceSchema = {
-    "@context": "https://schema.org",
-    "@type": "Service",
-    name: "Architect and Construction Services in Moradabad",
-    description:
-      "MTBOSS provides architectural design, floor planning, elevation design, construction execution and material supply for residential, commercial and industrial projects in Moradabad.",
-    provider: {
-      "@type": "GeneralContractor",
-      name: "MTBOSS Construction Private Limited",
-      telephone: "+91-9458410866",
-      url: "https://www.MTBOSS.in",
-    },
-    areaServed: {
-      "@type": "City",
-      name: "Moradabad",
-    },
-    serviceType: "Architectural and Construction Services",
   };
 
   return (
@@ -105,14 +83,7 @@ export default function Page() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(localBusinessSchema),
-        }}
-      />
-
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(serviceSchema),
+          __html: JSON.stringify(professionalServiceSchema),
         }}
       />
 

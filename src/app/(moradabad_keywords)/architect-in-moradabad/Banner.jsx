@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 export default function Banner() {
-  const pageTitle = "Architect In Moradabad";
+  const pageTitle = "Architect in Moradabad – Design and Build with MTBOSS";
   return (
     <>
       <section className="relative w-full h-[300px] sm:h-[400px] md:h-[450px] overflow-hidden">
