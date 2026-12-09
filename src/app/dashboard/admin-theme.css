@@ -924,6 +924,36 @@
 .admin-sidebar__item:hover { background: var(--bg-app); }
 .admin-sidebar__item span:first-child { width: var(--size-nav-icon); height: var(--size-nav-icon); }
 .admin-sidebar__item[data-active="true"] span:first-child { background: transparent; color: var(--brand-600); }
+
+/* Private registration coupons */
+.private-coupons { max-width: 1440px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 36px) 48px; color: var(--ink-700); }
+.prc-header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; margin-bottom:24px; }
+.prc-eyebrow { color:var(--brand-600); font-size:11px; font-weight:800; letter-spacing:.12em; }
+.prc-header h1 { margin:4px 0 5px; color:var(--ink-900); font:700 clamp(24px,3vw,32px)/1.2 var(--font-admin-heading); }
+.prc-header p,.prc-card-heading p { margin:0; color:var(--ink-500); }
+.prc-private-badge { border:1px solid var(--line); border-radius:999px; background:var(--bg-surface); padding:6px 12px; color:var(--brand-600); font-size:12px; font-weight:700; }
+.prc-card { border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--bg-surface); box-shadow:var(--shadow-card); }
+.prc-form { margin-bottom:22px; overflow:hidden; }
+.prc-card-heading { padding:20px 22px; border-bottom:1px solid var(--line); }
+.prc-card-heading h2 { margin:0 0 4px; color:var(--ink-900); font:700 18px/24px var(--font-admin-heading); }
+.prc-fields { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px 20px; padding:22px; }
+.prc-field { display:flex !important; flex-direction:column; align-items:stretch; gap:7px; min-width:0; color:var(--ink-700); font-size:13px; font-weight:600; line-height:18px; }
+.prc-field input,.prc-field select,.prc-toolbar input,.prc-toolbar select { width:100%; min-width:0; height:44px; box-sizing:border-box; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--bg-surface); padding:0 12px; color:var(--ink-900); font:400 14px/20px var(--font-admin-body); }
+.prc-field input:focus,.prc-field select:focus,.prc-toolbar input:focus,.prc-toolbar select:focus { outline:2px solid color-mix(in srgb,var(--brand-600) 25%,transparent); border-color:var(--brand-600); }
+.prc-field small { color:var(--ink-500); font-size:11px; font-weight:400; line-height:15px; }
+.prc-form-actions { display:flex; justify-content:flex-end; gap:10px; padding:0 22px 22px; }
+.prc-primary,.prc-secondary { min-height:42px; border:0; border-radius:var(--radius-button); padding:0 18px; font-weight:700; cursor:pointer; }
+.prc-primary { background:var(--brand-600); color:white; }
+.prc-secondary { border:1px solid var(--line); background:var(--bg-surface); color:var(--ink-700); }
+.prc-toolbar { display:grid; grid-template-columns:minmax(220px,1fr) 180px 200px; gap:10px; margin-bottom:14px; }
+.prc-alert { display:flex; align-items:center; gap:12px; margin:0 0 16px; border:1px solid var(--line); border-radius:10px; background:var(--bg-surface); padding:12px 16px; }
+.prc-alert-warning { border-color:#f3d28a; background:#fff9e9; color:#754c00; }
+.prc-alert code { margin-left:auto; border-radius:6px; background:rgba(0,0,0,.06); padding:5px 8px; font-size:12px; }
+.prc-code-share { display:flex; align-items:center; gap:8px; margin-left:auto; }
+.prc-code-share code { color:var(--ink-900); font-size:15px; font-weight:800; letter-spacing:.08em; }
+.prc-code-share button { border:0; border-radius:7px; background:var(--brand-600); color:#fff; padding:6px 10px; font-weight:700; cursor:pointer; }
+@media(max-width:900px) { .prc-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:560px) { .private-coupons { padding:18px 12px 32px; } .prc-fields { grid-template-columns:1fr; gap:14px; padding:16px; } .prc-card-heading { padding:16px; } .prc-form-actions { flex-direction:column; padding:0 16px 16px; } .prc-primary,.prc-secondary { width:100%; } .prc-toolbar { grid-template-columns:1fr; } .prc-alert { align-items:flex-start; flex-direction:column; } .prc-alert code,.prc-code-share { margin-left:0; } }
 .admin-avatar { background: var(--brand-600); font-family: var(--font-admin-heading); }
 .admin-logout-button { color: var(--status-danger); }
 .admin-logout-button:hover { background: var(--status-danger-bg); }
