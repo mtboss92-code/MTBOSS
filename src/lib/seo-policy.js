@@ -11,10 +11,6 @@ export const SEO_PERMISSIONS = Object.freeze([
   'seo.blog.edit',
   'seo.blog.import',
   'seo.blog.submit',
-  'seo.product.view',
-  'seo.product.edit',
-  'seo.service.view',
-  'seo.service.edit',
   'seo.keyword.view',
   'seo.keyword.edit',
   'seo.import',
@@ -60,10 +56,6 @@ export const DEFAULT_SEO_PERMISSIONS = Object.freeze([
   'seo.blog.edit',
   'seo.blog.import',
   'seo.blog.submit',
-  'seo.product.view',
-  'seo.product.edit',
-  'seo.service.view',
-  'seo.service.edit',
   'seo.keyword.view',
   'seo.keyword.edit',
   'seo.import',
@@ -74,6 +66,7 @@ export const DEFAULT_SEO_PERMISSIONS = Object.freeze([
   'seo.redirect.view',
   'seo.sitemap.view',
   'seo.audit.view',
+  'seo.publish',
 ]);
 
 export const SEO_FIELDS = Object.freeze([
@@ -84,7 +77,7 @@ export const SEO_FIELDS = Object.freeze([
 ]);
 
 const ENTITY_PERMISSION = Object.freeze({
-  PAGE: 'seo.page', BLOG: 'seo.blog', PRODUCT: 'seo.product', SERVICE: 'seo.service', IMAGE: 'seo.image_alt',
+  PAGE: 'seo.page', BLOG: 'seo.blog', IMAGE: 'seo.image_alt',
 });
 
 export function sanitizePermissions(input) {

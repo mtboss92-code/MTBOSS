@@ -14,13 +14,13 @@ test('hardcoded SEO routes are discoverable for production backfill', async () =
   assert.ok(pages.every((page) => page.title && page.canonical_url));
 });
 
-test('SEO page permissions are dotted and defaults exclude publish', () => {
+test('SEO page permissions are dotted and defaults include staff publishing', () => {
   for (const permission of SEO_PERMISSIONS) {
     assert.ok(permission === 'seo_staff.manage' || permission.startsWith('seo.'));
   }
   assert.ok(DEFAULT_SEO_PERMISSIONS.includes('seo.page.create'));
   assert.ok(DEFAULT_SEO_PERMISSIONS.includes('seo.page.import'));
-  assert.ok(!DEFAULT_SEO_PERMISSIONS.includes('seo.publish'));
+  assert.ok(DEFAULT_SEO_PERMISSIONS.includes('seo.publish'));
 });
 
 test('validateSeoPage requires title and sanitizes HTML', () => {

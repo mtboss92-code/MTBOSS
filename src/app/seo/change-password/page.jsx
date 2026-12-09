@@ -1,5 +1,9 @@
-'use client';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-export default function ChangePassword(){const router=useRouter();const [f,setF]=useState({currentPassword:'',newPassword:'',confirmPassword:''});const [m,setM]=useState('');async function submit(e){e.preventDefault();const r=await fetch('/api/seo/auth/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)});const d=await r.json();setM(r.ok?'Password changed. Please sign in again.':d.error);if(r.ok)setTimeout(()=>router.replace('/seo/login'),900)}return <main className="seo-content"><div className="seo-card" style={{maxWidth:600}}><h1>Change Password</h1><form className="seo-form" onSubmit={submit}>{m&&<div className={`seo-alert ${m.startsWith('Password changed')?'seo-success':''}`}>{m}</div>}<label>Current password<input className="seo-input" type="password" required value={f.currentPassword} onChange={e=>setF({...f,currentPassword:e.target.value})}/></label><label>New password<input className="seo-input" type="password" minLength={10} required value={f.newPassword} onChange={e=>setF({...f,newPassword:e.target.value})}/></label><label>Confirm new password<input className="seo-input" type="password" minLength={10} required value={f.confirmPassword} onChange={e=>setF({...f,confirmPassword:e.target.value})}/></label><button className="seo-btn">Update password</button></form></div></main>}
+import Link from 'next/link';
 
+export default function ChangePassword() {
+  return <main className="seo-content"><div className="seo-card" style={{ maxWidth: 600 }}>
+    <h1>Password managed by admin</h1>
+    <p className="seo-muted">SEO staff cannot change their own password. Ask an administrator to set a new password from SEO Staff Management.</p>
+    <Link className="seo-btn" href="/seo/dashboard">Return to dashboard</Link>
+  </div></main>;
+}

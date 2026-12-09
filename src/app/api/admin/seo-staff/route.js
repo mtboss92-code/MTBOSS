@@ -20,7 +20,10 @@ export async function GET(req) {
               must_change_password, failed_login_attempts, locked_until, last_login_at, created_at, updated_at
          FROM seo_staff WHERE deleted_at IS NULL ORDER BY created_at DESC`
     );
-    return NextResponse.json({ success: true, data: result.rows });
+    return NextResponse.json({
+      success: true,
+      data: result.rows.map((row) => ({ ...row, permissions: sanitizePermissions(row.permissions) })),
+    });
   } catch (error) {
     console.error('Load SEO staff error:', error);
     const migrationMissing = error?.code === '42P01';
@@ -74,7 +77,7 @@ export async function POST(req) {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text[],$9,$10,$10)
        RETURNING *`,
       [fullName, loginId, email, phone, passwordHash, body.profileImage || null, status, permissions,
-        body.mustChangePassword !== false, admin.id]
+        false, admin.id]
     );
     const staff = publicStaff(result.rows[0]);
     await seoAudit({ actorType: 'ADMIN', actorId: admin.id, action: 'SEO_ACCOUNT_CREATED', targetType: 'SEO_STAFF', targetId: staff.id, req, newValues: staff });

@@ -48,8 +48,9 @@ export async function POST(req) {
     if (!valid) {
       const failed = Number(staff.failed_login_attempts || 0) + 1;
       await pool.query(
-        `UPDATE seo_staff SET failed_login_attempts = $2,
-          locked_until = CASE WHEN $2 >= $3 THEN NOW() + ($4 || ' minutes')::interval ELSE NULL END,
+        `UPDATE seo_staff SET failed_login_attempts = $2::integer,
+          locked_until = CASE WHEN $2::integer >= $3::integer
+            THEN NOW() + make_interval(mins => $4::integer) ELSE NULL END,
           updated_at = NOW() WHERE id = $1`, [staff.id, failed, MAX_ATTEMPTS, LOCK_MINUTES]
       );
       await seoAudit({ actorType: 'SEO_STAFF', actorId: staff.id, action: 'SEO_LOGIN_FAILED', targetType: 'SEO_STAFF', targetId: staff.id, req, metadata: { attempt: failed } });
@@ -65,8 +66,8 @@ export async function POST(req) {
     const token = signSeoToken(staff, remember);
     const response = NextResponse.json({
       success: true,
-      user: { id: staff.id, name: staff.full_name, loginId: staff.login_id, email: staff.email, role: 'SEO_STAFF', permissions: staff.permissions, mustChangePassword: staff.must_change_password },
-      redirectTo: staff.must_change_password ? '/seo/change-password' : '/seo/dashboard',
+      user: { id: staff.id, name: staff.full_name, loginId: staff.login_id, email: staff.email, role: 'SEO_STAFF', permissions: staff.permissions, mustChangePassword: false },
+      redirectTo: '/seo/dashboard',
     });
     clearOtherAuthCookies(response, 'seo-auth-token');
     setSeoCookie(response, token, remember);

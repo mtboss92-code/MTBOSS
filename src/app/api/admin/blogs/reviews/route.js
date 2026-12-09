@@ -24,5 +24,11 @@ export async function GET(req) {
     `SELECT id, blog_id, version_number, status, created_at FROM blog_versions
       WHERE status = 'ARCHIVED' ORDER BY created_at DESC LIMIT 50`
   );
-  return NextResponse.json({ success: true, data: blogs.rows, versions: versions.rows });
+  const summary = await pool.query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE status = 'PUBLISHED')::int AS published,
+            COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL')::int AS pending
+       FROM blogs`
+  );
+  return NextResponse.json({ success: true, data: blogs.rows, versions: versions.rows, summary: summary.rows[0] });
 }

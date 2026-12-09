@@ -18,5 +18,5 @@ export default function NewSeoPage() {
     if (!imported) return null;
     try { return JSON.parse(imported); } catch { return null; }
   }, [imported]);
-  return <SeoPageWizard key={imported ? 'imported' : 'new'} initialMapped={mapped} />;
+  return <main className="seo-content seo-editor-page"><SeoPageWizard key={imported ? 'imported' : 'new'} initialMapped={mapped} /></main>;
 }

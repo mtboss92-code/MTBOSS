@@ -68,8 +68,8 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
     {sections.length > 0 && <section className="sp-main"><div className="sp-wrap sp-main-grid">
       <article className="sp-content">
         {sections.map((s, i) => {
-          const level = Number(String(s.headingLevel || 2).replace(/\D/g, '')) || 2;
-          const Tag = `h${Math.min(4, Math.max(2, level))}`;
+          const level = Number(String(s.headingLevel || 1).replace(/\D/g, '')) || 1;
+          const Tag = `h${Math.min(6, Math.max(1, level))}`;
           const cta = s.cta && typeof s.cta === 'object' ? s.cta : { text: s.ctaText, href: s.ctaHref };
           const layout = s.layout || '';
           const imgSide = s.imageUrl && (layout === 'image-left' || s.imagePosition === 'left') ? 'left' : s.imageUrl && (layout === 'image-right' || s.imagePosition === 'right') ? 'right' : '';

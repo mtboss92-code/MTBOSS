@@ -1,3 +1,5 @@
+import { sanitizeHtml } from './content-import.js';
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -100,10 +102,10 @@ function renderBlock(block) {
 
 export function renderSectionsHtml(sections) {
   return (Array.isArray(sections) ? sections : []).map((section, index) => {
-    const level = Math.min(4, Math.max(2, Number(section.headingLevel || 2)));
+    const level = Math.min(6, Math.max(1, Number(section.headingLevel || 1)));
     const anchor = String(section.anchor || `section-${index + 1}`).replace(/[^a-z0-9-]/gi, '');
     const heading = section.heading ? `<h${level}${anchor ? ` id="${anchor}"` : ''} class="text-xl sm:text-2xl font-black uppercase tracking-tight mt-10 mb-4 pb-2 border-b border-zinc-200 dark:border-zinc-800 text-[var(--brand-blue)]">${formatInline(section.heading)}</h${level}>` : '';
-    return `${heading}${(section.content || []).map(renderBlock).join('')}`;
+    return `${heading}${section.html ? sanitizeHtml(section.html) : (section.content || []).map(renderBlock).join('')}`;
   }).join('');
 }
 

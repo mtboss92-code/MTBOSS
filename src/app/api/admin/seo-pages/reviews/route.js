@@ -11,9 +11,7 @@ export async function GET(req) {
        FROM seo_landing_pages p
        LEFT JOIN seo_staff s ON s.id = p.created_by_staff
       WHERE p.deleted_at IS NULL
-        AND p.status IN ('PENDING_APPROVAL','APPROVED','PUBLISHED','UNPUBLISHED','REJECTED')
-      ORDER BY p.updated_at DESC
-      LIMIT 100`,
+      ORDER BY p.updated_at DESC`,
   );
   const versions = await pool.query(
     `SELECT v.id, v.page_id, v.version_number, v.status, v.created_at, p.slug, p.title
@@ -23,5 +21,12 @@ export async function GET(req) {
       ORDER BY v.created_at DESC
       LIMIT 50`,
   );
-  return NextResponse.json({ success: true, data: pages.rows, versions: versions.rows });
+  const summary = await pool.query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE status = 'PUBLISHED')::int AS published,
+            COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL')::int AS pending
+       FROM seo_landing_pages
+      WHERE deleted_at IS NULL`,
+  );
+  return NextResponse.json({ success: true, data: pages.rows, versions: versions.rows, summary: summary.rows[0] });
 }

@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ArrowLeft, Braces, ChevronLeft, ChevronRight, Eye, FileSearch, FileText, Image as ImageIcon, Link2, RotateCcw, Save, Send, Trash2, Wrench } from 'lucide-react';
+import ContentSectionBuilder, { ContentRichTextEditor } from './ContentSectionBuilder';
 import SeoPageLivePreview from './SeoPageLivePreview';
 import {
-  emptyFaq, emptyPage, emptySection, normalizePage, readJson, schemaToText, slugify, toPayload, uid,
+  emptyFaq, emptyPage, emptySection, normalizePage, readJson, schemaToText, slugify, statusMeta, toPayload, uid,
 } from './seoPageShared';
 
 const TABS = [
@@ -16,6 +18,7 @@ const TABS = [
   'Related Links',
   'Schema (JSON-LD)',
 ];
+const TAB_ICONS = [FileSearch, ImageIcon, FileText, Wrench, Link2, Braces];
 
 const DRAFT_KEY = (id) => `mtboss-seo-page-draft-${id || 'new'}`;
 
@@ -47,7 +50,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   const [serviceSearch, setServiceSearch] = useState('');
   const [linkSearch, setLinkSearch] = useState('');
   const [linkResults, setLinkResults] = useState([]);
-  const [canPublish, setCanPublish] = useState(false);
   const [schemaText, setSchemaText] = useState(() => {
     const n = normalizePage(initialMapped || emptyPage());
     return schemaToText(n.schemaJson || n.schema);
@@ -57,12 +59,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
 
   const setField = (key, value) => setPage((prev) => ({ ...prev, [key]: value }));
   const setHero = (key, value) => setPage((prev) => ({ ...prev, hero: { ...prev.hero, [key]: value } }));
-
-  useEffect(() => {
-    fetch('/api/seo/auth/session').then((r) => r.json()).then((d) => {
-      setCanPublish(Boolean(d.user?.permissions?.includes('seo.publish')));
-    }).catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (initialMapped || !pageId) return undefined;
@@ -155,8 +151,8 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     const response = await fetch(`/api/seo/pages/${id}/submit`, { method: 'POST' });
     const json = await readJson(response);
     setSaving(false);
-    setMessage(response.ok ? 'Submitted for approval.' : (json.errors || [json.error || 'Could not submit.']).join(' '));
-    if (response.ok) setPage((prev) => ({ ...prev, status: 'PENDING_APPROVAL' }));
+    setMessage(response.ok ? 'Published successfully.' : (json.errors || [json.error || 'Could not publish.']).join(' '));
+    if (response.ok) setPage((prev) => ({ ...prev, status: 'PUBLISHED' }));
   }
 
   const filteredServices = useMemo(() => {
@@ -165,36 +161,46 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   }, [services, serviceSearch]);
 
   const pathPreview = `/landing/${page.slug || '[slug]'}`;
+  const [statusLabel, statusTone] = statusMeta(page.status);
 
   return (
-    <div className="cms-wizard">
-      <div className="seo-toolbar">
-        <div>
-          <Link className="seo-btn secondary" href="/seo/pages">Back</Link>
-          <h1 style={{ margin: '10px 0 4px' }}>{currentId ? 'Edit SEO Page' : 'Add New SEO Page'}</h1>
-          <p className="seo-muted">Path: <code>{pathPreview}</code>{draftBanner && <button type="button" className="cms-chip" onClick={restoreDraft}>Draft Restored?</button>} <button type="button" className="cms-link-danger" onClick={discardDraft}>Discard Draft</button></p>
+    <div className="cms-wizard seo-page-wizard">
+      <header className="cms-editor-head seo-page-editor-head">
+        <div className="cms-editor-title">
+          <Link className="cms-back" href="/seo/pages"><ArrowLeft aria-hidden="true" />Back</Link>
+          <div>
+            <div className="cms-title-line"><h1>{currentId ? 'Edit SEO Page' : 'Add New SEO Page'}</h1><span className={`cms-status ${statusTone}`}>{statusLabel}</span></div>
+            <p className="seo-page-path">Public path: <code>{pathPreview}</code><button type="button" className="cms-discard" onClick={discardDraft}>Discard local draft</button></p>
+          </div>
         </div>
-        <div className="seo-import-actions">
-          <span className={`cms-status ${String(page.status || 'DRAFT').toLowerCase()}`}>{page.status || 'DRAFT'}</span>
-          <button type="button" className="seo-btn secondary" onClick={() => setPreview(true)}>Preview</button>
-          <button type="button" className="seo-btn secondary" disabled={saving} onClick={saveDraft}>Save Draft</button>
-          <button type="button" className="seo-btn" disabled={saving} onClick={submit}>Submit for Approval</button>
+        <div className="cms-editor-actions">
+          <button type="button" className="seo-btn outline" onClick={() => setPreview(true)}><Eye aria-hidden="true" />Preview</button>
+          <button type="button" className="seo-btn secondary" disabled={saving} onClick={saveDraft}><Save aria-hidden="true" />{saving ? 'Saving…' : 'Save Draft'}</button>
+          <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
         </div>
-      </div>
+      </header>
       {message && <div className={`seo-alert ${/saved|Submitted|restored/i.test(message) ? 'seo-success' : ''}`}>{message}</div>}
-      {draftBanner && <div className="seo-alert seo-success">A local draft is available. <button type="button" className="seo-btn secondary" onClick={restoreDraft}>Restore draft</button></div>}
+      {draftBanner && <div className="seo-draft-banner">
+        <div><RotateCcw aria-hidden="true" /><span><strong>Unsaved local draft found</strong><small>Restore locally saved changes or continue with the current version.</small></span></div>
+        <div><button type="button" className="seo-btn outline" onClick={restoreDraft}>Restore draft</button><button type="button" className="seo-draft-dismiss" onClick={() => setDraftDismissed(true)}>Not now</button></div>
+      </div>}
 
       <div className="cms-wizard-tabs">
-        {TABS.map((label, index) => (
-          <button key={label} type="button" className={tab === index ? 'on' : ''} onClick={() => setTab(index)}>{index + 1}. {label}</button>
-        ))}
+        {TABS.map((label, index) => {
+          const Icon = TAB_ICONS[index];
+          return <button key={label} type="button" className={tab === index ? 'on' : ''} aria-current={tab === index ? 'step' : undefined} onClick={() => setTab(index)}><Icon aria-hidden="true" /><span>{index + 1}. {label}</span></button>;
+        })}
       </div>
 
-      <div className="seo-card seo-form">
+      <div className="cms-editor-card seo-form">
         {tab === 0 && <>
-          <label>Page Title<input className="seo-input" value={page.title} onChange={(e) => { setField('title', e.target.value); if (!page.slug) setField('slug', slugify(e.target.value)); }} /></label>
-          <label>URL Slug * <span className="seo-muted">/{page.slug || 'slug'}</span><input className="seo-input" value={page.slug} onChange={(e) => setField('slug', slugify(e.target.value))} /></label>
-          <label>Short Description<textarea className="seo-textarea" value={page.shortDescription} onChange={(e) => setField('shortDescription', e.target.value)} /></label>
+          <div className="cms-section-heading"><h2>Search Engine Optimization & Indexing</h2><p>Set the page identity, search snippet, keywords and indexing preferences.</p></div>
+          <div className="seo-row">
+            <label>Page Title<input className="seo-input" placeholder="e.g. Interior Design Services in Moradabad" value={page.title} onChange={(e) => { setField('title', e.target.value); if (!page.slug) setField('slug', slugify(e.target.value)); }} /></label>
+            <label>URL Slug *<div className="cms-slug-input"><span>/landing/</span><input className="seo-input" placeholder="interior-design-moradabad" value={page.slug} onChange={(e) => setField('slug', slugify(e.target.value))} /></div></label>
+          </div>
+          <label>Short Description<textarea className="seo-textarea tall" placeholder="Write a short summary used in page listings and previews." value={page.shortDescription} onChange={(e) => setField('shortDescription', e.target.value)} /></label>
+          <hr className="cms-divider" />
           <label>Meta Title <CharCount value={page.metaTitle} max={60} softMin={50} softMax={60} /><input className="seo-input" value={page.metaTitle} onChange={(e) => setField('metaTitle', e.target.value)} /></label>
           <label>Meta Description <CharCount value={page.metaDescription} max={160} softMin={140} softMax={160} /><textarea className="seo-textarea" value={page.metaDescription} onChange={(e) => setField('metaDescription', e.target.value)} /></label>
           <div className="seo-row">
@@ -218,6 +224,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </>}
 
         {tab === 1 && <>
+          <div className="cms-section-heading"><h2>Hero Banner & Primary Call to Action</h2><p>Configure the first section visitors see at the top of the landing page.</p></div>
           <label>Hero Badge / Pill Text<input className="seo-input" value={page.hero.badge} onChange={(e) => setHero('badge', e.target.value)} /></label>
           <label>H1 Page Title<input className="seo-input" value={page.hero.h1} onChange={(e) => setHero('h1', e.target.value)} /></label>
           <label>Hero Subtitle<textarea className="seo-textarea" value={page.hero.subtitle} onChange={(e) => setHero('subtitle', e.target.value)} /></label>
@@ -246,40 +253,21 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </>}
 
         {tab === 2 && <>
-          <div className="seo-toolbar"><h3>Content Sections</h3><button type="button" className="seo-btn" onClick={() => setField('contentSections', [...page.contentSections, emptySection()])}>+ Add Content Section</button></div>
-          {page.contentSections.map((section, index) => (
-            <div className="cms-section-card" key={section.id}>
-              <div className="seo-toolbar">
-                <strong>#{index + 1} {section.heading || 'New Section'}</strong>
-                <div className="seo-import-actions">
-                  <button type="button" className="seo-btn secondary" disabled={index === 0} onClick={() => {
-                    const next = [...page.contentSections];
-                    [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                    setField('contentSections', next);
-                  }}>Move Up</button>
-                  <button type="button" className="seo-btn secondary" disabled={index === page.contentSections.length - 1} onClick={() => {
-                    const next = [...page.contentSections];
-                    [next[index + 1], next[index]] = [next[index], next[index + 1]];
-                    setField('contentSections', next);
-                  }}>Move Down</button>
-                  <button type="button" className="seo-btn danger" onClick={() => setField('contentSections', page.contentSections.filter((item) => item.id !== section.id))}>Delete</button>
-                </div>
-              </div>
-              <div className="seo-row">
-                <label>Section Heading<input className="seo-input" value={section.heading} onChange={(e) => setField('contentSections', page.contentSections.map((item) => item.id === section.id ? { ...item, heading: e.target.value, anchorId: slugify(e.target.value) } : item))} /></label>
-                <label>Tag<select className="seo-select" value={section.headingLevel} onChange={(e) => setField('contentSections', page.contentSections.map((item) => item.id === section.id ? { ...item, headingLevel: e.target.value } : item))}><option>H2</option><option>H3</option><option>H4</option></select></label>
-              </div>
-              <label>Body HTML / Content<textarea className="seo-textarea" style={{ minHeight: 160 }} value={section.html} onChange={(e) => setField('contentSections', page.contentSections.map((item) => item.id === section.id ? { ...item, html: e.target.value } : item))} /></label>
-            </div>
-          ))}
-          <div className="seo-toolbar" style={{ marginTop: 24 }}><h3>FAQs</h3><button type="button" className="seo-btn" onClick={() => setField('faqs', [...page.faqs, emptyFaq()])}>+ Add FAQ</button></div>
+          <ContentSectionBuilder
+            sections={page.contentSections}
+            onChange={(contentSections) => setField('contentSections', contentSections)}
+            createSection={() => emptySection()}
+          />
+          <hr className="cms-divider" />
+          <div className="cms-section-heading action"><div><h2>Frequently Asked Questions (FAQs)</h2><p>FAQs are displayed on the page and included in FAQPage structured data.</p></div><button type="button" className="seo-btn" onClick={() => setField('faqs', [...page.faqs, emptyFaq()])}>+ Add FAQ</button></div>
           {page.faqs.map((faq, index) => (
-            <div className="cms-section-card" key={faq.id}>
-              <div className="seo-toolbar"><strong>Q#{index + 1}</strong><button type="button" className="seo-btn danger" onClick={() => setField('faqs', page.faqs.filter((item) => item.id !== faq.id))}>Delete</button></div>
+            <section className="cms-faq seo-page-faq" key={faq.id}>
+              <header><span>Q#{index + 1}</span><strong>{faq.question || 'New question'}</strong><div><button type="button" className="danger" title="Delete FAQ" aria-label="Delete FAQ" onClick={() => setField('faqs', page.faqs.filter((item) => item.id !== faq.id))}><Trash2 aria-hidden="true" /></button></div></header>
               <label>Question<input className="seo-input" value={faq.question} onChange={(e) => setField('faqs', page.faqs.map((item) => item.id === faq.id ? { ...item, question: e.target.value } : item))} /></label>
-              <label>Answer HTML<textarea className="seo-textarea" value={faq.answerHtml} onChange={(e) => setField('faqs', page.faqs.map((item) => item.id === faq.id ? { ...item, answerHtml: e.target.value } : item))} /></label>
-            </div>
+              <label>Answer<ContentRichTextEditor html={faq.answerHtml} label={`FAQ ${index + 1} answer`} onChange={(answerHtml) => setField('faqs', page.faqs.map((item) => item.id === faq.id ? { ...item, answerHtml } : item))} /></label>
+            </section>
           ))}
+          {!page.faqs.length && <div className="cms-empty">No FAQs added yet. FAQs are optional while saving a draft.</div>}
         </>}
 
         {tab === 3 && <>
@@ -346,14 +334,14 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </>}
       </div>
 
-      <div className="cms-wizard-footer">
+      <div className="cms-wizard-footer seo-page-wizard-footer">
         <Link className="seo-btn secondary" href="/seo/pages">Cancel</Link>
         <div className="seo-import-actions">
-          <button type="button" className="seo-btn secondary" disabled={tab === 0} onClick={() => setTab((value) => value - 1)}>Previous</button>
+          <button type="button" className="seo-btn secondary" disabled={tab === 0} onClick={() => setTab((value) => value - 1)}><ChevronLeft aria-hidden="true" />Previous</button>
           {tab < TABS.length - 1 ? (
-            <button type="button" className="seo-btn" onClick={() => setTab((value) => value + 1)}>Next →</button>
+            <button type="button" className="seo-btn" onClick={() => setTab((value) => value + 1)}>Next<ChevronRight aria-hidden="true" /></button>
           ) : (
-            <button type="button" className="seo-btn" disabled={saving} onClick={canPublish ? submit : saveDraft}>{canPublish ? 'Submit / Publish Path' : 'Save Draft'}</button>
+            <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
           )}
         </div>
       </div>

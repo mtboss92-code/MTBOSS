@@ -245,13 +245,15 @@ export function normalizeSections(value) {
       content.push(normalized.block);
     }
     const heading = plain(section.heading, 300);
+    if (!heading) return { sections: [], error: `Section ${i + 1} heading is required.` };
     if (!content.length) return { sections: [], error: `Section ${i + 1} is empty.` };
     sections.push({
       id: plain(section.id, 100) || `section-${i + 1}`,
       heading,
-      headingLevel: Math.min(4, Math.max(2, Number(section.headingLevel || 2))),
+      headingLevel: Math.min(6, Math.max(1, Number(section.headingLevel || 1))),
       anchor: slugify(section.anchor || heading),
       layout: ['standard', 'two-column', 'highlight'].includes(section.layout) ? section.layout : 'standard',
+      html: sanitizeHtml(section.html || ''),
       content,
     });
   }
@@ -876,7 +878,7 @@ export function emptyBlog() {
   return {
     title: '', slug: '', subtitle: '', excerpt: '', category: 'Construction Guide', author: '', publishDate: '',
     readTime: '', featuredImageUrl: '', featuredImageAlt: '', introduction: '', content: '',
-    sections: [{ heading: '', content: [{ type: 'paragraph', text: '' }] }], tags: [], focusKeyword: '',
+    sections: [{ id: 'section-1', heading: 'New Section Heading', headingLevel: 1, anchor: 'new-section-heading', layout: 'standard', html: '', content: [{ type: 'paragraph', text: '' }] }], tags: [], focusKeyword: '',
     secondaryKeywords: [], metaTitle: '', metaDescription: '', canonicalUrl: '', ogTitle: '', ogDescription: '',
     ogImageUrl: '', robotsIndex: true, robotsFollow: true, schemaType: 'BlogPosting', status: 'DRAFT',
     reviewedByDepartment: '', reviewedByName: '', reviewedByHospital: '', reviewedByAddress: '', reviewedByPhone: '', reviewedByWebsite: '',

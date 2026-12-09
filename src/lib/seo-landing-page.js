@@ -80,8 +80,9 @@ export function slugify(value) {
 
 export function sanitizeHtml(html) {
     return sanitizeHtmlLibrary(String(html || ''), {
-        allowedTags: ['h2', 'h3', 'h4', 'p', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'br', 'span'],
-        allowedAttributes: { a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'title'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'] },
+        allowedTags: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'pre', 'code', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'ul', 'ol', 'li', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'br', 'span', 'hr'],
+        allowedAttributes: { '*': ['style'], a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'title'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'] },
+        allowedStyles: { '*': { 'text-align': [/^(left|center|right|justify)$/] } },
         allowedSchemes: ['http', 'https', 'mailto', 'tel'],
         allowProtocolRelative: false,
         transformTags: { a: sanitizeHtmlLibrary.simpleTransform('a', { rel: 'noopener noreferrer' }, true) },
@@ -147,7 +148,7 @@ export function normalizeSeoPage(input = {}) {
         contentSections: (Array.isArray(src.contentSections) ? src.contentSections : []).map((section, index) => ({
             id: text(section?.id, 80) || `section-${index + 1}`,
             heading: text(section?.heading, 300),
-            headingLevel: [2, 3, 4].includes(Number(section?.headingLevel)) ? Number(section.headingLevel) : 2,
+            headingLevel: [1, 2, 3, 4, 5, 6].includes(Number(section?.headingLevel)) ? Number(section.headingLevel) : 1,
             anchorId: slugify(section?.anchorId || section?.heading || `section-${index + 1}`),
             layout: LAYOUT_TYPES.includes(section?.layout) ? section.layout : 'text',
             html: sanitizeHtml(section?.html),
@@ -191,6 +192,9 @@ export function validateSeoPage(record, { existingSlug = null, batch = null, for
     const data = normalizeSeoPage(record);
     const errors = [];
     const warnings = [];
+    for (const [index, section] of (Array.isArray(record?.contentSections) ? record.contentSections : []).entries()) {
+        if (!String(section?.heading || '').trim()) errors.push(`Section ${index + 1} heading is required.`);
+    }
     if (!data.title) errors.push('Title is required.');
     if (!data.slug) errors.push('Slug is required.');
     else {
@@ -372,7 +376,7 @@ export async function listSeoPages(pool, { search = '', status = '', page = 1, l
        FROM seo_landing_pages WHERE deleted_at IS NULL`
     )).rows[0];
     const result = await pool.query(
-        `SELECT p.id, p.external_id, p.slug, p.title, p.short_description, p.status, p.focus_keyword, p.meta_title, p.featured_image_url,
+        `SELECT p.id, p.external_id, p.slug, p.title, p.short_description, p.status, p.focus_keyword, p.meta_title, p.featured_image_url, p.featured_image_alt,
             p.rejection_comment, p.created_at, p.updated_at, p.published_at, p.created_by_staff,
             COALESCE(s.full_name, CASE WHEN p.external_id LIKE 'hardcoded:%' THEN 'Hardcoded Page' END) AS created_by_name
        FROM seo_landing_pages p
@@ -456,7 +460,7 @@ export async function submitSeoPage(client, id, staff) {
     const current = await client.query('SELECT * FROM seo_landing_pages WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [id]);
     const row = current.rows[0];
     if (!row) throw httpError('Page not found.', 404);
-    if (!['DRAFT', 'REJECTED', 'ERROR'].includes(row.status)) throw httpError(`A page in ${row.status} status cannot be submitted.`, 409);
+    if (!['DRAFT', 'REJECTED', 'ERROR', 'UNPUBLISHED'].includes(row.status)) throw httpError(`A page in ${row.status} status cannot be published.`, 409);
     const validated = validateSeoPage(rowToSeoPage(row), { forSubmit: true });
     if (validated.errors.length) {
         const error = httpError(validated.errors[0], 400);
@@ -464,11 +468,16 @@ export async function submitSeoPage(client, id, staff) {
         error.warnings = validated.warnings;
         throw error;
     }
+    const duplicate = await client.query(`SELECT 1 FROM seo_landing_pages WHERE slug = $1 AND id <> $2 AND deleted_at IS NULL AND status = 'PUBLISHED'`, [row.slug, id]);
+    if (duplicate.rows[0]) throw httpError('Another published page already uses this slug.', 409);
     const updated = await client.query(
-        `UPDATE seo_landing_pages SET status = 'PENDING_APPROVAL', rejection_comment = NULL, updated_by_staff = $2, updated_at = NOW() WHERE id = $1 RETURNING *`, [id, staff?.id || null]
+        `UPDATE seo_landing_pages SET status = 'PUBLISHED', rejection_comment = NULL, updated_by_staff = $2,
+          published_by = $2, approved_by = COALESCE(approved_by, $2), approved_at = COALESCE(approved_at, NOW()),
+          published_at = NOW(), archived_at = NULL, updated_at = NOW() WHERE id = $1 RETURNING *`, [id, staff?.id || null]
     );
     const saved = rowToSeoPage(updated.rows[0]);
-    await saveSeoPageVersion(client, saved.id, saved, staff?.id, 'PENDING_APPROVAL');
+    await syncSeoRecordOnPublish(client, saved, staff?.id);
+    await saveSeoPageVersion(client, saved.id, saved, staff?.id, 'PUBLISHED');
     return { id: saved.id, slug: saved.slug, status: saved.status, warnings: validated.warnings };
 }
 

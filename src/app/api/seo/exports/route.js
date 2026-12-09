@@ -9,16 +9,76 @@ function sheet(name, columns, records) {
   return { name, rows: [columns, ...records.map((record) => columns.map((column) => record[column] ?? ''))] };
 }
 
+function csvCell(value) {
+  const text = String(value ?? '');
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function csvResponse(records, filename) {
+  const csv = ['Title,URL', ...records.map((record) => `${csvCell(record.title)},${csvCell(record.url)}`)].join('\r\n');
+  return new NextResponse(`\uFEFF${csv}`, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Cache-Control': 'private, no-store',
+    },
+  });
+}
+
+function dateFilter(searchParams, alias = '') {
+  const fromDate = String(searchParams.get('fromDate') || '').trim();
+  const toDate = String(searchParams.get('toDate') || '').trim();
+  const valid = (value) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (!valid(fromDate) || !valid(toDate)) return { error: 'Dates must use YYYY-MM-DD format.' };
+  if (fromDate && toDate && fromDate > toDate) return { error: 'From date cannot be later than To date.' };
+  const column = alias ? `${alias}.created_at` : 'created_at';
+  const values = [];
+  const clauses = [];
+  if (fromDate) { values.push(fromDate); clauses.push(`${column} >= $${values.length}::date`); }
+  if (toDate) { values.push(toDate); clauses.push(`${column} < ($${values.length}::date + INTERVAL '1 day')`); }
+  return { clauses, values };
+}
+
 export async function GET(req) {
   const staff = await requireSeoStaff(req);
-  const type = String(new URL(req.url).searchParams.get('type') || 'blog').toLowerCase();
-  const entity = String(new URL(req.url).searchParams.get('entity') || '').toUpperCase();
+  const searchParams = new URL(req.url).searchParams;
+  const type = String(searchParams.get('type') || 'blog').toLowerCase();
+  const entity = String(searchParams.get('entity') || '').toUpperCase();
+  const format = String(searchParams.get('format') || 'xlsx').toLowerCase();
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   const canBlog = staff.permissions.includes('seo.export') || staff.permissions.includes('seo.blog.view');
   const canSeo = staff.permissions.includes('seo.export') || ['seo.page.view', 'seo.blog.view', 'seo.product.view', 'seo.service.view'].some((permission) => staff.permissions.includes(permission));
   if (type === 'blog' && !canBlog) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   if (type !== 'blog' && !canSeo) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   await ensureBlogSchema();
+  if (format === 'csv') {
+    const range = dateFilter(searchParams, type === 'blog' ? 'b' : 'p');
+    if (range.error) return NextResponse.json({ success: false, error: range.error }, { status: 400 });
+    const origin = String(process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'https://www.mtboss.in').replace(/\/+$/, '');
+    const whereDates = range.clauses.length ? ` AND ${range.clauses.join(' AND ')}` : '';
+    if (type === 'blog') {
+      const result = await pool.query(
+        `SELECT b.title, b.slug, b.canonical_url FROM blogs b WHERE 1=1${whereDates} ORDER BY b.created_at DESC, b.id DESC`,
+        range.values,
+      );
+      const records = result.rows.map((row) => ({
+        title: row.title,
+        url: row.canonical_url || `${origin}/blog/${row.slug}`,
+      }));
+      return csvResponse(records, 'mtboss-blogs.csv');
+    }
+    const result = await pool.query(
+      `SELECT p.title, p.slug, p.canonical_url, p.external_id FROM seo_landing_pages p WHERE p.deleted_at IS NULL${whereDates} ORDER BY p.created_at DESC, p.id DESC`,
+      range.values,
+    );
+    const records = result.rows.map((row) => {
+      const publicPath = String(row.external_id || '').startsWith('hardcoded:/')
+        ? String(row.external_id).slice('hardcoded:'.length)
+        : `/landing/${row.slug}`;
+      return { title: row.title, url: row.canonical_url || `${origin}${publicPath}` };
+    });
+    return csvResponse(records, 'mtboss-seo-pages.csv');
+  }
   if (type === 'blog') {
     const blogs = await pool.query('SELECT * FROM blogs ORDER BY updated_at DESC LIMIT 500');
     const records = blogs.rows.map((blog) => ({

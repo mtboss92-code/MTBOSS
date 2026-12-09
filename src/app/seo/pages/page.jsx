@@ -3,9 +3,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { Copy, Eye, Pencil, Send } from 'lucide-react';
 import ImportSeoPageModal from '../components/ImportSeoPageModal';
-import SeoPageLivePreview from '../components/SeoPageLivePreview';
+import ExportContentModal from '../components/ExportContentModal';
+import ContentThumbnail from '../components/ContentThumbnail';
 import { IMPORT_KEY, STATUS_OPTIONS, formatDate, normalizePage, readJson, slugify, statusMeta } from '../components/seoPageShared';
+
+function pageViewHref(row) {
+  const externalId = String(row.external_id || row.externalId || '');
+  if (externalId.startsWith('hardcoded:/')) {
+    const publicPath = externalId.slice('hardcoded:'.length);
+    if (publicPath.startsWith('/') && !publicPath.startsWith('//')) return publicPath;
+  }
+  return `/seo-page-preview/${encodeURIComponent(row.id)}`;
+}
 
 function StatusBadge({ status }) {
   const [label, tone] = statusMeta(status);
@@ -32,8 +43,7 @@ export default function SeoPagesListing() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState({ type: '', text: '' });
   const [importOpen, setImportOpen] = useState(false);
-  const [toDelete, setToDelete] = useState(null);
-  const [preview, setPreview] = useState(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
   const load = useCallback(async () => {
@@ -66,13 +76,6 @@ export default function SeoPagesListing() {
     return json.data;
   }
 
-  async function openPreview(row) {
-    setBusyId(row.id);
-    try { setPreview(normalizePage(await fetchFull(row.id))); }
-    catch (e) { setMessage({ type: 'error', text: e.message }); }
-    setBusyId(null);
-  }
-
   async function duplicate(row) {
     setBusyId(row.id);
     try {
@@ -88,17 +91,7 @@ export default function SeoPagesListing() {
     const response = await fetch(`/api/seo/pages/${row.id}/submit`, { method: 'POST' });
     const json = await readJson(response);
     setBusyId(null);
-    setMessage(response.ok ? { type: 'ok', text: 'Submitted for approval.' } : { type: 'error', text: json.error || (json.errors || []).join(' ') || 'Could not submit.' });
-    if (response.ok) load();
-  }
-
-  async function confirmDelete() {
-    const row = toDelete; setToDelete(null);
-    setBusyId(row.id);
-    const response = await fetch(`/api/seo/pages/${row.id}`, { method: 'DELETE' });
-    const json = await readJson(response);
-    setBusyId(null);
-    setMessage(response.ok ? { type: 'ok', text: 'Page archived.' } : { type: 'error', text: json.error || 'Could not delete.' });
+    setMessage(response.ok ? { type: 'ok', text: 'Published successfully.' } : { type: 'error', text: json.error || (json.errors || []).join(' ') || 'Could not publish.' });
     if (response.ok) load();
   }
 
@@ -113,18 +106,14 @@ export default function SeoPagesListing() {
     return [...set].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
   }, [pagination, page]);
 
-  const actions = (row) => <div className="cms-actions">
-    <button type="button" className="seo-btn sm secondary" disabled={busyId === row.id} onClick={() => openPreview(row)}>Preview</button>
-    <Link className="seo-btn sm outline" href={`/seo/pages/${row.id}`}>Edit</Link>
-    <button type="button" className="seo-btn sm secondary" disabled={busyId === row.id} onClick={() => duplicate(row)}>Duplicate</button>
-    {['DRAFT', 'CHANGES_REQUESTED', 'REJECTED'].includes(row.status) && <button type="button" className="seo-btn sm ok" disabled={busyId === row.id} onClick={() => submitRow(row)}>Submit</button>}
-    <button type="button" className="seo-btn sm danger" disabled={busyId === row.id} onClick={() => setToDelete(row)}>Delete</button>
+  const actions = (row) => <div className="content-actions" aria-label={`Actions for ${row.title}`}>
+    <a className="content-action content-action-icon content-view-action" title="View full SEO page" aria-label="View full SEO page" href={pageViewHref(row)} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" /></a>
+    <Link className="content-action content-action-icon content-edit-action" title="Edit SEO page" aria-label="Edit SEO page" href={`/seo/pages/${row.id}`}><Pencil aria-hidden="true" /></Link>
+    <button type="button" className="content-action content-action-icon content-copy-action" title="Duplicate SEO page" aria-label="Duplicate SEO page" disabled={busyId === row.id} onClick={() => duplicate(row)}><Copy aria-hidden="true" /></button>
+    {['DRAFT', 'CHANGES_REQUESTED', 'REJECTED', 'UNPUBLISHED'].includes(row.status) && <button type="button" className="content-action content-action-icon content-submit-action" title="Publish page" aria-label="Publish page" disabled={busyId === row.id} onClick={() => submitRow(row)}><Send aria-hidden="true" /></button>}
   </div>;
 
-  const thumb = (row) => row.featured_image_url
-    // eslint-disable-next-line @next/next/no-img-element
-    ? <img className="cms-thumb" src={row.featured_image_url} alt="" />
-    : <div className="cms-thumb">No img</div>;
+  const thumb = (row) => <ContentThumbnail src={row.featured_image_url} alt={row.featured_image_alt || row.title || ''} />;
 
   if (allowed === false) return <main className="seo-content"><div className="seo-alert">You do not have permission to manage SEO pages.</div></main>;
 
@@ -132,7 +121,7 @@ export default function SeoPagesListing() {
     <div className="cms-head">
       <div><h1>Manage SEO Pages</h1><p className="seo-muted" style={{ margin: '4px 0 0' }}>Create and manage keyword-targeted MTBoss landing pages</p></div>
       <div className="cms-head-actions">
-        <button type="button" className="seo-btn outline" onClick={() => { window.location.assign('/api/seo/exports?type=seo&entity=PAGE'); }}>Export Sheet</button>
+        <button type="button" className="seo-btn outline" onClick={() => setExportOpen(true)}>Export Sheet</button>
         <button type="button" className="seo-btn outline" onClick={() => { window.location.assign('/api/seo/pages/template?format=docx'); }}>Template (.docx)</button>
         <button type="button" className="seo-btn secondary" onClick={() => setImportOpen(true)}>Import Page</button>
         <Link className="seo-btn" href="/seo/pages/new">+ Add SEO Page</Link>
@@ -147,7 +136,7 @@ export default function SeoPagesListing() {
     </div>
 
     <div className="seo-card">
-      <div className="cms-controls">
+      <div className="cms-controls cms-controls-pages">
         <label className="seo-muted">Show <select className="seo-select" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>{[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}</select> entries</label>
         <input className="seo-input grow" placeholder="Search title, slug or keyword" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select className="seo-select" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option>{STATUS_OPTIONS.map((s) => <option key={s} value={s}>{statusMeta(s)[0]}</option>)}</select>
@@ -196,11 +185,7 @@ export default function SeoPagesListing() {
     </div>
 
     {importOpen && <ImportSeoPageModal onClose={() => setImportOpen(false)} onOpenEditor={openImported} onSaved={(d) => { setImportOpen(false); setMessage({ type: 'ok', text: 'Imported page saved as draft.' }); load(); if (d?.id) router.push(`/seo/pages/${d.id}`); }} />}
-    {toDelete && <div className="cms-modal-bg" role="dialog" aria-modal="true"><div className="cms-modal" style={{ width: 'min(440px,100%)' }}>
-      <h2>Delete page?</h2><p className="seo-muted">“{toDelete.title}” will be archived and removed from the public site.</p>
-      <div className="cms-modal-foot"><button type="button" className="seo-btn secondary" onClick={() => setToDelete(null)}>Cancel</button><button type="button" className="seo-btn danger" onClick={confirmDelete}>Delete</button></div>
-    </div></div>}
-    {preview && <SeoPageLivePreview page={preview} onClose={() => setPreview(null)} />}
+    {exportOpen && <ExportContentModal type="seo" onClose={() => setExportOpen(false)} />}
   </main>;
 }
 

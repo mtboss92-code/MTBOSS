@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import pool from '@/lib/db';
 import { getJwtSecret } from '@/lib/auth';
-import { hasSeoPermission } from '@/lib/seo-policy';
+import { hasSeoPermission, sanitizePermissions } from '@/lib/seo-policy';
 
 export const SEO_COOKIE = 'seo-auth-token';
 
@@ -37,9 +37,7 @@ export async function requireSeoStaff(req, permission) {
   );
   const staff = result.rows[0];
   if (!staff || staff.status !== 'ACTIVE' || Number(staff.auth_version) !== Number(payload.authVersion || 0)) return null;
-  // First-login accounts may only call the password-change/session endpoints,
-  // both of which authenticate without asking for a feature permission.
-  if (permission && staff.must_change_password) return null;
+  staff.permissions = sanitizePermissions(staff.permissions);
   if (permission && !hasSeoPermission(staff, permission)) return null;
   return staff;
 }

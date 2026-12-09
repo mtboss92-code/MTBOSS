@@ -27,7 +27,7 @@ export function emptyHero() {
 }
 
 export function emptySection() {
-  return { id: uid('sec'), heading: '', headingLevel: 'H2', anchorId: '', layout: 'standard', html: '', imageUrl: '', imageAlt: '', imagePosition: 'right', ctaText: '', ctaHref: '', background: '' };
+  return { id: uid('sec'), heading: 'New Section Heading', headingLevel: 1, anchorId: 'new-section-heading', layout: 'text', html: '', imageUrl: '', imageAlt: '', imagePosition: 'right', ctaText: '', ctaHref: '', background: '' };
 }
 
 export function emptyFaq() { return { id: uid('faq'), question: '', answerHtml: '' }; }

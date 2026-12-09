@@ -1,9 +1,11 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import pool from '@/lib/db';
 import { requireAdmin } from '@/lib/agent-auth';
-import { isSmtpConfigured, sendBrandedEmail } from '@/lib/email';
-import { seoAudit } from '@/lib/seo-auth';
 
-export async function POST(req,{params}){const admin=requireAdmin(req);if(!admin)return NextResponse.json({success:false,error:'Forbidden'},{status:403});if(!isSmtpConfigured())return NextResponse.json({success:false,error:'SMTP must be configured before sending reset links.'},{status:503});const{id}=await params;const r=await pool.query(`SELECT id,full_name,email,status FROM seo_staff WHERE id=$1 AND deleted_at IS NULL`,[id]);const staff=r.rows[0];if(!staff?.email)return NextResponse.json({success:false,error:'This account has no email address.'},{status:400});const token=randomBytes(32).toString('hex');const hash=createHash('sha256').update(token).digest('hex');await pool.query(`UPDATE seo_password_reset_tokens SET used_at=NOW() WHERE staff_id=$1 AND used_at IS NULL`,[id]);await pool.query(`INSERT INTO seo_password_reset_tokens(staff_id,token_hash,expires_at,created_by) VALUES($1,$2,NOW()+INTERVAL '30 minutes',$3)`,[id,hash,admin.id]);const base=(process.env.NEXT_PUBLIC_APP_URL||process.env.APP_URL||new URL(req.url).origin).replace(/\/$/,'');const url=`${base}/seo/reset-password?token=${token}`;try{await sendBrandedEmail({to:staff.email,subject:'Reset your MTBOSS SEO password',preheader:'Your secure password reset link expires in 30 minutes.',html:`<p>Hello ${staff.full_name},</p><p>An administrator requested a password reset for your SEO Staff account.</p><p><a href="${url}">Reset password</a></p><p>This link expires in 30 minutes and can be used once.</p>`,text:`Reset your SEO Staff password within 30 minutes: ${url}`});}catch{await pool.query(`UPDATE seo_password_reset_tokens SET used_at=NOW() WHERE token_hash=$1`,[hash]);return NextResponse.json({success:false,error:'The reset email could not be delivered.'},{status:503})}await seoAudit({actorType:'ADMIN',actorId:admin.id,action:'SEO_PASSWORD_RESET_SENT',targetType:'SEO_STAFF',targetId:id,req});return NextResponse.json({success:true,message:'Password reset link sent.'})}
-
+export async function POST(req) {
+  const admin = requireAdmin(req);
+  if (!admin) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+  return NextResponse.json(
+    { success: false, error: 'Open this SEO account and set a new password directly.' },
+    { status: 410 }
+  );
+}

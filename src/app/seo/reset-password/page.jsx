@@ -1,3 +1,10 @@
-'use client';
-import {Suspense,useState} from 'react';import{useSearchParams,useRouter}from'next/navigation';
-function Form(){const p=useSearchParams(),router=useRouter(),[f,setF]=useState({password:'',confirmPassword:''}),[m,setM]=useState('');async function submit(e){e.preventDefault();const r=await fetch('/api/seo/auth/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...f,token:p.get('token')})}),d=await r.json();setM(r.ok?'Password reset. Redirecting to sign in…':d.error);if(r.ok)setTimeout(()=>router.replace('/seo/login'),900)}return <main className="seo-login"><form className="seo-login-card seo-form" onSubmit={submit}><h1>Reset SEO Password</h1>{m&&<div className="seo-alert">{m}</div>}<label>New password<input className="seo-input" type="password" minLength={10} required value={f.password} onChange={e=>setF({...f,password:e.target.value})}/></label><label>Confirm password<input className="seo-input" type="password" minLength={10} required value={f.confirmPassword} onChange={e=>setF({...f,confirmPassword:e.target.value})}/></label><button className="seo-btn">Reset password</button></form></main>}export default function Reset(){return <Suspense><Form/></Suspense>}
+import Link from 'next/link';
+import '../seo.css';
+
+export default function ResetPassword() {
+  return <main className="seo-login"><div className="seo-login-card seo-form">
+    <h1>Contact your administrator</h1>
+    <p className="seo-muted">For security, only an administrator can reset an SEO staff password.</p>
+    <Link className="seo-btn" href="/seo/login">Return to SEO login</Link>
+  </div></main>;
+}

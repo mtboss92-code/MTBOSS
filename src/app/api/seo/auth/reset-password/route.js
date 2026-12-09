@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
-import pool from '@/lib/db';
-import { seoAudit } from '@/lib/seo-auth';
 
-export async function POST(req){const b=await req.json().catch(()=>({}));const token=String(b.token||''),password=String(b.password||'');if(token.length!==64||password.length<10||password!==String(b.confirmPassword||''))return NextResponse.json({success:false,error:'The link or password is invalid.'},{status:400});const hash=createHash('sha256').update(token).digest('hex');const client=await pool.connect();try{await client.query('BEGIN');const r=await client.query(`SELECT t.id,t.staff_id FROM seo_password_reset_tokens t JOIN seo_staff s ON s.id=t.staff_id WHERE t.token_hash=$1 AND t.used_at IS NULL AND t.expires_at>NOW() AND s.status='ACTIVE' AND s.deleted_at IS NULL FOR UPDATE`,[hash]);const row=r.rows[0];if(!row){await client.query('ROLLBACK');return NextResponse.json({success:false,error:'This reset link is invalid or expired.'},{status:400})}const passwordHash=await bcrypt.hash(password,12);await client.query(`UPDATE seo_staff SET password_hash=$2,must_change_password=FALSE,auth_version=auth_version+1,failed_login_attempts=0,locked_until=NULL,updated_at=NOW() WHERE id=$1`,[row.staff_id,passwordHash]);await client.query(`UPDATE seo_password_reset_tokens SET used_at=NOW() WHERE staff_id=$1 AND used_at IS NULL`,[row.staff_id]);await client.query('COMMIT');await seoAudit({actorType:'SEO_STAFF',actorId:row.staff_id,action:'SEO_PASSWORD_RESET',targetType:'SEO_STAFF',targetId:row.staff_id,req});return NextResponse.json({success:true})}catch(error){await client.query('ROLLBACK');console.error('SEO reset password error:',error);return NextResponse.json({success:false,error:'Password reset failed.'},{status:500})}finally{client.release()}}
-
+export async function POST() {
+  return NextResponse.json(
+    { success: false, error: 'Only an administrator can reset an SEO staff password.' },
+    { status: 403 }
+  );
+}

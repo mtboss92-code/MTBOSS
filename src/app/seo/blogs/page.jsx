@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Copy, Eye, Pencil } from 'lucide-react';
 import BlogEditor from '../components/BlogEditor';
+import ContentThumbnail from '../components/ContentThumbnail';
+import ExportContentModal from '../components/ExportContentModal';
 import { emptyBlog } from '@/lib/content-import';
 
 const PAGE_SIZES = [10, 20, 50, 100];
@@ -21,10 +24,10 @@ export default function SeoBlogsPage() {
   const [blogId, setBlogId] = useState(null);
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(null);
   const [importMode, setImportMode] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [savedAt, setSavedAt] = useState(0);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -119,26 +122,21 @@ export default function SeoBlogsPage() {
       const response = await fetch(`/api/seo/blogs/${saved.id}/submit`, { method: 'POST' });
       const json = await response.json().catch(() => ({}));
       if (!response.ok) { setFieldErrors(json.fieldErrors || {}); setMessage(json.message || json.error || (json.errors || []).join(' ') || 'Could not submit.'); return; }
-      setEditor((current) => ({ ...current, status: json.status || 'PENDING_APPROVAL' }));
-      setMessage('Submitted for approval.'); await load();
+      setEditor((current) => ({ ...current, status: json.status || 'PUBLISHED' }));
+      setMessage('Published successfully.'); await load();
     } catch (error) { console.error('Submit blog request failed:', error); setMessage('Could not connect to the approval API.'); }
     finally { setSaving(false); }
-  }
-
-  async function deleteBlog(id) {
-    setSaving(true);
-    const response = await fetch(`/api/seo/blogs/${id}`, { method: 'DELETE' });
-    const json = await response.json().catch(() => ({}));
-    setSaving(false);
-    setConfirmDelete(null);
-    setMessage(response.ok ? 'Blog archived.' : json.error || 'Could not delete.');
-    if (blogId === id) { setEditor(null); setBlogId(null); }
-    load();
   }
 
   const totalPages = Math.max(1, Math.ceil(total / limit) || 1);
   const categories = [...new Set(rows.map((r) => r.category).filter(Boolean))];
   const authors = [...new Set(rows.map((r) => r.author_name || r.author).filter(Boolean))];
+  const thumb = (row) => <ContentThumbnail src={row.cover_image || row.featured_image_url} alt={row.featured_image_alt || row.title || ''} />;
+  const actions = (row) => <div className="content-actions" aria-label={`Actions for ${row.title}`}>
+    <a className="content-action content-action-icon content-view-action" title="View published blog" aria-label="View published blog" href={`/blog/${row.slug}`} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" /></a>
+    <button className="content-action content-action-icon content-edit-action" title="Edit blog" aria-label="Edit blog" type="button" onClick={() => openBlog(row.id)}><Pencil aria-hidden="true" /></button>
+    <button className="content-action content-action-icon content-copy-action" title="Duplicate blog" aria-label="Duplicate blog" type="button" onClick={() => duplicateBlog(row.id)}><Copy aria-hidden="true" /></button>
+  </div>;
 
   if (allowed === false) return <main className="seo-content"><div className="seo-alert">You do not have permission to manage blogs.</div></main>;
 
@@ -162,10 +160,10 @@ export default function SeoBlogsPage() {
     <div className="cms-head">
       <div>
         <h1>Manage Blogs</h1>
-        <p className="seo-muted">Create and manage MTBoss articles with DOCX import, preview and approval.</p>
+        <p className="seo-muted">Create, edit and publish MTBoss articles directly.</p>
       </div>
       <div className="cms-head-actions">
-        <button className="seo-btn outline" type="button" onClick={() => { window.location.assign('/api/seo/exports?type=blog'); }}>Export Sheet</button>
+        <button className="seo-btn outline" type="button" onClick={() => setExportOpen(true)}>Export Sheet</button>
         <button className="seo-btn outline" type="button" onClick={() => { window.location.assign('/api/seo/imports/template?type=blog&format=docx'); }}>Template (.docx)</button>
         <button className="seo-btn outline" type="button" onClick={() => { setBlogId(null); setEditor(emptyBlog()); setSavedAt(0); setImportMode(true); setMessage(''); }}>Import Blog</button>
         <button className="seo-btn" type="button" onClick={() => { setBlogId(null); setEditor(emptyBlog()); setSavedAt(0); setImportMode(false); setMessage(''); }}>+ Add Blog</button>
@@ -177,7 +175,7 @@ export default function SeoBlogsPage() {
       ))}
     </div>
     <div className="seo-card">
-      <div className="cms-controls">
+      <div className="cms-controls cms-controls-blogs">
         <label className="cms-page-size">Show
           <select className="seo-select" value={limit} onChange={(e) => { setLimit(Number(e.target.value)); setPage(1); }}>
             {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
@@ -209,31 +207,28 @@ export default function SeoBlogsPage() {
             {rows.map((row, index) => (
               <tr key={row.id}>
                 <td>{(page - 1) * limit + index + 1}</td>
-                <td>
-                  {row.cover_image || row.featured_image_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img className="cms-thumb" src={row.cover_image || row.featured_image_url} alt="" />
-                  ) : <div className="cms-thumb">No image</div>}
-                </td>
+                <td>{thumb(row)}</td>
                 <td><div className="cms-title" title={row.title}>{row.title}</div><div className="cms-desc">{row.excerpt || '—'}</div></td>
                 <td><span className="cms-slug" title={row.slug}>{row.slug}</span></td>
                 <td>{row.category || '—'}</td>
                 <td>{row.author_name || row.author || '—'}</td>
                 <td><span className={`cms-status ${String(row.status).toLowerCase().includes('publish') ? 'green' : 'grey'}`}>{row.status}</span></td>
                 <td>{row.updated_at ? new Date(row.updated_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
-                <td>
-                  <div className="cms-actions">
-                    <a className="seo-btn secondary sm" href={`/blog/${row.slug}`} target="_blank" rel="noreferrer">Preview</a>
-                    <button className="seo-btn secondary sm" type="button" onClick={() => openBlog(row.id)}>Edit</button>
-                    <button className="seo-btn secondary sm" type="button" onClick={() => duplicateBlog(row.id)}>Duplicate</button>
-                    <button className="seo-btn danger sm" type="button" onClick={() => setConfirmDelete(row)}>Delete</button>
-                  </div>
-                </td>
+                <td>{actions(row)}</td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={9}>No articles match these filters.</td></tr>}
           </tbody>
         </table>
+      </div>
+      <div className="cms-cards">
+        {rows.map((row) => <article className="cms-card" key={row.id}>
+          <div className="cms-card-top">{thumb(row)}<div><div className="cms-title">{row.title}</div><span className="cms-slug">/{row.slug}</span></div></div>
+          <div className="cms-desc">{row.excerpt || 'No excerpt available.'}</div>
+          <div className="cms-card-meta"><span className={`cms-status ${String(row.status).toLowerCase().includes('publish') ? 'green' : 'grey'}`}>{row.status}</span><span>{row.category || 'Uncategorized'}</span><span>{row.author_name || row.author || 'Unknown author'}</span></div>
+          {actions(row)}
+        </article>)}
+        {!rows.length && <p className="seo-muted">No articles match these filters.</p>}
       </div>
       <div className="cms-pager">
         <span className="seo-muted">Page {page} of {totalPages}</span>
@@ -243,17 +238,6 @@ export default function SeoBlogsPage() {
         </div>
       </div>
     </div>
-    {confirmDelete && (
-      <div className="cms-modal-bg" role="dialog" aria-modal="true">
-        <div className="cms-modal">
-          <h2>Archive blog?</h2>
-          <p>Archive “{confirmDelete.title}”? It will no longer appear publicly.</p>
-          <div className="cms-modal-foot">
-            <button type="button" className="seo-btn secondary" onClick={() => setConfirmDelete(null)}>Cancel</button>
-            <button type="button" className="seo-btn danger" disabled={saving} onClick={() => deleteBlog(confirmDelete.id)}>Archive</button>
-          </div>
-        </div>
-      </div>
-    )}
+    {exportOpen && <ExportContentModal type="blog" onClose={() => setExportOpen(false)} />}
   </main>;
 }

@@ -123,8 +123,8 @@ test('public visibility, publication paths, uploads, and rate limits are enforce
   assert.equal(consumeRateLimit('tester', 10, 1000, 5000).allowed, false);
 });
 
-test('permissions, public queries, approval, and responsive layout stay server-enforced', () => {
-  assert.equal(DEFAULT_SEO_PERMISSIONS.includes('seo.publish'), false);
+test('permissions, public queries, direct publishing, and responsive layout stay server-enforced', () => {
+  assert.equal(DEFAULT_SEO_PERMISSIONS.includes('seo.publish'), true);
   assert.equal(DEFAULT_SEO_PERMISSIONS.includes('seo.blog.import'), true);
   assert.match(read('src/app/api/seo/imports/route.js'), /seo\.blog\.import/);
   assert.match(read('src/app/api/admin/blogs/reviews/[id]/route.js'), /requireAdmin/);

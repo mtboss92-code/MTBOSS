@@ -188,31 +188,31 @@ export async function submitContentImport(client, { importId, actorId }) {
     if (!header.rows[0]) throw httpError('Import batch was not found.', 404);
     if (Number(header.rows[0].uploaded_by) !== Number(actorId)) throw httpError('You can only submit an import you uploaded.', 403);
     const blogs = await client.query(
-      `UPDATE blogs SET status = 'PENDING_APPROVAL', updated_at = NOW()
+      `UPDATE blogs SET status = 'PUBLISHED', is_published = TRUE, published_at = NOW(), published_by = $2, approved_by = COALESCE(approved_by, $2), approved_at = COALESCE(approved_at, NOW()), updated_at = NOW()
         WHERE import_id = $1 AND created_by_staff = $2 AND status IN ('DRAFT', 'CHANGES_REQUESTED', 'APPROVED')
         RETURNING id, slug`,
       [importId, actorId]
     );
     const versions = await client.query(
-      `UPDATE blog_versions SET status = 'PENDING_APPROVAL'
+      `UPDATE blog_versions SET status = 'PUBLISHED'
         WHERE import_id = $1 AND created_by_staff = $2 AND status IN ('DRAFT', 'CHANGES_REQUESTED', 'APPROVED')
         RETURNING id, blog_id`,
       [importId, actorId]
     );
     const changes = await client.query(
-      `UPDATE seo_changes SET status = 'IN_REVIEW', updated_at = NOW()
+      `UPDATE seo_changes SET status = 'PUBLISHED', published_at = NOW(), updated_at = NOW()
         WHERE created_by = $1 AND status IN ('DRAFT', 'REJECTED')
           AND id::text IN (SELECT target_entity_id FROM content_import_rows WHERE import_id = $2 AND target_kind = 'seo-change')
         RETURNING id`,
       [actorId, importId]
     );
     const keywords = await client.query(
-      `UPDATE seo_keywords SET status = 'PENDING_APPROVAL', updated_at = NOW()
+      `UPDATE seo_keywords SET status = 'PUBLISHED', updated_at = NOW()
         WHERE import_id = $1 AND created_by = $2 AND status = 'DRAFT' RETURNING id`,
       [importId, actorId]
     );
     const redirects = await client.query(
-      `UPDATE seo_redirects SET approval_status = 'PENDING_APPROVAL', updated_at = NOW()
+      `UPDATE seo_redirects SET approval_status = 'APPROVED', is_active = TRUE, updated_at = NOW()
         WHERE import_id = $1 AND created_by = $2 AND approval_status = 'DRAFT' AND is_active = FALSE RETURNING id`,
       [importId, actorId]
     );

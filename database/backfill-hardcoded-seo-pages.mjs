@@ -25,6 +25,14 @@ function openGraphImage(source) {
   return cleanJsString(match?.[2] || '');
 }
 
+function bannerImage(source) {
+  const text = String(source || '');
+  const image = text.match(/<(?:Image|img)\b[\s\S]{0,800}?\bsrc\s*=\s*(?:\{\s*)?(['"`])([^'"`]+)\1/);
+  if (image?.[2]) return cleanJsString(image[2]);
+  const background = text.match(/\bbackgroundImage\s*:\s*(['"`])url\(([^)]+)\)\1/);
+  return cleanJsString(background?.[2]?.replace(/^['"]|['"]$/g, '') || '');
+}
+
 function routeFromDirectory(directory) {
   const relative = path.relative(APP_DIR, directory).split(path.sep);
   const routeParts = relative.filter((segment) => segment && !/^\(.*\)$/.test(segment));
@@ -59,20 +67,22 @@ export async function discoverHardcodedSeoPages() {
     if (!route) continue;
     const pageFile = path.join(directory, 'page.jsx');
     const source = await readFile(pageFile, 'utf8');
+    const bannerSource = await readFile(path.join(directory, 'Banner.jsx'), 'utf8').catch(() => '');
     const slug = route.split('/').filter(Boolean).at(-1)?.toLowerCase() || '';
     if (!slug) continue;
     const title = property(source, 'title') || titleFromSlug(slug);
     const description = property(source, 'description');
     const keywords = property(source, 'keywords');
     const canonical = property(source, 'canonical') || `https://www.MTBOSS.in${route}`;
-    const ogImage = openGraphImage(source);
+    const metadataImage = openGraphImage(source);
+    const featuredImage = bannerImage(bannerSource) || metadataImage;
     const imageAlt = property(source, 'alt');
     pages.push({
       external_id: `${HARDCODED_PREFIX}${route}`,
       slug,
       title,
       short_description: description,
-      featured_image_url: ogImage,
+      featured_image_url: featuredImage,
       featured_image_alt: imageAlt || title,
       meta_title: title,
       meta_description: description,
@@ -81,16 +91,16 @@ export async function discoverHardcodedSeoPages() {
       canonical_url: canonical,
       og_title: property(source, 'title') || title,
       og_description: description,
-      og_image_url: ogImage,
+      og_image_url: metadataImage || featuredImage,
       twitter_title: title,
       twitter_description: description,
-      twitter_image_url: ogImage,
+      twitter_image_url: metadataImage || featuredImage,
       robots_index: true,
       robots_follow: true,
       sitemap_include: true,
       sitemap_priority: 0.7,
       change_frequency: 'weekly',
-      hero_json: { badge: 'MT BOSS', h1: title, subtitle: '', description, imageUrl: ogImage, imageAlt: imageAlt || title, primaryCtaText: '', primaryCtaHref: '', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] },
+      hero_json: { badge: 'MT BOSS', h1: title, subtitle: '', description, imageUrl: featuredImage, imageAlt: imageAlt || title, primaryCtaText: '', primaryCtaHref: '', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] },
       content_sections_json: [],
       faqs_json: [],
       related_service_ids: [],

@@ -4,22 +4,18 @@ import { Suspense, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import './seo.css';
+import './content-manager.css';
 
 const NAV = [
   ['SEO Overview', '/seo/dashboard', 'seo.dashboard.view'],
   ['Manage SEO Pages', '/seo/pages', 'seo.page.view'],
-  ['Page SEO', '/seo/dashboard?type=PAGE', 'seo.page.view'],
-  ['Blog SEO', '/seo/dashboard?type=BLOG', 'seo.blog.view'],
   ['Blogs', '/seo/blogs', 'seo.blog.view'],
-  ['Product SEO', '/seo/dashboard?type=PRODUCT', 'seo.product.view'],
-  ['Service SEO', '/seo/dashboard?type=SERVICE', 'seo.service.view'],
   ['Keywords', '/seo/dashboard?view=keywords', 'seo.keyword.view'],
   ['Redirects', '/seo/redirects', 'seo.redirect.view'],
   ['Sitemap', '/seo/sitemap', 'seo.sitemap.view'],
   ['Broken Links', '/seo/audit', 'seo.audit.view'],
   ['SEO Audit', '/seo/audit', 'seo.audit.view'],
   ['Profile', '/seo/profile', 'seo.dashboard.view'],
-  ['Change Password', '/seo/change-password', 'seo.dashboard.view'],
 ];
 
 function isActive(href, pathname, params) {
@@ -39,10 +35,9 @@ function isActive(href, pathname, params) {
 function SeoNav({ allowed, onNavigate }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  let auditUsed = false;
-  return NAV.filter((x) => allowed(x[2])).map(([label, href]) => {
-    let active = isActive(href, pathname, params);
-    if (href === '/seo/audit' && active) { if (auditUsed) active = false; auditUsed = true; }
+  const visibleLinks = NAV.filter((x) => allowed(x[2]));
+  return visibleLinks.map(([label, href], index) => {
+    const active = isActive(href, pathname, params) && visibleLinks.findIndex(([, target]) => target === href) === index;
     return <Link key={href + label} className={active ? 'active' : ''} href={href} onClick={onNavigate}>{label}</Link>;
   });
 }
@@ -58,7 +53,6 @@ export default function SeoLayout({ children }) {
       const d = await r.json();
       if (!r.ok) { router.replace('/seo/login'); return; }
       setUser(d.user);
-      if (d.user.mustChangePassword && pathname !== '/seo/change-password') router.replace('/seo/change-password');
     });
   }, [pathname, router]);
   if (pathname === '/seo/login' || pathname === '/seo/reset-password') return children;
@@ -68,7 +62,7 @@ export default function SeoLayout({ children }) {
     sessionStorage.removeItem('seo-user');
     router.replace('/seo/login');
   }
-  return <div className="seo-shell">
+  return <div className="seo-shell seo-dashboard-shell">
     {open && <div className="seo-mobile-overlay" onClick={() => setOpen(false)} />}
     <aside className={`seo-side ${open ? 'open' : ''}`}>
       <div className="seo-brand">MT<span>BOSS</span> SEO</div>

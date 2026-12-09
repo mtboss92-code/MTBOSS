@@ -30,8 +30,8 @@ export async function GET(req) {
   const total = (await pool.query(`SELECT COUNT(*)::int AS total FROM blogs ${whereSql}`, params)).rows[0]?.total || 0;
   params.push(limit, (page - 1) * limit);
   const result = await pool.query(
-    `SELECT id, external_id, slug, title, excerpt, category, author_name, status, publish_date, read_time,
-            cover_image, focus_keyword, meta_title, updated_at, created_at, rejection_comment
+      `SELECT id, external_id, slug, title, excerpt, category, author_name, status, publish_date, read_time,
+            cover_image, featured_image_alt, focus_keyword, meta_title, updated_at, created_at, rejection_comment
        FROM blogs ${whereSql}
       ORDER BY updated_at DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
