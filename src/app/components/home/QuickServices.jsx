@@ -303,11 +303,11 @@ export default function QuickServices({ className = "", initialServices }) {
               At Your Doorstep
             </p>
             <h2 className={`text-2xl sm:text-3xl font-black tracking-wide mb-2 ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-              Quick Home Services
+              Quick Services
             </h2>
             <div className={`w-8 h-0.5 mx-auto mb-3 rounded ${isDark ? 'bg-[var(--brand-blue)]' : 'bg-[var(--brand-blue-dark)]'}`} />
             <p className={`text-xs sm:text-sm max-w-md mx-auto leading-relaxed font-medium ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-              Everything your home needs — one call away. Book trusted professionals instantly.
+              your home needs — one call away. Book trusted professionals instantly.
             </p>
           </div>
 
