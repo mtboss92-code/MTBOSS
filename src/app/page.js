@@ -3,20 +3,20 @@ import Hero from './components/home/Hero';
 // import AboutSection from './components/home/About';
 import Services from './components/home/Services';
 import QuickServices from './components/home/QuickServices';
-// import TestimonialsSection from './components/home/Testimonal';\r
+// import TestimonialsSection from './components/home/Testimonial';
 import DeferredHomeSections from './components/layout/DeferredHomeSections';
 import { fetchHomeHeroBanners, fetchHomeQuickServices } from '@/lib/homepage-data';
 
 // ---------- METADATA ----------
 export const metadata = {
-    title: ' Architect & Interior Designer in Moradabad | MTBOSS',
+    title: 'Architect & Interior Designer in Moradabad | MTBOSS',
     description: 'Architect and interior designer in Moradabad. House map, 3D elevation, modular kitchen, false ceiling and turnkey construction. Free consultation.',
     keywords: 'construction company near me, home services near me, electrician plumber near me, AC repair near me, pest control near me, building renovation near me, water tank cleaning near me, buy sell rent property near me, building materials online, construction cost calculator, contractor near me',
     alternates: {
         canonical: 'https://www.MTBOSS.in/',
     },
     openGraph: {
-        title: ' Architect & Interior Designer in Moradabad | MTBOSS',
+        title: 'Architect & Interior Designer in Moradabad | MTBOSS',
         description: 'Architect and interior designer in Moradabad. House map, 3D elevation, modular kitchen, false ceiling and turnkey construction. Free consultation.',
         url: 'https://www.MTBOSS.in/',
         siteName: 'MTBOSS Construction Private Limited',
@@ -31,7 +31,7 @@ export const metadata = {
     },
     twitter: {
         card: 'summary_large_image',
-        title: ' Architect & Interior Designer in Moradabad | MTBOSS',
+        title: 'Architect & Interior Designer in Moradabad | MTBOSS',
         description: 'Architect and interior designer in Moradabad. House map, 3D elevation, modular kitchen, false ceiling and turnkey construction. Free consultation.',
         images: ['https://www.MTBOSS.in/icon.png'],
     },
@@ -112,34 +112,31 @@ const homeServicesSchema = {
 export const revalidate = 300;
 
 // ---------- PAGE ----------
-const Page = async() => {
+const Page = async () => {
     const [heroBanners, quickServices] = await Promise.all([
         fetchHomeHeroBanners(),
         fetchHomeQuickServices(),
     ]);
 
-    return ( <
-        div className = "transition-colors duration-500" > { /* JSON-LD structured data */ } <
-        script type = "application/ld+json"
-        dangerouslySetInnerHTML = {
-            { __html: JSON.stringify(organizationSchema) }
-        }
-        /> <
-        script type = "application/ld+json"
-        dangerouslySetInnerHTML = {
-            { __html: JSON.stringify(homeServicesSchema) }
-        }
-        />
+    return (
+        <div className="transition-colors duration-500">
+            {/* JSON-LD structured data */}
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
+            />
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(homeServicesSchema) }}
+            />
 
-        <
-        Hero initialBanners = { heroBanners }
-        /> { / * < AboutSection / > * / } <
-        QuickServices initialServices = { quickServices }
-        /> <
-        Services / >
-        <
-        DeferredHomeSections / > { /* <TestimonialsSection /> */ } <
-        /div>
+            <Hero initialBanners={heroBanners} />
+            {/* <AboutSection /> */}
+            <QuickServices initialServices={quickServices} />
+            <Services />
+            <DeferredHomeSections />
+            {/* <TestimonialsSection /> */}
+        </div>
     );
 };
 
