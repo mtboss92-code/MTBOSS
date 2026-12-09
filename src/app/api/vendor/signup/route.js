@@ -8,6 +8,7 @@ import { resolveManagedCity, resolveManagedCityWithMessage } from '@/lib/cities'
 import { verifyOtp } from '@/lib/otp';
 import { createPayURequest } from '@/lib/payu';
 import { createPayUIntent, getPayUCallbackUrl, newPayUTxnId } from '@/lib/payu-intents';
+import { reservePrivateCoupon } from '@/lib/private-registration-coupons';
 
 export async function POST(req) {
   let client;
@@ -18,7 +19,7 @@ export async function POST(req) {
         aadharImageBuffer, aadharImageMime,
         pan_number, panImageBuffer, panImageMime,
         gst_number, gstImageBuffer, gstImageMime,
-        package_id, registration_otp,
+        package_id, registration_otp, coupon_code,
         is_contractor, contractor_trade, labor_roles, labor_team_size;
 
     const contentType = req.headers.get('content-type') || '';
@@ -48,6 +49,7 @@ export async function POST(req) {
       services      = JSON.parse(fd.get('services') || '[]');
       package_id    = fd.get('package_id');
       registration_otp = fd.get('registration_otp');
+      coupon_code = fd.get('coupon_code');
       is_contractor = fd.get('is_contractor') === 'true';
       contractor_trade = fd.get('contractor_trade');
       labor_roles = JSON.parse(fd.get('labor_roles') || '[]');
@@ -95,6 +97,7 @@ export async function POST(req) {
       services      = body.services || [];
       package_id    = body.package_id;
       registration_otp = body.registration_otp;
+      coupon_code = body.coupon_code;
       is_contractor = Boolean(body.is_contractor);
       contractor_trade = body.contractor_trade;
       labor_roles = body.labor_roles || [];
@@ -477,18 +480,21 @@ export async function POST(req) {
     let payment = null;
     if (!isFreeRegistration) {
       const txnid = newPayUTxnId('VRG');
+      const couponQuote = coupon_code ? await reservePrivateCoupon(client, { code: coupon_code, role: 'vendor', email, mobile: phone, amount: pkg.price, registrationId: vendor.id, txnid }) : null;
+      const payableAmount = couponQuote ? couponQuote.finalAmount : Number(pkg.price);
+      if (payableAmount > 0) {
       await createPayUIntent({
         txnid,
         purpose: 'vendor_registration',
         entityId: vendor.id,
         packageId: pkg.id,
-        amount: pkg.price,
+        amount: payableAmount,
         client,
       });
       const callbackUrl = getPayUCallbackUrl(req);
       payment = createPayURequest({
         txnid,
-        amount: pkg.price,
+        amount: payableAmount,
         productinfo: `MTBOSS vendor registration - ${pkg.label}`,
         firstname: String(vendor_name || fields.shop_name || fields.business_name || email).trim().split(/\s+/)[0],
         email,
@@ -499,6 +505,11 @@ export async function POST(req) {
         udf2: pkg.id,
         udf3: 'vendor_registration',
       });
+      } else {
+        await client.query(`UPDATE vendors SET package_id=$1,package_name=$2,package_price=$3,package_duration_months=$4,package_purchased_at=NOW(),package_status='pending',verification_status='pending' WHERE id=$5`, [pkg.id,pkg.name,pkg.price,pkg.duration_months,vendor.id]);
+        const used = await client.query(`UPDATE coupon_redemptions SET status='redeemed',payment_id='FREE_REGISTRATION',redeemed_at=NOW(),updated_at=NOW() WHERE payment_order_id=$1 AND status='reserved' RETURNING coupon_id`,[txnid]);
+        if(used.rows[0]) await client.query(`UPDATE private_registration_coupons SET usage_count=usage_count+1,status=CASE WHEN usage_count+1>=total_usage_limit THEN 'used' ELSE status END,updated_at=NOW() WHERE id=$1`,[used.rows[0].coupon_id]);
+      }
     }
 
     await client.query('COMMIT');
@@ -531,6 +542,7 @@ export async function POST(req) {
         role: 'vendor',
       },
       payment,
+      couponApplied: Boolean(coupon_code),
       redirectTo: '/vendor/pending-approval',
     }, { status: 201 });
 

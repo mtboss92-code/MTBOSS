@@ -15,6 +15,9 @@ export default function SupplierSignupPage() {
   const [dark, setDark] = useState(false);
   const [step, setStep] = useState(1);
   const [selectedCategories, setSelectedCategories] = useState([]); // stores category names
+  const [couponQuote, setCouponQuote] = useState(null);
+  const [couponMessage, setCouponMessage] = useState('');
+  const [couponLoading, setCouponLoading] = useState(false);
 
   // ── Fetch shop categories from DB (same source as ShopNow page) ────────────
   const [productCategories, setProductCategories] = useState([]);
@@ -94,6 +97,14 @@ export default function SupplierSignupPage() {
   };
 
   const selectedPlan = plans.find(p => p.id === formData.package_id);
+  const applyCoupon = async () => {
+    setCouponLoading(true); setCouponMessage(''); setCouponQuote(null);
+    try {
+      const response=await fetch('/api/registration-coupons/validate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:formData.coupon_code,role:'supplier',email:formData.email,mobile:formData.phone,packageId:formData.package_id})});
+      const data=await response.json(); if(!response.ok)throw new Error(data.error||'This coupon is invalid or unavailable.');
+      setCouponQuote(data);setCouponMessage('Coupon applied successfully');
+    }catch(e){setCouponMessage(e.message||'This coupon is invalid or unavailable.');}finally{setCouponLoading(false);}
+  };
   const isFreePlan = selectedPlan
     ? (selectedPlan.rawPrice === 0 || selectedPlan.price === 'Free')
     : false;
@@ -286,6 +297,13 @@ export default function SupplierSignupPage() {
                 <div className="ss-field">
                   <label className="ss-label">Email Address <RequiredAsterisk /></label>
                   <input className="ss-input" type="email" name="email" value={formData.email} onChange={handleChange} placeholder="Vendor@example.com" required />
+                </div>
+                <div style={{marginTop:'1rem',padding:'1rem',border:`1px solid ${c.border}`,borderRadius:12}}>
+                  <label className="ss-label" htmlFor="registration-coupon">Coupon Code (optional)</label>
+                  <div style={{display:'flex',gap:8}}><input id="registration-coupon" className="ss-input" value={formData.coupon_code||''} onChange={e=>{setFormData(p=>({...p,coupon_code:e.target.value}));setCouponQuote(null);setCouponMessage('');}} placeholder="Enter coupon code"/><button type="button" className="ss-btn" disabled={couponLoading||!formData.coupon_code} onClick={applyCoupon}>{couponLoading?'Checking…':'Apply Coupon'}</button></div>
+                  {couponMessage&&<p role="status" style={{fontSize:13}}>{couponMessage}</p>}
+                  {couponQuote&&<p style={{fontSize:13}}>Original fee ₹{couponQuote.originalAmount} · Discount ₹{couponQuote.discountAmount} · Payable ₹{couponQuote.finalAmount}</p>}
+                  {couponQuote&&<button type="button" className="ss-btn" onClick={()=>{setCouponQuote(null);setCouponMessage('');setFormData(p=>({...p,coupon_code:''}));}}>Remove coupon</button>}
                 </div>
                 <div className="ss-row">
                   <div className="ss-field">

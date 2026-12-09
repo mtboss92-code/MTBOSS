@@ -53,6 +53,7 @@ const OrdersHistoryManager = dynamicManager(() => import('../components/shop/Ord
 const CashbackManager = dynamicManager(() => import('../components/shop/CashbackManager'));
 const AgentTasksManager = dynamicManager(() => import('../components/agents/AgentTasksManager'));
 const SeoStaffAdmin = dynamicManager(() => import('../components/seo/SeoStaffAdmin'));
+const PrivateRegistrationCoupons = dynamicManager(() => import('./PrivateRegistrationCoupons'));
 
 import {
   LayoutDashboard, UserCog, Calculator, FileText, Briefcase, BriefcaseBusiness,
@@ -648,6 +649,7 @@ function AdminDashboard() {
     { id: 'shipping-settings', label: 'Shipping Settings', icon: Truck },
     { id: 'shop-commission-settings', label: 'Vendor Commission', icon: CircleDollarSign },
     { id: 'packages', label: 'Package Approvals', icon: PackageCheck },
+    { id: 'private-coupons', label: 'Private Registration Coupons', icon: Tags },
   ];
 
   const openCareerEnquiry = async (application) => {
@@ -2052,6 +2054,7 @@ function AdminDashboard() {
             <AssignVendorsManager key={activeTab} isDarkMode={isDarkMode} />
           )}
           {activeTab === 'cashback' && <CashbackManager isDarkMode={isDarkMode} />}
+          {activeTab === 'private-coupons' && <PrivateRegistrationCoupons />}
           {activeTab === 'shipping-settings' && <ShippingSettingsManager />}
           {activeTab === 'shop-commission-settings' && <ShopCommissionSettingsManager isDarkMode={isDarkMode} />}
           {activeTab === 'bookings' && <BookingsManager isDarkMode={isDarkMode} />}

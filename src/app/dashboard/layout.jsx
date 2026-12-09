@@ -64,6 +64,7 @@ const menuStructure = [
     children: [
       { label: 'Product Approvals', tab: 'product-approvals' },
       { label: 'Package Approvals', tab: 'packages' },
+      { label: 'Private Registration Coupons', tab: 'private-coupons' },
     ],
   },
 

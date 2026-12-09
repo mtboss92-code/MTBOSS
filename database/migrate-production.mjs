@@ -8,6 +8,7 @@ const MIGRATIONS = [
   ['20261203_seo_staff_portal', './migrations/20261203_seo_staff_portal.sql'],
   ['20261204_blog_seo_content_import', './migrations/20261204_blog_seo_content_import.sql'],
   ['20261204_seo_landing_pages', './migrations/20261204_seo_landing_pages.sql'],
+  ['20261209_private_registration_coupons', './migrations/20261209_private_registration_coupons.sql'],
 ];
 
 const REQUIRED_TABLES = [

@@ -17,6 +17,9 @@ export default function ServiceProviderSignupPage() {
   const [registrationOtp, setRegistrationOtp] = useState('');
   const [otpSending, setOtpSending] = useState(false);
   const [otpMessage, setOtpMessage] = useState('');
+  const [couponQuote, setCouponQuote] = useState(null);
+  const [couponMessage, setCouponMessage] = useState('');
+  const [couponLoading, setCouponLoading] = useState(false);
   const [profilePreview, setProfilePreview] = useState(null);
   const [aadharPreview, setAadharPreview] = useState(null);
   const [panPreview, setPanPreview] = useState(null);
@@ -78,6 +81,17 @@ export default function ServiceProviderSignupPage() {
   });
 
   const availableCities = managedCities;
+
+  const applyCoupon = async () => {
+    setCouponLoading(true); setCouponMessage(''); setCouponQuote(null);
+    try {
+      const response = await fetch('/api/registration-coupons/validate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ code:formData.coupon_code, role:'vendor', email:formData.email, mobile:formData.phone, packageId:formData.package_id }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'This coupon is invalid or unavailable.');
+      setCouponQuote(data); setCouponMessage('Coupon applied successfully');
+    } catch (e) { setCouponMessage(e.message || 'This coupon is invalid or unavailable.'); }
+    finally { setCouponLoading(false); }
+  };
 
   const cityServices = formData.city
     ? services.filter((service) => (service.cities || []).some(
@@ -250,6 +264,7 @@ const handleSubmit = async (e) => {
       payload.append('labor_roles', JSON.stringify(formData.labor_roles));
       payload.append('labor_team_size', formData.labor_team_size);
       payload.append('package_id', formData.package_id);
+      payload.append('coupon_code', formData.coupon_code || '');
       payload.append('registration_otp', registrationOtp);
       if (formData.pan_number) payload.append('pan_number', formData.pan_number.trim().toUpperCase());
       if (formData.gst_number) payload.append('gst_number', formData.gst_number.trim().toUpperCase());
@@ -1089,6 +1104,13 @@ const handleSubmit = async (e) => {
                         <p className={`text-xs ${dark ? 'text-zinc-500' : 'text-zinc-500'}`}>{pkg.desc}</p>
                       </div>
                     ))}
+                  </div>
+                  <div className="mt-4 rounded-xl border p-4">
+                    <label className="vs-label" htmlFor="registration-coupon">Coupon Code (optional)</label>
+                    <div className="flex gap-2"><input id="registration-coupon" className="vs-input" value={formData.coupon_code || ''} onChange={e => { setFormData(p => ({...p,coupon_code:e.target.value})); setCouponQuote(null); setCouponMessage(''); }} placeholder="Enter coupon code"/><button type="button" className="vs-btn" disabled={couponLoading || !formData.coupon_code} onClick={applyCoupon}>{couponLoading?'Checking…':'Apply Coupon'}</button></div>
+                    {couponMessage && <p role="status" className="mt-2 text-sm">{couponMessage}</p>}
+                    {couponQuote && <p className="mt-2 text-sm">Original fee ₹{couponQuote.originalAmount} · Discount ₹{couponQuote.discountAmount} · Payable ₹{couponQuote.finalAmount}</p>}
+                    {couponQuote && <button type="button" className="mt-1 text-sm underline" onClick={() => {setCouponQuote(null);setCouponMessage('');setFormData(p=>({...p,coupon_code:''}));}}>Remove coupon</button>}
                   </div>
                 </>
               )}

@@ -171,6 +171,14 @@ async function applyIntentPaidSideEffects(client, intent, fields, paymentNoticeH
     );
   }
 
+  const redemption = await client.query(`UPDATE coupon_redemptions SET status='redeemed', payment_id=$1, redeemed_at=NOW(), updated_at=NOW()
+    WHERE payment_order_id=$2 AND status='reserved' RETURNING coupon_id`, [String(fields.mihpayid || ''), intent.txnid]);
+  if (redemption.rows[0]) {
+    await client.query(`UPDATE private_registration_coupons SET usage_count=usage_count+1,
+      status=CASE WHEN usage_count+1 >= total_usage_limit THEN 'used' ELSE status END, updated_at=NOW() WHERE id=$1`, [redemption.rows[0].coupon_id]);
+    await client.query("INSERT INTO coupon_audit_log(coupon_id,action,details) VALUES($1,'redeemed',$2)", [redemption.rows[0].coupon_id, JSON.stringify({ txnid:intent.txnid, paymentId:String(fields.mihpayid||'') })]);
+  }
+
   await client.query(
     `UPDATE payu_payment_intents
      SET status = 'PAID', gateway_id = $1, mihpayid = $1, completed_at = NOW(),
@@ -249,6 +257,8 @@ async function applyIntentFailed(client, intent, fields) {
       [intent.entity_id]
     );
   }
+  await client.query(`UPDATE coupon_redemptions SET status='released', updated_at=NOW()
+    WHERE payment_order_id=$1 AND status='reserved'`, [intent.txnid]);
 }
 
 async function fulfillInitialBooking(client, fields, verified) {

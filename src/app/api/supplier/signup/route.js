@@ -5,6 +5,7 @@ import { cleanText, normalizePhone, isValidEmail, isValidIndianMobile } from '@/
 import { resolveManagedCityWithMessage } from '@/lib/cities';
 import { createPayURequest } from '@/lib/payu';
 import { createPayUIntent, getPayUCallbackUrl, newPayUTxnId } from '@/lib/payu-intents';
+import { reservePrivateCoupon } from '@/lib/private-registration-coupons';
 
 export async function POST(request) {
   try {
@@ -14,7 +15,7 @@ export async function POST(request) {
       aadhaar_number, aadhaar_document,
       pan_number, pan_document,
       gst_number, gst_document,
-      product_categories, package_id,
+      product_categories, package_id, coupon_code,
     } = body;
     email = cleanText(email).toLowerCase();
     phone = normalizePhone(phone);
@@ -168,18 +169,21 @@ export async function POST(request) {
       let payment = null;
       if (!isFreePlan) {
         const txnid = newPayUTxnId('SRG');
+        const couponQuote = coupon_code ? await reservePrivateCoupon(client, { code: coupon_code, role: 'supplier', email, mobile: phone, amount: pkg.price, registrationId: supplier.id, txnid }) : null;
+        const payableAmount = couponQuote ? couponQuote.finalAmount : Number(pkg.price);
+        if (payableAmount > 0) {
         await createPayUIntent({
           txnid,
           purpose: 'supplier_registration',
           entityId: supplier.id,
           packageId: pkg.id,
-          amount: pkg.price,
+          amount: payableAmount,
           client,
         });
         const callbackUrl = getPayUCallbackUrl(request);
         payment = createPayURequest({
           txnid,
-          amount: pkg.price,
+          amount: payableAmount,
           productinfo: `MTBOSS supplier registration - ${pkg.label}`,
           firstname: String(shop_name).trim().split(/\s+/)[0],
           email,
@@ -190,6 +194,11 @@ export async function POST(request) {
           udf2: pkg.id,
           udf3: 'supplier_registration',
         });
+        } else {
+          await client.query(`UPDATE suppliers SET package_purchased_at=NOW(),package_status='pending' WHERE id=$1`,[supplier.id]);
+          const used=await client.query(`UPDATE coupon_redemptions SET status='redeemed',payment_id='FREE_REGISTRATION',redeemed_at=NOW(),updated_at=NOW() WHERE payment_order_id=$1 AND status='reserved' RETURNING coupon_id`,[txnid]);
+          if(used.rows[0])await client.query(`UPDATE private_registration_coupons SET usage_count=usage_count+1,status=CASE WHEN usage_count+1>=total_usage_limit THEN 'used' ELSE status END,updated_at=NOW() WHERE id=$1`,[used.rows[0].coupon_id]);
+        }
       }
 
       await client.query('COMMIT');
