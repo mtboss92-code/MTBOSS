@@ -1,3 +1,4 @@
+/* cspell:words MTBOSS Harthala Kanth Uttar Pradesh Rampur Bilari Readymade HVAC */
 import React from 'react';
 import Hero from './components/home/Hero';
 // import AboutSection from './components/home/About';
@@ -82,7 +83,7 @@ const homeServicesSchema = {
     ],
     hasOfferCatalog: {
         '@type': 'OfferCatalog',
-        name: 'Quick Home Services',
+        name: 'Quick Services',
         itemListElement: [
             { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Building Contractor' } },
             { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Carpenter' } },
