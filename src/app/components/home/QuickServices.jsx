@@ -11,8 +11,8 @@ function useInView(threshold = 0.1) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!window.IntersectionObserver) {
-      setInView(true);
-      return;
+      const fallbackTimer = setTimeout(() => setInView(true), 0);
+      return () => clearTimeout(fallbackTimer);
     }
     const observer = new IntersectionObserver(
       ([e]) => { if (e.isIntersecting) setInView(true); },
@@ -20,10 +20,6 @@ function useInView(threshold = 0.1) {
     );
     if (ref.current) {
       observer.observe(ref.current);
-      const rect = ref.current.getBoundingClientRect();
-      if (rect.top < window.innerHeight && rect.bottom >= 0) {
-        setInView(true);
-      }
     }
     const fallbackTimer = setTimeout(() => setInView(true), 600);
     return () => {
@@ -303,11 +299,11 @@ export default function QuickServices({ className = "", initialServices }) {
               At Your Doorstep
             </p>
             <h2 className={`text-2xl sm:text-3xl font-black tracking-wide mb-2 ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-              Quick Services
+              Quick Home Services
             </h2>
             <div className={`w-8 h-0.5 mx-auto mb-3 rounded ${isDark ? 'bg-[var(--brand-blue)]' : 'bg-[var(--brand-blue-dark)]'}`} />
             <p className={`text-xs sm:text-sm max-w-md mx-auto leading-relaxed font-medium ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-              your home needs — one call away. Book trusted professionals instantly.
+              Everything your home needs — one call away. Book trusted professionals instantly.
             </p>
           </div>
 
