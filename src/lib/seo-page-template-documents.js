@@ -12,6 +12,7 @@ import {
     TextRun,
     WidthType,
 } from 'docx';
+import { DEFAULT_SEO_IMAGE } from './seo-landing-page.js';
 
 const META_FIELDS = [
     'Page Title', 'URL Slug', 'Short Description', 'Meta Title', 'Meta Description',
@@ -31,6 +32,7 @@ const INSTRUCTIONS = [
     'Add more content headings and FAQ pairs as needed.',
     'Upload the completed DOCX in SEO Workspace > Manage SEO Pages. Imports always save as drafts.',
 ];
+const DEFAULT_IMAGE_FIELDS = new Set(['Open Graph Image URL', 'Twitter Image URL', 'Featured Image URL', 'Hero Image URL']);
 
 const border = { style: BorderStyle.SINGLE, size: 1, color: 'B9CBE1' };
 const borders = { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border };
@@ -73,7 +75,7 @@ export async function createSeoPageDocxTemplate({ sample = false } = {}) {
         'Stat 3 Value': 'Up to 5 Years',
     };
 
-    const fill = (field) => (sample && sampleMap[field]) || (field === 'Robots' ? 'index, follow' : '[Enter value]');
+    const fill = (field) => (sample && sampleMap[field]) || (DEFAULT_IMAGE_FIELDS.has(field) ? DEFAULT_SEO_IMAGE : field === 'Robots' ? 'index, follow' : '[Enter value]');
 
     const document = new Document({
         creator: 'MTBoss',
@@ -110,15 +112,19 @@ export async function createSeoPageDocxTemplate({ sample = false } = {}) {
                     })),
                 }),
                 sectionHeading('CONTENT SECTIONS'),
-                new Paragraph({ spacing: { before: 120, after: 60 }, children: [new TextRun({ text: 'H2: Why Choose MTBoss Waterproofing', bold: true, color: '17365D' })] }),
+                new Paragraph({ spacing: { before: 120, after: 60 }, children: [new TextRun({ text: sample ? 'H2: Why Choose MTBoss Waterproofing' : 'Section Heading: [Enter heading]', bold: true, color: '17365D' })] }),
                 new Paragraph({ children: [new TextRun({ text: sample ? 'Our certified team inspects the source of dampness, prepares the surface, and applies warranty-backed waterproofing systems for terraces, bathrooms and basements.' : '[Enter section paragraph]', color: sample ? '162033' : '667085' })] }),
-                new Paragraph({ spacing: { before: 160, after: 60 }, children: [new TextRun({ text: 'H3: Our Process', bold: true, color: '17365D' })] }),
+                new Paragraph({ spacing: { before: 160, after: 60 }, children: [new TextRun({ text: sample ? 'H3: Our Process' : 'Section Heading: [Enter heading]', bold: true, color: '17365D' })] }),
                 new Paragraph({ children: [new TextRun({ text: sample ? 'Inspection, surface preparation, membrane application, curing and quality checks.' : '[Enter section paragraph]', color: sample ? '162033' : '667085' })] }),
                 sectionHeading('FAQS'),
-                new Paragraph({ children: [new TextRun({ text: 'Question: How long does terrace waterproofing last?', bold: true })] }),
+                new Paragraph({ children: [new TextRun({ text: sample ? 'Question: How long does terrace waterproofing last?' : 'Question: [Enter question]', bold: true })] }),
                 new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: sample ? 'With proper surface preparation and maintenance, MTBoss systems are designed for multi-year protection backed by service warranty terms.' : '[Enter answer]', color: sample ? '162033' : '667085' })] }),
-                new Paragraph({ children: [new TextRun({ text: 'Question: Do you cover bathrooms and basements?', bold: true })] }),
+                new Paragraph({ children: [new TextRun({ text: sample ? 'Question: Do you cover bathrooms and basements?' : 'Question: [Enter question]', bold: true })] }),
                 new Paragraph({ children: [new TextRun({ text: sample ? 'Yes. We handle terrace, bathroom, basement and exterior wall waterproofing across Moradabad, Bareilly, Rampur and nearby cities.' : '[Enter answer]', color: sample ? '162033' : '667085' })] }),
+                sectionHeading('RELATED SERVICES'),
+                fieldsTable(['Quick Home Services', 'Construction Services', 'Construction Budget Calculator', 'Final CTA', 'Footer', 'Related Service Slugs']),
+                sectionHeading('RELATED LINKS'),
+                fieldsTable(['Link Title', 'Link URL', 'Display Order']),
                 sectionHeading('SCHEMA JSON-LD'),
                 fieldsTable(['Schema JSON-LD']),
             ],
@@ -139,6 +145,10 @@ Meta Title: Waterproofing Contractor in Moradabad | MTBOSS
 Meta Description: Hire MTBoss for leak-proof terrace, bathroom and basement waterproofing in Moradabad with warranty-backed workmanship.
 Primary Keyword: waterproofing contractor moradabad
 Secondary Keywords: terrace waterproofing, bathroom waterproofing, basement sealing
+Canonical URL: https://www.MTBOSS.in/landing/waterproofing-contractor-moradabad
+Open Graph Image URL: ${DEFAULT_SEO_IMAGE}
+Twitter Image URL: ${DEFAULT_SEO_IMAGE}
+Featured Image URL: ${DEFAULT_SEO_IMAGE}
 Robots: index, follow
 
 HERO BANNER
@@ -155,6 +165,19 @@ Stat 2 Label: Completed Projects
 Stat 2 Value: 500+
 Stat 3 Label: Service Warranty
 Stat 3 Value: Up to 5 Years
+
+RELATED SERVICES
+Quick Home Services: Yes
+Construction Services: Yes
+Construction Budget Calculator: Yes
+Final CTA: Yes
+Footer: Yes
+Related Service Slugs:
+
+RELATED LINKS
+Link Title:
+Link URL:
+Display Order:
 
 CONTENT SECTIONS
 H2: Why Choose MTBoss Waterproofing

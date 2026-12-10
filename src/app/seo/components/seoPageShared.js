@@ -1,3 +1,5 @@
+import { DEFAULT_SEO_IMAGE } from '@/lib/seo-landing-page';
+
 export const uid = (p = 'id') => `${p}-${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36).slice(-3)}`;
 
 export const STATUS_META = {
@@ -23,7 +25,7 @@ export function slugify(value = '') {
 }
 
 export function emptyHero() {
-  return { badge: '', h1: '', subtitle: '', description: '', imageUrl: '', imageAlt: '', primaryCtaText: 'Get Free Quote', primaryCtaHref: '/contact', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] };
+  return { badge: '', h1: '', subtitle: '', description: '', imageUrl: DEFAULT_SEO_IMAGE, imageAlt: '', primaryCtaText: 'Get Free Quote', primaryCtaHref: '/contact', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] };
 }
 
 export function emptySection() {
@@ -36,11 +38,13 @@ export function emptyPage() {
   return {
     title: '', slug: '', shortDescription: '', status: 'DRAFT',
     metaTitle: '', metaDescription: '', focusKeyword: '', secondaryKeywords: '',
-    canonicalUrl: '', ogTitle: '', ogDescription: '', ogImageUrl: '', twitterTitle: '', twitterDescription: '', twitterImageUrl: '',
+    canonicalUrl: '', ogTitle: '', ogDescription: '', ogImageUrl: DEFAULT_SEO_IMAGE, twitterTitle: '', twitterDescription: '', twitterImageUrl: DEFAULT_SEO_IMAGE,
     robotsIndex: true, robotsFollow: true, sitemapInclude: true, sitemapPriority: 0.7, changeFrequency: 'monthly',
-    featuredImageUrl: '', featuredImageAlt: '',
+    featuredImageUrl: DEFAULT_SEO_IMAGE, featuredImageAlt: '',
     hero: emptyHero(), contentSections: [emptySection()], faqs: [], relatedServiceIds: [], relatedLinks: [], schemaJson: null,
     showQuickHomeServices: true, showConstructionServices: true, showFreePlanningTool: true, showFooter: true,
+    showFinalCTA: true,
+    enabledDefaultSections: { quickHomeServices: true, constructionServices: true, freePlanningTool: true, finalCTA: true, footer: true },
   };
 }
 
@@ -49,11 +53,29 @@ export function normalizePage(input) {
   const base = emptyPage();
   const src = input && typeof input === 'object' ? input : {};
   const page = { ...base, ...src, hero: { ...base.hero, ...(src.hero || {}) } };
+  page.featuredImageUrl = page.featuredImageUrl || DEFAULT_SEO_IMAGE;
+  page.ogImageUrl = page.ogImageUrl || DEFAULT_SEO_IMAGE;
+  page.twitterImageUrl = page.twitterImageUrl || DEFAULT_SEO_IMAGE;
+  page.hero.imageUrl = page.hero.imageUrl || DEFAULT_SEO_IMAGE;
+  if (!String(page.canonicalUrl || '').trim() && page.slug) page.canonicalUrl = `https://www.MTBOSS.in/landing/${slugify(page.slug)}`;
   page.hero.stats = Array.isArray(page.hero.stats) ? page.hero.stats : [];
   page.contentSections = (Array.isArray(src.contentSections) ? src.contentSections : base.contentSections).map((s) => ({ ...emptySection(), ...s, id: s.id || uid('sec') }));
   page.faqs = (Array.isArray(src.faqs) ? src.faqs : []).map((f) => ({ ...emptyFaq(), ...f, id: f.id || uid('faq') }));
   page.relatedServiceIds = Array.isArray(src.relatedServiceIds) ? src.relatedServiceIds.map(Number).filter(Number.isFinite) : [];
   page.relatedLinks = Array.isArray(src.relatedLinks) ? src.relatedLinks : [];
+  page.enabledDefaultSections = {
+    quickHomeServices: page.showQuickHomeServices !== false,
+    constructionServices: page.showConstructionServices !== false,
+    freePlanningTool: page.showFreePlanningTool !== false,
+    finalCTA: page.showFinalCTA !== false,
+    footer: page.showFooter !== false,
+    ...(src.enabledDefaultSections || {}),
+  };
+  page.showQuickHomeServices = page.enabledDefaultSections.quickHomeServices !== false;
+  page.showConstructionServices = page.enabledDefaultSections.constructionServices !== false;
+  page.showFreePlanningTool = page.enabledDefaultSections.freePlanningTool !== false;
+  page.showFinalCTA = page.enabledDefaultSections.finalCTA !== false;
+  page.showFooter = page.enabledDefaultSections.footer !== false;
   if (Array.isArray(page.secondaryKeywords)) page.secondaryKeywords = page.secondaryKeywords.join(', ');
   return page;
 }

@@ -25,7 +25,9 @@ export default function ClientLayout({ children }) {
   );
   const isHomePage = pathname === "/";
   const isAdminDashboard = pathname?.startsWith("/dashboard");
-  const isSeoWorkspace = pathname?.startsWith("/seo");
+  // Keep the admin SEO workspace chrome isolated, while allowing the public
+  // SEO preview route to use the normal website navbar, footer and widgets.
+  const isSeoWorkspace = pathname === "/seo" || pathname?.startsWith("/seo/");
   const isSoftwarePanel = Boolean(
     pathname && (
       isSeoWorkspace ||

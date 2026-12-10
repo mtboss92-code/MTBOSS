@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS seo_landing_pages (
   related_service_ids BIGINT[] DEFAULT ARRAY[]::BIGINT[],
   related_links_json JSONB NOT NULL DEFAULT '[]'::jsonb,
   schema_json JSONB,
+  enabled_default_sections_json JSONB NOT NULL DEFAULT '{"quickHomeServices":true,"constructionServices":true,"freePlanningTool":true,"finalCTA":true,"footer":true}'::jsonb,
   rejection_comment TEXT,
   created_by_staff BIGINT,
   updated_by_staff BIGINT,
@@ -74,6 +75,7 @@ ALTER TABLE seo_landing_pages ADD COLUMN IF NOT EXISTS faqs_json JSONB DEFAULT '
 ALTER TABLE seo_landing_pages ADD COLUMN IF NOT EXISTS related_service_ids BIGINT[] DEFAULT ARRAY[]::BIGINT[];
 ALTER TABLE seo_landing_pages ADD COLUMN IF NOT EXISTS related_links_json JSONB DEFAULT '[]'::JSONB;
 ALTER TABLE seo_landing_pages ADD COLUMN IF NOT EXISTS schema_json JSONB;
+ALTER TABLE seo_landing_pages ADD COLUMN IF NOT EXISTS enabled_default_sections_json JSONB NOT NULL DEFAULT '{"quickHomeServices":true,"constructionServices":true,"freePlanningTool":true,"finalCTA":true,"footer":true}'::JSONB;
 ALTER TABLE seo_landing_pages ADD COLUMN IF NOT EXISTS rejection_comment TEXT;
 ALTER TABLE seo_landing_pages ADD COLUMN IF NOT EXISTS created_by_staff BIGINT;
 ALTER TABLE seo_landing_pages ADD COLUMN IF NOT EXISTS updated_by_staff BIGINT;
@@ -93,6 +95,13 @@ UPDATE seo_landing_pages
        faqs_json = COALESCE(faqs_json, '[]'::JSONB),
        related_service_ids = COALESCE(related_service_ids, ARRAY[]::BIGINT[]),
        related_links_json = COALESCE(related_links_json, '[]'::JSONB),
+       enabled_default_sections_json = jsonb_build_object(
+         'quickHomeServices', COALESCE((enabled_default_sections_json->>'quickHomeServices')::boolean, TRUE),
+         'constructionServices', COALESCE((enabled_default_sections_json->>'constructionServices')::boolean, TRUE),
+         'freePlanningTool', COALESCE((enabled_default_sections_json->>'freePlanningTool')::boolean, TRUE),
+         'finalCTA', COALESCE((enabled_default_sections_json->>'finalCTA')::boolean, TRUE),
+         'footer', COALESCE((enabled_default_sections_json->>'footer')::boolean, TRUE)
+       ),
        created_at = COALESCE(created_at, NOW()),
        updated_at = COALESCE(updated_at, NOW());
 

@@ -43,6 +43,7 @@ const REQUIRED_COLUMNS = [
   ['seo_landing_pages', 'content_sections_json'],
   ['seo_landing_pages', 'faqs_json'],
   ['seo_landing_pages', 'schema_json'],
+  ['seo_landing_pages', 'enabled_default_sections_json'],
 ];
 
 function checksum(sql) {

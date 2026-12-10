@@ -3,16 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import LandingEnquiry from '@/app/components/home/LandingEnquiry';
+import QuickServices from '@/app/components/home/QuickServices';
+import Services from '@/app/components/home/Services';
+import CalculatorCTA from '@/app/components/home/CalculatorCTA';
 import { resolvePageSchema, safeJsonLd } from './seoPageSchema';
+import { DEFAULT_SEO_IMAGE } from '@/lib/seo-landing-page';
 
 const slugId = (s = '') => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-const DEFAULT_SEO_IMAGE = 'https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=80';
-const DEFAULT_SERVICES = [
-  { slug: 'construction', title: 'Construction Services', image: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=800&q=80' },
-  { slug: 'interior-design', title: 'Interior Design Services', image: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=800&q=80' },
-  { slug: 'waterproofing', title: 'Waterproofing Services', image: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=800&q=80' },
-];
-
 function linkHref(link) {
   if (link.href) return link.href;
   if (!link.slug) return '#';
@@ -32,16 +29,17 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
   const p = page || {};
   const hero = p.hero || {};
   const h1 = hero.h1 || p.title || 'Untitled page';
+  const bannerImage = hero.imageUrl || p.heroImageUrl || p.featuredImageUrl || p.openGraphImageUrl || p.metadata?.featuredImageUrl || p.metadata?.openGraphImageUrl || DEFAULT_SEO_IMAGE;
+  const bannerTitle = p.metaTitle || p.metadata?.metaTitle || h1;
   const sections = (Array.isArray(p.contentSections) ? p.contentSections : [])
     .filter((s) => s && (s.heading || s.html))
     .map((s, i) => ({ ...s, _anchor: s.anchorId || slugId(s.heading) || `section-${i + 1}` }));
   const faqs = (Array.isArray(p.faqs) ? p.faqs : []).filter((f) => f && f.question);
   const stats = (Array.isArray(hero.stats) ? hero.stats : []).filter((s) => s && (s.value || s.label));
-  const services = (Array.isArray(p.relatedServices) && p.relatedServices.length > 0) ? p.relatedServices : DEFAULT_SERVICES;
-  const showQuickHomeServices = p.showQuickHomeServices !== false;
-  const showConstructionServices = p.showConstructionServices !== false;
-  const showFreePlanningTool = p.showFreePlanningTool !== false;
-  const showFooter = p.showFooter !== false;
+  const enabled = p.enabledDefaultSections || p.pageSections || {};
+  const showQuickHomeServices = enabled.quickHomeServices ?? (p.showQuickHomeServices !== false);
+  const showConstructionServices = enabled.constructionServices ?? (p.showConstructionServices !== false);
+  const showFreePlanningTool = enabled.freePlanningTool ?? (p.showFreePlanningTool !== false);
   const links = (Array.isArray(p.relatedLinks) ? p.relatedLinks : []).filter((l) => l && (l.title || l.href || l.slug));
   const schema = embedded ? null : resolvePageSchema(p);
   const phone = hero.phone;
@@ -53,29 +51,28 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       <Link href="/">Home</Link><span>›</span><strong>{p.title || h1}</strong>
     </div></nav>
 
-    <header className="sp-hero"><div className="sp-wrap sp-hero-grid">
-      <div>
-        {hero.badge && <span className="sp-badge">{hero.badge}</span>}
-        <h1>{h1}</h1>
-        {hero.subtitle && <p className="sp-sub">{hero.subtitle}</p>}
-        {(hero.description || p.shortDescription) && <p className="sp-desc">{hero.description || p.shortDescription}</p>}
-        <div className="sp-cta-row">
-          {hero.primaryCtaText && <SmartLink className="sp-btn" href={hero.primaryCtaHref || '/contact'}>{hero.primaryCtaText}</SmartLink>}
-          {hero.secondaryCtaText && <SmartLink className="sp-btn ghost" href={hero.secondaryCtaHref || '#enquiry'}>{hero.secondaryCtaText}</SmartLink>}
-          {phone && <a className="sp-btn ghost" href={`tel:${String(phone).replace(/[^+\d]/g, '')}`}>Call {phone}</a>}
+    <section className="sp-banner" aria-label="SEO page banner">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={bannerImage} alt={hero.imageAlt || p.featuredImageAlt || p.title || 'MTBOSS service'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_SEO_IMAGE; }} />
+      <div className="sp-banner-overlay" aria-label="SEO page actions">
+        <div className="sp-wrap">
+          {hero.badge && <span className="sp-banner-badge">{hero.badge}</span>}
+          <h1>{bannerTitle}</h1>
+          {hero.subtitle && <p className="sp-banner-subtitle">{hero.subtitle}</p>}
+          {(hero.description || p.shortDescription) && <p className="sp-banner-description">{hero.description || p.shortDescription}</p>}
+          <div className="sp-banner-actions">
+            <SmartLink className="sp-banner-btn primary" href="/contact">Contact Us</SmartLink>
+            <a className="sp-banner-btn secondary" href={phone ? `tel:${String(phone).replace(/[^+\d]/g, '')}` : '/contact'}>Call Now{phone ? `: ${phone}` : ''}</a>
+          </div>
         </div>
       </div>
-      <div className="sp-hero-img">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={hero.imageUrl || p.featuredImageUrl || DEFAULT_SEO_IMAGE} alt={hero.imageAlt || p.featuredImageAlt || h1} />
-      </div>
-    </div></header>
+    </section>
 
     {stats.length > 0 && <section className="sp-stats"><div className="sp-wrap sp-stats-grid">
       {stats.map((s, i) => <div key={i} className="sp-stat"><strong>{s.value}</strong><span>{s.label}</span></div>)}
     </div></section>}
 
-    {sections.length > 0 && <section className="sp-main"><div className="sp-wrap sp-main-grid">
+    <section className="sp-main"><div className="sp-wrap sp-main-grid">
       <article className="sp-content">
         {sections.map((s, i) => {
           const level = Number(String(s.headingLevel || 1).replace(/\D/g, '')) || 1;
@@ -91,7 +88,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
             </div>
             {s.imageUrl && <div className="sp-sec-img">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={s.imageUrl} alt={s.imageAlt || s.heading || ''} loading="lazy" />
+              <img src={s.imageUrl || DEFAULT_SEO_IMAGE} alt={s.imageAlt || s.heading || ''} loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_SEO_IMAGE; }} />
             </div>}
           </section>;
         })}
@@ -99,14 +96,37 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       <aside className="sp-aside">
         <div className="sp-appointment"><div className="sp-toc-card">
           <h2>Book an Appointment</h2>
-          <LandingEnquiry landingPage={p.slug || 'seo-landing-page'} />
+          <LandingEnquiry landingPage={`${p.title || p.pageTitle || 'SEO page'} | /landing/${p.slug || 'seo-landing-page'}`} />
         </div></div>
         <div className="sp-toc"><div className="sp-toc-card">
         <h2>On this page</h2>
         <ol>{sections.filter((s) => s.heading).map((s, i) => <li key={i}><a href={`#${s._anchor}`}>{s.heading}</a></li>)}</ol>
         </div></div>
       </aside>
-    </div></section>}
+    </div></section>
+
+    <section className="sp-block sp-default-info" aria-label="MTBOSS services and contact details">
+      <div className="sp-wrap">
+        <h2>Other MTBOSS Services for Homeowners</h2>
+        <ul>
+          <li><strong>Construction and renovation:</strong> New homes, extra floors, remodelling, repairs and waterproofing.</li>
+          <li><strong>Property services:</strong> Verified property buying, selling and renting.</li>
+          <li><strong>Doorstep home services:</strong> Electrician, plumber, AC repair, pest control, painter and carpenter services.</li>
+          <li><strong>Building materials:</strong> Cement, steel, bricks, tiles and more through the Shop Now section.</li>
+        </ul>
+
+        <h2>Contact MTBOSS</h2>
+        <p>Ready to compare options? Send your floor plan or room photos on WhatsApp and get a clear next step from our team.</p>
+        <ul>
+          <li><strong>Website:</strong> <a href="https://www.mtboss.in">www.mtboss.in</a></li>
+          <li><strong>Phone:</strong> <a href="tel:+919458410866">+91 94584 10866</a></li>
+          <li><strong>WhatsApp:</strong> <a href="https://wa.me/919458410866">Chat with MTBOSS on WhatsApp</a></li>
+          <li><strong>Email:</strong> <a href="mailto:inquiry@mtboss.in">inquiry@mtboss.in</a></li>
+          <li><strong>Office Address:</strong> Harthala, Kanth Road, Behind KR Collection, near Domino&apos;s, Moradabad, Uttar Pradesh, India.</li>
+          <li><strong>Useful pages:</strong> <Link href="/">Home</Link> · <Link href="/budget-calculator">Budget calculator</Link> · <Link href="/portfolio">Project gallery</Link></li>
+        </ul>
+      </div>
+    </section>
 
     {faqs.length > 0 && <section className="sp-block alt"><div className="sp-wrap sp-narrow">
       <div className="sp-section-title"><h2>Frequently Asked Questions</h2></div>
@@ -121,20 +141,11 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </div>
     </div></section>}
 
-    {showQuickHomeServices && <section className="sp-block sp-quick-services"><div className="sp-wrap"><div className="sp-section-title"><h2>Quick Home Services</h2><p>Everything your home needs — one call away.</p></div><div className="sp-quick-grid">{services.concat(DEFAULT_SERVICES).slice(0, 10).map((s, i) => <Link key={`${s.slug}-${i}`} href={`/Services/all/${s.slug}`}><strong>{s.title}</strong></Link>)}</div></div></section>}
+    {showQuickHomeServices && <QuickServices />}
 
-    {showConstructionServices && services.length > 0 && <section className="sp-block"><div className="sp-wrap">
-      <div className="sp-section-title"><h2>Construction Services</h2><p>Explore dependable services for planning, building and protecting your property.</p></div>
-      <div className="sp-cards">
-        {services.map((s) => <Link key={s.id || s.slug} className="sp-card" href={`/Services/all/${s.slug}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {s.image && <img src={s.image} alt={s.title} loading="lazy" />}
-          <div><strong>{s.title}</strong>{s.description && <p>{String(s.description).slice(0, 110)}</p>}<span>Learn more →</span></div>
-        </Link>)}
-      </div>
-    </div></section>}
+    {showConstructionServices && <Services />}
 
-    {showFreePlanningTool && <section className="sp-calculator"><div className="sp-wrap"><strong>Construction Budget Calculator</strong><p>Plan your project budget before you begin.</p><a className="sp-btn small" href="/calculator">Try the calculator →</a></div></section>}
+    {showFreePlanningTool && <CalculatorCTA />}
 
     {links.length > 0 && <section className="sp-block"><div className="sp-wrap">
       <div className="sp-section-title"><h2>Related Links</h2></div>
@@ -142,21 +153,6 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
         {links.map((l, i) => <SmartLink key={i} className="sp-link" href={linkHref(l)}>{l.title || l.href || l.slug}<span>→</span></SmartLink>)}
       </div>
     </div></section>}
-
-    <section className="sp-final"><div className="sp-wrap">
-      <h2>Ready to get started with MTBoss?</h2>
-      <p>Talk to our experts today for a free consultation and a transparent quote.</p>
-      <div className="sp-cta-row center">
-        <a className="sp-btn white" href="#enquiry">Get Free Quote</a>
-        {phone && <a className="sp-btn ghost" href={`tel:${String(phone).replace(/[^+\d]/g, '')}`}>Call {phone}</a>}
-      </div>
-    </div></section>
-
-    {showFooter && <footer className="sp-footer"><div className="sp-wrap sp-footer-grid">
-      <div><strong>MTBOSS</strong><p>Reliable construction, design and property services for your next project.</p></div>
-      <div><strong>Quick Links</strong><Link href="/">Home</Link><Link href="/Services/all">Services</Link><Link href="/contact">Contact</Link></div>
-      <div><strong>Services</strong><Link href="/Services/all/construction">Construction</Link><Link href="/Services/all/interior-design">Interior Design</Link><Link href="/Services/all/waterproofing">Waterproofing</Link></div>
-    </div></footer>}
 
     <style>{CSS}</style>
   </div>;
@@ -182,6 +178,22 @@ const CSS = `
 .sp-btn.white{background:#fff;color:#1677ff;border-color:#b9d3ff}.sp-btn.white:hover{background:#1677ff;color:#fff;border-color:#1677ff}
 .sp-btn.small{padding:8px 18px;font-size:14px;margin-top:8px}
 .sp-hero-img img{width:100%;max-height:380px;object-fit:cover;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:block}
+.sp-banner{position:relative;width:100%;overflow:hidden;background:#eef2f7}
+.sp-banner img{display:block;width:100%;height:clamp(300px,38vw,520px);object-fit:cover;object-position:center}
+.sp-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,20,38,.82),rgba(5,20,38,.42) 52%,rgba(5,20,38,.1));pointer-events:none}
+.sp-banner-overlay{position:absolute;z-index:1;inset:0;display:flex;align-items:center;color:#fff}
+.sp-banner-overlay h1{max-width:850px;margin:14px 0 14px;font-size:clamp(30px,4.2vw,62px);line-height:1.1;font-weight:800;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.sp-banner-subtitle{max-width:820px;margin:0 0 8px;color:#f0f6ff;font-size:clamp(16px,2vw,25px);line-height:1.35;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.3)}
+.sp-banner-description{max-width:820px;margin:0 0 22px;color:#dce9f8;font-size:clamp(14px,1.35vw,19px);line-height:1.55;text-shadow:0 1px 6px rgba(0,0,0,.3)}
+.sp-banner-badge{display:inline-flex;align-items:center;padding:7px 16px;border:1px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(15,23,42,.35);font-weight:700;color:#fff}
+.sp-banner-actions{display:flex;flex-wrap:wrap;gap:12px}.sp-banner-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 24px;border-radius:10px;font-weight:800;text-decoration:none;transition:.18s ease}
+.sp-banner-btn.primary{background:#f1aa2e;color:#111827}.sp-banner-btn.primary:hover{background:#1677ff;color:#fff}
+.sp-banner-btn.secondary{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.55);color:#fff}.sp-banner-btn.secondary:hover{background:#1677ff;border-color:#1677ff}
+.sp-intro{background:#fff;padding:38px 0 28px;border-bottom:1px solid #e6edf9}
+.sp-intro h1{font-size:clamp(30px,4vw,48px);line-height:1.15;margin:0 0 12px;color:#0b1629;font-weight:800}
+.sp-intro .sp-badge{background:#eef5ff;border-color:#b9d3ff;color:#1677ff}
+.sp-intro .sp-sub{color:#33425e}.sp-intro .sp-desc{color:#52627f}
+.sp-intro .sp-btn.ghost{color:#1677ff;border-color:#b9d3ff}.sp-intro .sp-btn.ghost:hover{color:#fff}
 .sp-stats{background:#fff;border-bottom:1px solid #e6edf9}
 .sp-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;padding-top:26px;padding-bottom:26px}
 .sp-stat{text-align:center}.sp-stat strong{display:block;font-size:30px;color:#1677ff;font-weight:800}.sp-stat span{color:#52627f;font-size:14px}
@@ -197,17 +209,18 @@ const CSS = `
 .sp-prose a{color:#1677ff}.sp-prose img{max-width:100%;border-radius:8px}
 .sp-prose table{border-collapse:collapse;width:100%;margin:0 0 14px}.sp-prose th,.sp-prose td{border:1px solid #dbe6fb;padding:8px 10px;text-align:left}.sp-prose th{background:#f3f7ff}
 .sp-prose blockquote{border-left:4px solid #1677ff;margin:0 0 12px;padding:4px 14px;background:#f3f7ff}
-.sp-aside{display:grid;gap:16px;align-content:start;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto}
+.sp-aside{display:grid;gap:16px;align-content:start;position:sticky;top:calc(var(--header-height, 80px) + 20px);align-self:start}
 .sp-toc{min-height:0}
 .sp-toc-card{background:#f3f7ff;border:1px solid #dbe6fb;border-radius:14px;padding:18px}
 .sp-appointment .sp-toc-card{background:#fff;padding:16px}.sp-appointment h2{font-size:22px;border-bottom:1px solid #e1e8f2;padding-bottom:10px;margin:0 0 12px}
-.sp-appointment .max-w-sm{max-width:none}.sp-appointment form{display:grid;gap:8px}.sp-appointment form>div{gap:8px!important}.sp-appointment label{font-size:12px!important}.sp-appointment input,.sp-appointment textarea,.sp-appointment select{width:100%;min-height:38px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 9px;font-size:12px}.sp-appointment textarea{min-height:62px}.sp-appointment button{width:100%;border:1px solid #b9d3ff;border-radius:8px;padding:10px;background:#fff;color:#1677ff;font-weight:700}.sp-appointment button:hover{background:#1677ff;color:#fff}
+.sp-appointment .max-w-sm{max-width:none}.sp-appointment form{display:grid;gap:12px}.sp-appointment form>div{gap:12px!important}.sp-appointment label{font-size:12px!important}.sp-appointment input{width:100%;min-height:48px;border:1px solid #cbd5e1;border-radius:8px;padding:12px 14px 12px 44px;font-size:13px;box-sizing:border-box}.sp-appointment select{width:100%;min-height:48px;border:1px solid #cbd5e1;border-radius:8px;padding:12px 36px 12px 14px;font-size:13px;box-sizing:border-box}.sp-appointment textarea{width:100%;min-height:110px;border:1px solid #cbd5e1;border-radius:8px;padding:14px 14px 14px 44px;font-size:13px;box-sizing:border-box;resize:vertical}.sp-appointment button{width:100%;border:1px solid #b9d3ff;border-radius:8px;padding:12px;background:#fff;color:#1677ff;font-weight:700}.sp-appointment button:hover{background:#1677ff;color:#fff}
 .sp-toc ol{max-height:270px;overflow:auto;padding-right:6px}.sp-toc li{background:#fff;border:1px solid #e1e8f2;border-radius:8px;padding:7px 9px;margin-bottom:6px}
 .sp-toc h2{font-size:16px;margin:0 0 10px;color:#0b1629}
 .sp-toc ol{margin:0;padding-left:18px;font-size:14px}.sp-toc li{margin-bottom:6px}.sp-toc a{color:#1677ff;text-decoration:none}.sp-toc a:hover{text-decoration:underline}
 .sp-enquiry{background:linear-gradient(180deg,#f3f7ff,#fff);padding:50px 0}
 .sp-section-title{text-align:center;margin-bottom:24px}.sp-section-title h2{font-size:30px;margin:0 0 6px;color:#0b1629}.sp-section-title p{margin:0;color:#52627f}
 .sp-block{padding:48px 0}.sp-block.alt{background:#f3f7ff}
+.sp-default-info{background:#fff;border-top:1px solid #e6edf9}.sp-default-info h2{max-width:1100px;margin:0 auto 14px;padding:0 20px;font-size:clamp(26px,3vw,38px);color:#0b1629}.sp-default-info p,.sp-default-info ul{max-width:1100px;margin:0 auto 18px;padding-left:42px;padding-right:20px;color:#33425e}.sp-default-info ul{display:grid;gap:10px}.sp-default-info a{color:#1677ff;text-decoration:underline}.sp-default-info strong{color:#0b1629}
 .sp-quick-services{background:#fff}.sp-quick-grid{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid #dbe6fb;border-radius:10px;overflow:hidden}.sp-quick-grid a{padding:18px 10px;text-align:center;border:1px solid #e1e8f2;color:#0b1629;text-decoration:none;background:#fff}.sp-quick-grid a:hover{color:#1677ff;background:#f3f7ff}
 .sp-calculator{margin:28px auto 0;padding:24px;background:#f3f7ff;border:1px solid #dbe6fb;display:flex;align-items:center;justify-content:space-between;gap:18px;max-width:900px}.sp-calculator strong{font-size:20px}.sp-calculator p{margin:4px 0;color:#52627f}
 .sp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
@@ -215,9 +228,12 @@ const CSS = `
 .sp-card:hover{box-shadow:0 10px 26px rgba(22,119,255,.18);transform:translateY(-2px)}
 .sp-card img{width:100%;height:140px;object-fit:cover;display:block}.sp-card div{padding:14px}.sp-card strong{display:block;color:#0b1629}.sp-card p{color:#52627f;font-size:14px;margin:6px 0}.sp-card span{color:#1677ff;font-weight:600;font-size:14px}
 .sp-faqs{display:grid;gap:10px}
-.sp-faq{background:#fff;border:1px solid #dbe6fb;border-radius:12px;overflow:hidden}.sp-faq.open{border-color:#1677ff}
-.sp-faq button{width:100%;display:flex;justify-content:space-between;gap:14px;align-items:center;text-align:left;background:none;border:0;padding:15px 18px;font:inherit;font-weight:700;color:#0b1629;cursor:pointer}
-.sp-faq i{font-style:normal;font-size:22px;color:#1677ff}.sp-faq-a{padding:0 18px 16px}
+.sp-faq{background:#fff !important;border:1px solid #dbe6fb;border-radius:12px;overflow:hidden;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+.sp-faq:hover,.sp-faq:focus-within{background:#1677ff !important;border-color:#1677ff;box-shadow:0 8px 20px rgba(22,119,255,.18)}
+.sp-faq.open{border-color:#1677ff}
+.sp-faq button{width:100%;display:flex;justify-content:space-between;gap:14px;align-items:center;text-align:left;background:#fff !important;border:0;padding:15px 18px;font:inherit;font-weight:700;color:#0b1629;cursor:pointer;transition:background-color .18s ease,color .18s ease}
+.sp-faq:hover button,.sp-faq:focus-within button{background:#1677ff !important;color:#fff}
+.sp-faq i{font-style:normal;font-size:22px;color:#1677ff;transition:color .18s ease}.sp-faq:hover i,.sp-faq:focus-within i{color:#fff}.sp-faq-a{padding:0 18px 16px;background:#fff;color:#33425e}.sp-faq:hover .sp-faq-a,.sp-faq:focus-within .sp-faq-a{background:#fff;color:#33425e}
 .sp-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .sp-link{display:flex;justify-content:space-between;gap:10px;background:#f3f7ff;border:1px solid #dbe6fb;border-radius:10px;padding:12px 16px;color:#0b1629;text-decoration:none;font-weight:600}
 .sp-link:hover{border-color:#1677ff;color:#1677ff}
@@ -229,6 +245,7 @@ const CSS = `
  .sp-aside{position:static;max-height:none;overflow:visible;order:2}.sp-sec.with-img.left .sp-sec-img{order:0}
  .sp-footer-grid{grid-template-columns:1fr 1fr}
  .sp-hero{padding:36px 0}
+ .sp-banner img{height:clamp(260px,48vw,380px)}
 }
 @container (max-width:520px){
  .sp-wrap{padding:0 14px}.sp-section-title h2,.sp-final h2{font-size:24px}.sp-sec h2{font-size:23px}
