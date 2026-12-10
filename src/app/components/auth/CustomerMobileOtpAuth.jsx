@@ -141,6 +141,7 @@ export default function CustomerMobileOtpAuth({
   const handleSignup = async (e) => {
     e.preventDefault();
     setError('');
+    setInfo('');
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!signupForm.name.trim()) return setError('Name is required.');
     if (!signupForm.email.trim() || !emailRegex.test(signupForm.email)) {

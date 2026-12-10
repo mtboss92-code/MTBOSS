@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import pool from '@/lib/db';
-import { clearOtherAuthCookies, getJwtSecret, setAuthCookie } from '@/lib/auth';
+import { clearOtherAuthCookies, setAuthCookie } from '@/lib/auth';
 import {
   verifyMobileSignupToken,
   signPartnerAccessToken,
@@ -12,11 +12,20 @@ import {
 } from '@/lib/mobile-auth';
 import { normalizePhone } from '@/lib/validation';
 import { isAdminEmail } from '@/lib/admin-email';
+import { ensureUserModerationSchema } from '@/lib/user-moderation';
 
 const MOBILE_REGEX = /^[6-9]\d{9}$/;
 
+function jsonError(error, status = 400, code = null) {
+  return NextResponse.json(
+    { success: false, error, ...(code ? { code } : {}) },
+    { status },
+  );
+}
+
 export async function POST(req) {
   try {
+    await ensureUserModerationSchema();
     await ensureMobileUsersEntityColumn();
 
     const body = await req.json();
@@ -28,37 +37,31 @@ export async function POST(req) {
 
     const verified = verifyMobileSignupToken(mobileSignupToken);
     if (!verified) {
-      return NextResponse.json(
-        { success: false, error: 'OTP verification expired. Please verify your mobile number again.' },
-        { status: 400 },
-      );
+      return jsonError('OTP verification expired. Please verify your mobile number again.', 400);
     }
 
     const phone = normalizePhone(phoneRaw || verified.mobile);
     if (!MOBILE_REGEX.test(phone)) {
-      return NextResponse.json({ success: false, error: 'Enter a valid 10-digit mobile number.' }, { status: 400 });
+      return jsonError('Enter a valid 10-digit mobile number.', 400);
     }
     if (phone !== verified.mobile) {
-      return NextResponse.json(
-        { success: false, error: 'Mobile number does not match the verified OTP session.' },
-        { status: 400 },
-      );
+      return jsonError('Mobile number does not match the verified OTP session.', 400);
     }
     if (!name) {
-      return NextResponse.json({ success: false, error: 'Name is required.' }, { status: 400 });
+      return jsonError('Name is required.', 400);
     }
     if (!email) {
-      return NextResponse.json({ success: false, error: 'Email is required.' }, { status: 400 });
+      return jsonError('Email is required.', 400);
     }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-      return NextResponse.json({ success: false, error: 'Invalid email format.' }, { status: 400 });
+      return jsonError('Invalid email format.', 400);
     }
     if (password.length < 6) {
-      return NextResponse.json({ success: false, error: 'Password must be at least 6 characters.' }, { status: 400 });
+      return jsonError('Password must be at least 6 characters.', 400);
     }
     if (isAdminEmail(email)) {
-      return NextResponse.json({ success: false, error: 'This email is reserved. Use a different email.' }, { status: 400 });
+      return jsonError('This email is reserved. Use a different email.', 400);
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -85,17 +88,11 @@ export async function POST(req) {
         user = existingPhone.rows[0];
         if (user.is_blocked) {
           await client.query('ROLLBACK');
-          return NextResponse.json(
-            { success: false, error: 'Your account has been blocked. Please contact support.' },
-            { status: 403 },
-          );
+          return jsonError('Your account has been blocked. Please contact support.', 403, 'BLOCKED');
         }
         if (isAdminEmail(user.email)) {
           await client.query('ROLLBACK');
-          return NextResponse.json(
-            { success: false, error: 'Admin accounts must sign in with email and password.' },
-            { status: 403 },
-          );
+          return jsonError('Admin accounts must sign in with email and password.', 403, 'ADMIN_USE_PASSWORD');
         }
         // Heal phone storage to canonical 10-digit local form.
         await client.query(
@@ -120,25 +117,49 @@ export async function POST(req) {
         } catch (error) {
           await client.query('ROLLBACK');
           if (error.code === '23505') {
-            return NextResponse.json(
-              { success: false, error: 'Email already exists. Please use a different email or sign in with OTP.' },
-              { status: 400 },
+            return jsonError(
+              'Email already exists. Please use a different email or sign in with OTP.',
+              400,
+              'EMAIL_EXISTS',
             );
           }
           throw error;
         }
       }
 
-      const mobileUser = await upsertMobileUserSession(client, {
-        mobile: phone,
-        role: 'user',
-        entityId: user.id,
-        name: user.name || name,
-        status: 'active',
-      });
+      let mobileUser;
+      try {
+        mobileUser = await upsertMobileUserSession(client, {
+          mobile: phone,
+          role: 'user',
+          entityId: user.id,
+          name: user.name || name,
+          status: 'active',
+        });
+      } catch (upsertErr) {
+        await client.query('ROLLBACK');
+        return jsonError(
+          upsertErr.message || 'Unable to create session for this mobile number.',
+          upsertErr.status || 403,
+          upsertErr.code || 'SESSION_ERROR',
+        );
+      }
 
-      const accessToken = signPartnerAccessToken('user', user);
-      const refreshToken = generateRefreshToken(mobileUser);
+      let accessToken;
+      let refreshToken;
+      try {
+        accessToken = signPartnerAccessToken('user', user);
+        refreshToken = generateRefreshToken(mobileUser);
+      } catch (tokenErr) {
+        await client.query('ROLLBACK');
+        console.error('[signup-after-otp] Token error:', tokenErr.message);
+        return jsonError(
+          'Server configuration error. Please contact support.',
+          500,
+          'TOKEN_CONFIG',
+        );
+      }
+
       const refreshTokenHash = hashRefreshToken(refreshToken);
 
       await client.query(
@@ -173,12 +194,15 @@ export async function POST(req) {
       return setAuthCookie(response, 'auth-token', accessToken);
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
+      if (err?.status) {
+        return jsonError(err.message || 'Request failed.', err.status, err.code || null);
+      }
       throw err;
     } finally {
       client.release();
     }
   } catch (error) {
     console.error('[signup-after-otp] Error:', error.message);
-    return NextResponse.json({ success: false, error: 'Server error. Please try again.' }, { status: 500 });
+    return jsonError('Server error. Please try again.', 500, 'SERVER_ERROR');
   }
 }

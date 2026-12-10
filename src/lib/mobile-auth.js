@@ -115,6 +115,61 @@ async function findCustomerRowByMobile(mobile) {
   return null;
 }
 
+/**
+ * If this mobile belongs to a partner (agent/vendor/…) rather than a customer,
+ * return a clear conflict instead of opening the Create Account form.
+ */
+async function findNonCustomerMobileConflict(mobile) {
+  try {
+    const mu = await pool.query(
+      `SELECT role, status FROM mobile_users
+        WHERE mobile = $1 AND role IS DISTINCT FROM 'user'
+        ORDER BY updated_at DESC NULLS LAST, id DESC
+        LIMIT 1`,
+      [mobile],
+    );
+    if (mu.rows[0]) {
+      const role = mu.rows[0].role;
+      return {
+        ok: false,
+        status: 403,
+        code: 'ROLE_MISMATCH',
+        error: `This mobile number is registered as ${role}. Please sign in with the ${role} OTP login.`,
+      };
+    }
+  } catch {
+    // mobile_users may be missing on older DBs.
+  }
+
+  const partnerChecks = [
+    { role: 'agent', table: 'agents' },
+    { role: 'vendor', table: 'vendors' },
+    { role: 'supplier', table: 'suppliers' },
+    { role: 'franchise', table: 'franchises' },
+  ];
+
+  for (const { role, table } of partnerChecks) {
+    try {
+      const result = await pool.query(
+        `SELECT id FROM ${table} WHERE ${PHONE_MATCH_SQL} ORDER BY id DESC LIMIT 1`,
+        [mobile],
+      );
+      if (result.rows[0]) {
+        return {
+          ok: false,
+          status: 403,
+          code: 'ROLE_MISMATCH',
+          error: `This mobile number is registered as ${role}. Please sign in with the ${role} OTP login.`,
+        };
+      }
+    } catch {
+      // Table may not exist — skip.
+    }
+  }
+
+  return null;
+}
+
 async function healCustomerPhone(userId, mobile) {
   try {
     await pool.query(
@@ -138,6 +193,10 @@ async function resolveCustomerByMobile(mobile, { createIfMissing = false } = {})
 
   let user = await findCustomerRowByMobile(mobile);
   if (!user) {
+    // Prefer a clear partner-role message over a false "create account" prompt.
+    const partnerConflict = await findNonCustomerMobileConflict(mobile);
+    if (partnerConflict) return partnerConflict;
+
     if (!createIfMissing) {
       return {
         ok: false,
