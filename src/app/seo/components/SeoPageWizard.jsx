@@ -100,14 +100,14 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
       const pageQuery = new URLSearchParams({ status: 'PUBLISHED', limit: '100' });
       if (search) pageQuery.set('search', search);
       const blogQuery = search ? `?search=${encodeURIComponent(search)}&limit=100` : '?limit=100';
-      const [pagesRes, blogsRes] = await Promise.all([
+      const [pagesResult, blogsResult] = await Promise.allSettled([
         fetch(`/api/seo/pages?${pageQuery.toString()}`),
         fetch(`/api/seo/blogs${blogQuery}`),
       ]);
-      const pagesJson = await readJson(pagesRes);
-      const blogsJson = await readJson(blogsRes);
-      const pages = (pagesJson.data || pagesJson.rows || []).map((item) => ({ type: 'page', id: item.id, title: item.title, slug: item.slug, href: `/landing/${item.slug}` }));
-      const blogs = (blogsJson.data || []).map((item) => ({ type: 'blog', id: item.id, title: item.title, slug: item.slug, href: `/blog/${item.slug}` }));
+      const readSettled = async (result) => result.status === 'fulfilled' ? readJson(result.value).catch(() => ({})) : {};
+      const [pagesJson, blogsJson] = await Promise.all([readSettled(pagesResult), readSettled(blogsResult)]);
+      const pages = (pagesJson.data || pagesJson.rows || []).map((item) => ({ type: 'page', id: item.id, title: item.title || item.slug, slug: item.slug, href: `/landing/${item.slug}` }));
+      const blogs = (blogsJson.data || []).map((item) => ({ type: 'blog', id: item.id, title: item.title || item.slug, slug: item.slug, href: `/blog/${item.slug}` }));
       setLinkResults([...pages, ...blogs].filter((item) => String(item.id) !== String(currentId)));
     }, 250);
     return () => clearTimeout(timer);
