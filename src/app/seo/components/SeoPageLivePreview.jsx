@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import SeoLandingPageTemplate from '@/app/components/seo-pages/SeoLandingPageTemplate';
+import Navbar from '@/app/components/layout/Navbar';
+import Footer from '@/app/components/layout/Footer';
 import { normalizePage } from './seoPageShared';
 
 const DEVICES = [
@@ -34,7 +36,9 @@ export default function SeoPageLivePreview({ page, onClose }) {
     </div>
     <div style={{ flex: 1, overflow: 'auto', padding: current.key === 'desktop' ? 0 : 20, display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
       <div style={{ width: current.width, maxWidth: '100%', background: '#fff', minHeight: '100%', borderRadius: current.key === 'desktop' ? 0 : 18, border: current.key === 'desktop' ? 0 : '8px solid #1d2b45', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.45)' }}>
+        <Navbar />
         <SeoLandingPageTemplate page={data} embedded />
+        {data.showFooter !== false && <Footer />}
       </div>
     </div>
   </div>;

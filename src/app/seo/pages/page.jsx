@@ -125,7 +125,7 @@ export default function SeoPagesListing() {
     {row.status === 'DRAFT' && <button type="button" className="content-action content-action-icon content-delete-action" title="Delete draft" aria-label="Delete draft" disabled={busyId === row.id} onClick={() => deleteDraft(row)}><Trash2 aria-hidden="true" /></button>}
   </div>;
 
-  const thumb = (row) => <ContentThumbnail src={row.featured_image_url} alt={row.featured_image_alt || row.title || ''} />;
+  const thumb = (row) => <ContentThumbnail src={row.featured_image_url || row.og_image_url || row.hero?.imageUrl} alt={row.featured_image_alt || row.title || ''} />;
 
   if (allowed === false) return <main className="seo-content"><div className="seo-alert">You do not have permission to manage SEO pages.</div></main>;
 
@@ -162,7 +162,7 @@ export default function SeoPagesListing() {
               <td>{(pagination.page - 1) * pagination.limit + i + 1}</td>
               <td>{thumb(row)}</td>
               <td><div className="cms-title">{row.title}</div><Desc text={row.short_description} /></td>
-              <td><span className="cms-slug">/{row.slug}</span></td>
+              <td><span className="cms-slug">/landing/{row.slug}</span></td>
               <td><StatusBadge status={row.status} /></td>
               <td>{formatDate(row.updated_at || row.created_at)}</td>
               <td>{row.created_by_name || '—'}</td>
@@ -175,7 +175,7 @@ export default function SeoPagesListing() {
 
       <div className="cms-cards">
         {rows.map((row) => <div className="cms-card" key={row.id}>
-          <div className="cms-card-top">{thumb(row)}<div><div className="cms-title">{row.title}</div><span className="cms-slug">/{row.slug}</span></div></div>
+          <div className="cms-card-top">{thumb(row)}<div><div className="cms-title">{row.title}</div><span className="cms-slug">/landing/{row.slug}</span></div></div>
           <Desc text={row.short_description} />
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><StatusBadge status={row.status} /><span className="seo-muted">{formatDate(row.updated_at || row.created_at)} · {row.created_by_name || '—'}</span></div>
           {actions(row)}

@@ -5,13 +5,21 @@ export const LAYOUT_TYPES = Object.freeze(['text', 'image-left', 'image-right', 
 export const REVIEW_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'REQUEST_CHANGES', 'PUBLISH', 'UNPUBLISH', 'ARCHIVE', 'RESTORE']);
 export const CHANGE_FREQUENCIES = Object.freeze(['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never']);
 export const SEO_PAGE_PATH_PREFIX = '/landing';
+export const DEFAULT_SEO_IMAGE = 'https://www.MTBOSS.in/og-top-interior-designer-in-meerut.jpg';
+export const DEFAULT_ENABLED_SECTIONS = Object.freeze({
+    quickHomeServices: true,
+    constructionServices: true,
+    freePlanningTool: true,
+    finalCTA: true,
+    footer: true,
+});
 
 export function seoPagePath(slug) {
     return `${SEO_PAGE_PATH_PREFIX}/${slug}`;
 }
 
 function siteUrl() {
-    return String(process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://mtboss.in').replace(/\/+$/, '');
+    return String(process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mtboss.in').replace(/\/+$/, '');
 }
 
 export function httpError(message, status = 400) {
@@ -28,7 +36,7 @@ export function emptySeoPage() {
         title: '',
         shortDescription: '',
         status: 'DRAFT',
-        featuredImageUrl: '',
+        featuredImageUrl: DEFAULT_SEO_IMAGE,
         featuredImageAlt: '',
         metaTitle: '',
         metaDescription: '',
@@ -37,10 +45,10 @@ export function emptySeoPage() {
         canonicalUrl: '',
         ogTitle: '',
         ogDescription: '',
-        ogImageUrl: '',
+        ogImageUrl: DEFAULT_SEO_IMAGE,
         twitterTitle: '',
         twitterDescription: '',
-        twitterImageUrl: '',
+        twitterImageUrl: DEFAULT_SEO_IMAGE,
         robotsIndex: true,
         robotsFollow: true,
         sitemapInclude: true,
@@ -67,6 +75,11 @@ export function emptySeoPage() {
         relatedLinks: [],
         schema: null,
         rejectionComment: '',
+        showQuickHomeServices: true,
+        showConstructionServices: true,
+        showFreePlanningTool: true,
+        showFooter: true,
+        enabledDefaultSections: { ...DEFAULT_ENABLED_SECTIONS },
     };
 }
 
@@ -111,19 +124,19 @@ export function normalizeSeoPage(input = {}) {
         title: text(src.title, 300),
         shortDescription: text(src.shortDescription, 600),
         status: PAGE_STATUSES.includes(String(src.status || '').toUpperCase()) ? String(src.status).toUpperCase() : 'DRAFT',
-        featuredImageUrl: text(src.featuredImageUrl, 2000),
+        featuredImageUrl: text(src.featuredImageUrl, 2000) || DEFAULT_SEO_IMAGE,
         featuredImageAlt: text(src.featuredImageAlt, 300),
         metaTitle: text(src.metaTitle, 300),
         metaDescription: text(src.metaDescription, 600),
         focusKeyword: text(src.focusKeyword, 200),
         secondaryKeywords: Array.isArray(src.secondaryKeywords) ? src.secondaryKeywords.join(', ') : text(src.secondaryKeywords, 1000),
-        canonicalUrl: text(src.canonicalUrl, 2000),
+    canonicalUrl: text(src.canonicalUrl, 2000) || (src.slug ? `${siteUrl()}/landing/${slugify(src.slug)}` : ''),
         ogTitle: text(src.ogTitle, 300),
         ogDescription: text(src.ogDescription, 600),
-        ogImageUrl: text(src.ogImageUrl, 2000),
+        ogImageUrl: text(src.ogImageUrl, 2000) || DEFAULT_SEO_IMAGE,
         twitterTitle: text(src.twitterTitle, 300),
         twitterDescription: text(src.twitterDescription, 600),
-        twitterImageUrl: text(src.twitterImageUrl, 2000),
+        twitterImageUrl: text(src.twitterImageUrl, 2000) || DEFAULT_SEO_IMAGE,
         robotsIndex: bool(src.robotsIndex, true),
         robotsFollow: bool(src.robotsFollow, true),
         sitemapInclude: bool(src.sitemapInclude, true),
@@ -135,7 +148,7 @@ export function normalizeSeoPage(input = {}) {
             h1: text(hero.h1, 300),
             subtitle: text(hero.subtitle, 400),
             description: text(hero.description, 2000),
-            imageUrl: text(hero.imageUrl, 2000),
+            imageUrl: text(hero.imageUrl, 2000) || DEFAULT_SEO_IMAGE,
             imageAlt: text(hero.imageAlt, 300),
             primaryCtaText: text(hero.primaryCtaText, 100),
             primaryCtaHref: text(hero.primaryCtaHref, 2000),
@@ -174,10 +187,26 @@ export function normalizeSeoPage(input = {}) {
         })).filter((link) => link.title || link.href || link.slug),
         schema: src.schema && typeof src.schema === 'object' ? src.schema : null,
         rejectionComment: text(src.rejectionComment, 2000),
+        showQuickHomeServices: bool(src.showQuickHomeServices, true),
+        showConstructionServices: bool(src.showConstructionServices, true),
+        showFreePlanningTool: bool(src.showFreePlanningTool, true),
+        showFooter: bool(src.showFooter, true),
+        enabledDefaultSections: {
+            quickHomeServices: bool(src.enabledDefaultSections?.quickHomeServices ?? src.showQuickHomeServices, true),
+            constructionServices: bool(src.enabledDefaultSections?.constructionServices ?? src.showConstructionServices, true),
+            freePlanningTool: bool(src.enabledDefaultSections?.freePlanningTool ?? src.showFreePlanningTool, true),
+            finalCTA: bool(src.enabledDefaultSections?.finalCTA ?? src.showFinalCTA, true),
+            footer: bool(src.enabledDefaultSections?.footer ?? src.showFooter, true),
+        },
     };
     if (typeof src.schema === 'string' && src.schema.trim()) {
         try { const parsed = JSON.parse(src.schema); if (parsed && typeof parsed === 'object') page.schema = parsed; } catch { /* reported in validation */ }
     }
+    page.showQuickHomeServices = page.enabledDefaultSections.quickHomeServices;
+    page.showConstructionServices = page.enabledDefaultSections.constructionServices;
+    page.showFreePlanningTool = page.enabledDefaultSections.freePlanningTool;
+    page.showFinalCTA = page.enabledDefaultSections.finalCTA;
+    page.showFooter = page.enabledDefaultSections.footer;
     if (!page.slug && page.title) page.slug = slugify(page.title);
     return page;
 }
@@ -205,7 +234,9 @@ export function validateSeoPage(record, { existingSlug = null, batch = null, for
         if (seen.has(data.slug)) errors.push(`Slug "${data.slug}" is duplicated in this batch.`);
     }
     for (const [label, value] of[['Canonical URL', data.canonicalUrl], ['Featured image URL', data.featuredImageUrl], ['Open Graph image URL', data.ogImageUrl], ['Twitter image URL', data.twitterImageUrl], ['Hero image URL', data.hero.imageUrl]]) {
-        if (value && !/^(https?:\/\/|\/)/i.test(value)) errors.push(`${label} must start with http://, https://, or /.`);
+        // These fields are optional. Keep malformed optional values from
+        // blocking publication; the UI can still show the warning for cleanup.
+        if (value && !/^(https?:\/\/|\/)/i.test(value)) warnings.push(`${label} should start with http://, https://, or /.`);
     }
     for (const [label, value] of[['Primary CTA link', data.hero.primaryCtaHref], ['Secondary CTA link', data.hero.secondaryCtaHref]]) {
         if (!isUrlLike(value)) errors.push(`${label} must be a URL, path, tel:, mailto:, or #anchor.`);
@@ -285,6 +316,7 @@ const COLUMNS = [
     'meta_title', 'meta_description', 'focus_keyword', 'secondary_keywords', 'canonical_url', 'og_title', 'og_description', 'og_image_url',
     'twitter_title', 'twitter_description', 'twitter_image_url', 'robots_index', 'robots_follow', 'sitemap_include', 'sitemap_priority', 'change_frequency',
     'hero_json', 'content_sections_json', 'faqs_json', 'related_service_ids', 'related_links_json', 'schema_json',
+    'enabled_default_sections_json',
 ];
 
 function pageValues(page) {
@@ -296,6 +328,7 @@ function pageValues(page) {
         page.robotsIndex, page.robotsFollow, page.sitemapInclude, page.sitemapPriority, page.changeFrequency,
         JSON.stringify(page.hero), JSON.stringify(page.contentSections), JSON.stringify(page.faqs), page.relatedServiceIds, JSON.stringify(page.relatedLinks),
         page.schema ? JSON.stringify(page.schema) : null,
+        JSON.stringify(page.enabledDefaultSections || DEFAULT_ENABLED_SECTIONS),
     ];
 }
 
@@ -332,6 +365,7 @@ export function rowToSeoPage(row) {
         relatedServiceIds: (row.related_service_ids || []).map(Number),
         relatedLinks: row.related_links_json,
         schema: row.schema_json,
+        enabledDefaultSections: row.enabled_default_sections_json,
         rejectionComment: row.rejection_comment,
     });
     // Keep stored status/ids exactly as saved.
@@ -339,6 +373,28 @@ export function rowToSeoPage(row) {
     page.status = row.status;
     return {
         ...page,
+        pageTitle: page.title,
+        metadata: {
+            metaTitle: page.metaTitle,
+            metaDescription: page.metaDescription,
+            primaryKeyword: page.focusKeyword,
+            secondaryKeywords: page.secondaryKeywords,
+            canonicalUrl: page.canonicalUrl,
+            openGraphTitle: page.ogTitle,
+            openGraphDescription: page.ogDescription,
+            openGraphImageUrl: page.ogImageUrl,
+            twitterTitle: page.twitterTitle,
+            twitterDescription: page.twitterDescription,
+            twitterImageUrl: page.twitterImageUrl,
+            featuredImageUrl: page.featuredImageUrl,
+            featuredImageAlt: page.featuredImageAlt,
+            indexEnabled: page.robotsIndex,
+            followEnabled: page.robotsFollow,
+            includeInSitemap: page.sitemapInclude,
+            sitemapPriority: page.sitemapPriority,
+        },
+        pageSections: { ...page.enabledDefaultSections },
+        schemaJson: page.schema,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
         publishedAt: row.published_at,
@@ -423,7 +479,7 @@ export async function insertSeoPageDraft(client, page, staffId) {
         [data.slug]
     );
     const values = pageValues(data);
-    const casts = placeholders(COLUMNS.length).map((p, i) => (['hero_json', 'content_sections_json', 'faqs_json', 'related_links_json', 'schema_json'].includes(COLUMNS[i]) ? `${p}::jsonb` : COLUMNS[i] === 'related_service_ids' ? `${p}::bigint[]` : p));
+    const casts = placeholders(COLUMNS.length).map((p, i) => (['hero_json', 'content_sections_json', 'faqs_json', 'related_links_json', 'schema_json', 'enabled_default_sections_json'].includes(COLUMNS[i]) ? `${p}::jsonb` : COLUMNS[i] === 'related_service_ids' ? `${p}::bigint[]` : p));
     const result = await client.query(
         `INSERT INTO seo_landing_pages (${COLUMNS.join(', ')}, status, created_by_staff, updated_by_staff)
      VALUES (${casts.join(', ')}, 'DRAFT', $${COLUMNS.length + 1}, $${COLUMNS.length + 1}) RETURNING *`, [...values, staffId || null]
@@ -440,7 +496,7 @@ export async function updateSeoPageDraft(client, id, page, staffId) {
     const data = normalizeSeoPage(page);
     const values = pageValues(data);
     const sets = COLUMNS.map((column, index) => {
-        const cast = ['hero_json', 'content_sections_json', 'faqs_json', 'related_links_json', 'schema_json'].includes(column) ? '::jsonb' : column === 'related_service_ids' ? '::bigint[]' : '';
+        const cast = ['hero_json', 'content_sections_json', 'faqs_json', 'related_links_json', 'schema_json', 'enabled_default_sections_json'].includes(column) ? '::jsonb' : column === 'related_service_ids' ? '::bigint[]' : '';
         return `${column} = $${index + 1}${cast}`;
     });
     const result = await client.query(
@@ -481,8 +537,9 @@ export async function submitSeoPage(client, id, staff) {
     if (duplicate.rows[0]) throw httpError('Another published page already uses this slug.', 409);
     const updated = await client.query(
         `UPDATE seo_landing_pages SET status = 'PUBLISHED', rejection_comment = NULL, updated_by_staff = $2,
-          published_by = $2, approved_by = COALESCE(approved_by, $2), approved_at = COALESCE(approved_at, NOW()),
-          published_at = NOW(), archived_at = NULL, updated_at = NOW() WHERE id = $1 RETURNING *`, [id, staff?.id || null]
+          published_by = $3, approved_by = COALESCE(approved_by, $4), approved_at = COALESCE(approved_at, NOW()),
+          published_at = NOW(), archived_at = NULL, updated_at = NOW() WHERE id = $1 RETURNING *`,
+        [id, staff?.id || null, staff?.id || null, staff?.id || null]
     );
     const saved = rowToSeoPage(updated.rows[0]);
     await syncSeoRecordOnPublish(client, saved, staff?.id);

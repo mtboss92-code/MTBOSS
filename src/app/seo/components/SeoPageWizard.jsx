@@ -57,7 +57,12 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   const currentId = pageId || page.id || null;
   const draftBanner = hasLocalDraft && !draftDismissed && !initialMapped;
 
-  const setField = (key, value) => setPage((prev) => ({ ...prev, [key]: value }));
+  const setField = (key, value) => setPage((prev) => {
+    const next = { ...prev, [key]: value };
+    if (key === 'slug' && !String(prev.canonicalUrl || '').trim()) next.canonicalUrl = `https://www.MTBOSS.in/landing/${slugify(value)}`;
+    if (key === 'title' && !String(prev.slug || '').trim() && !String(prev.canonicalUrl || '').trim()) next.canonicalUrl = `https://www.MTBOSS.in/landing/${slugify(value)}`;
+    return next;
+  });
   const setHero = (key, value) => setPage((prev) => ({ ...prev, hero: { ...prev.hero, [key]: value } }));
 
   useEffect(() => {

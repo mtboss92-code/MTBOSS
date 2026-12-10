@@ -79,7 +79,7 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 w-full max-w-sm mx-auto relative">
+    <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 w-full max-w-sm mx-auto relative box-border overflow-visible">
       <div className="text-center mb-5">
         <h3 className="text-xl font-bold text-gray-900">
           Get a Free Consultation
@@ -107,14 +107,14 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
               Full Name <RequiredAsterisk />
             </label>
             <div className="relative">
-              <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"
                 name="name"
                 placeholder="Your full name"
                 value={formData.name}
                 onChange={handleChange}
-                className="w-full pl-9 pr-3 py-2.5 border border-gray-300 text-gray-900 rounded-lg text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-blue)] focus:border-transparent transition-all"
+                className="w-full min-h-12 box-border pl-11 pr-3 py-3 border border-gray-300 text-gray-900 rounded-lg text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-blue)] focus:border-transparent transition-all"
               />
             </div>
           </div>
@@ -125,28 +125,28 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
                 Phone <RequiredAsterisk />
               </label>
               <div className="relative">
-                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Phone className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   type="tel"
                   name="phone"
                   placeholder="10-digit number"
                   value={formData.phone}
                   onChange={handleChange}
-                  className="w-full pl-9 pr-3 py-2.5 border border-gray-300 text-gray-900 rounded-lg text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-blue)] focus:border-transparent transition-all"
+                  className="w-full min-h-12 box-border pl-11 pr-3 py-3 border border-gray-300 text-gray-900 rounded-lg text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-blue)] focus:border-transparent transition-all"
                 />
               </div>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1.5">Email</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   type="email"
                   name="email"
                   placeholder="Optional"
                   value={formData.email}
                   onChange={handleChange}
-                  className="w-full pl-9 pr-3 py-2.5 border border-gray-300 text-gray-900 rounded-lg text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-blue)] focus:border-transparent transition-all"
+                  className="w-full min-h-12 box-border pl-11 pr-3 py-3 border border-gray-300 text-gray-900 rounded-lg text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-blue)] focus:border-transparent transition-all"
                 />
               </div>
             </div>
@@ -159,7 +159,7 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
                 name="service"
                 value={formData.service}
                 onChange={handleChange}
-                className="w-full px-3 py-2.5 pr-8 text-gray-900 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-blue)] focus:border-transparent bg-white appearance-none transition-all"
+                className="w-full min-h-12 box-border px-3 py-3 pr-9 text-gray-900 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-blue)] focus:border-transparent bg-white appearance-none transition-all"
               >
                 <option value="" disabled>Select a service</option>
                 <option value="Construction">Construction</option>
@@ -170,21 +170,21 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
                 <option value="Franchise">Franchise</option>
                 <option value="Others">Others</option>
               </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-gray-700 mb-1.5">Message</label>
             <div className="relative">
-              <MessageSquare className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+              <MessageSquare className="pointer-events-none absolute left-3 top-3 w-4 h-4 text-gray-400" />
               <textarea
                 name="message"
                 placeholder="Tell us about your project..."
                 rows={3}
                 value={formData.message}
                 onChange={handleChange}
-                className="w-full pl-9 pr-3 py-2.5 text-gray-900 border border-gray-300 rounded-lg text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-blue)] focus:border-transparent resize-none transition-all"
+                className="w-full min-h-28 box-border pl-11 pr-3 py-3 text-gray-900 border border-gray-300 rounded-lg text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-blue)] focus:border-transparent resize-y transition-all"
               />
             </div>
           </div>

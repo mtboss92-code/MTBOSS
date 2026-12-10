@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { DEFAULT_SEO_IMAGE } from '@/lib/seo-landing-page';
 
 export function normalizeContentImageUrl(value) {
   const url = String(value || '').trim();
@@ -12,14 +13,14 @@ export function normalizeContentImageUrl(value) {
 }
 
 export default function ContentThumbnail({ src, alt = '', className = '' }) {
-  const imageUrl = normalizeContentImageUrl(src);
+  const imageUrl = normalizeContentImageUrl(src || DEFAULT_SEO_IMAGE);
   const [failedUrl, setFailedUrl] = useState('');
 
-  if (!imageUrl || failedUrl === imageUrl) {
+  if (!imageUrl) {
     return <div className={`cms-thumb cms-thumb-fallback ${className}`.trim()} aria-label="No image available"><span aria-hidden="true">▧</span><small>No image</small></div>;
   }
 
   // Remote sources are dynamic CMS data, so a native image is used with a reliable error fallback.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className={`cms-thumb ${className}`.trim()} src={imageUrl} alt={alt} loading="lazy" decoding="async" onError={() => setFailedUrl(imageUrl)} />;
+  return <img className={`cms-thumb ${className}`.trim()} src={failedUrl === imageUrl ? DEFAULT_SEO_IMAGE : imageUrl} alt={alt} loading="lazy" decoding="async" onError={(event) => { if (event.currentTarget.src !== DEFAULT_SEO_IMAGE) setFailedUrl(imageUrl); }} />;
 }

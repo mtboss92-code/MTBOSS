@@ -16,6 +16,8 @@ export const FIELD_MAP = new Map([
     ['hero badge', 'hero.badge'],
     ['hero h', 'hero.h1'],
     ['hero h1', 'hero.h1'],
+    ['h page title', 'hero.h1'],
+    ['hero h page title', 'hero.h1'],
     ['hero subtitle', 'hero.subtitle'],
     ['hero description', 'hero.description'],
     ['hero image url', 'hero.imageUrl'],
@@ -61,7 +63,17 @@ export const FIELD_MAP = new Map([
     ['change frequency', 'changeFrequency'],
     // Tab 6 - Links & schema
     ['related service ids', 'relatedServiceIds'],
+    ['related service slugs', 'relatedServiceSlugs'],
+    ['quick home services', 'showQuickHomeServices'],
+    ['construction services', 'showConstructionServices'],
+    ['construction budget calculator', 'showFreePlanningTool'],
+    ['free planning tool', 'showFreePlanningTool'],
+    ['final cta', 'showFinalCTA'],
+    ['footer', 'showFooter'],
     ['related links', 'relatedLinks'],
+    ['link title', 'relatedLink.title'],
+    ['link url', 'relatedLink.href'],
+    ['display order', 'displayOrder'],
     ['schema json', 'schema'],
 ]);
 
@@ -156,6 +168,7 @@ export function labelledSeoPage(text) {
           return { type: 'manual', id: null, title: title || href || '', slug: '', href: href || '' };
         }).filter((l) => l.title || l.href);
       } else if (key === 'relatedServiceIds') data.relatedServiceIds = splitList(joined).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+      else if (['showQuickHomeServices', 'showConstructionServices', 'showFreePlanningTool', 'showFooter'].includes(key)) setPath(data, key, !/^(no|false|0|off)$/i.test(joined));
       else if (key === 'schema') {
         try { data.schema = JSON.parse(joined); } catch { warnings.push('Schema JSON could not be parsed and was ignored.'); }
       } else if (key === 'secondaryKeywords') data.secondaryKeywords = splitList(joined).join(', ');

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import pool from '@/lib/db';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
 import { submitSeoPage } from '@/lib/seo-landing-page';
@@ -17,6 +18,10 @@ export async function POST(req, { params }) {
       targetType: 'SEO_LANDING_PAGE', targetId: String(id), req,
       newValues: result,
     });
+    if (result.slug) {
+      revalidatePath(`/landing/${result.slug}`);
+      revalidatePath('/sitemap.xml');
+    }
     return NextResponse.json({ success: true, data: result, warnings: result.warnings || [] });
   } catch (error) {
     await client.query('ROLLBACK');
