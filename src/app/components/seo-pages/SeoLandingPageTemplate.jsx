@@ -105,29 +105,6 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </aside>
     </div></section>
 
-    <section className="sp-block sp-default-info" aria-label="MTBOSS services and contact details">
-      <div className="sp-wrap">
-        <h2>Other MTBOSS Services for Homeowners</h2>
-        <ul>
-          <li><strong>Construction and renovation:</strong> New homes, extra floors, remodelling, repairs and waterproofing.</li>
-          <li><strong>Property services:</strong> Verified property buying, selling and renting.</li>
-          <li><strong>Doorstep home services:</strong> Electrician, plumber, AC repair, pest control, painter and carpenter services.</li>
-          <li><strong>Building materials:</strong> Cement, steel, bricks, tiles and more through the Shop Now section.</li>
-        </ul>
-
-        <h2>Contact MTBOSS</h2>
-        <p>Ready to compare options? Send your floor plan or room photos on WhatsApp and get a clear next step from our team.</p>
-        <ul>
-          <li><strong>Website:</strong> <a href="https://www.mtboss.in">www.mtboss.in</a></li>
-          <li><strong>Phone:</strong> <a href="tel:+919458410866">+91 94584 10866</a></li>
-          <li><strong>WhatsApp:</strong> <a href="https://wa.me/919458410866">Chat with MTBOSS on WhatsApp</a></li>
-          <li><strong>Email:</strong> <a href="mailto:inquiry@mtboss.in">inquiry@mtboss.in</a></li>
-          <li><strong>Office Address:</strong> Harthala, Kanth Road, Behind KR Collection, near Domino&apos;s, Moradabad, Uttar Pradesh, India.</li>
-          <li><strong>Useful pages:</strong> <Link href="/">Home</Link> · <Link href="/budget-calculator">Budget calculator</Link> · <Link href="/portfolio">Project gallery</Link></li>
-        </ul>
-      </div>
-    </section>
-
     {faqs.length > 0 && <section className="sp-block alt"><div className="sp-wrap sp-narrow">
       <div className="sp-section-title"><h2>Frequently Asked Questions</h2></div>
       <div className="sp-faqs">
@@ -220,7 +197,6 @@ const CSS = `
 .sp-enquiry{background:linear-gradient(180deg,#f3f7ff,#fff);padding:50px 0}
 .sp-section-title{text-align:center;margin-bottom:24px}.sp-section-title h2{font-size:30px;margin:0 0 6px;color:#0b1629}.sp-section-title p{margin:0;color:#52627f}
 .sp-block{padding:48px 0}.sp-block.alt{background:#f3f7ff}
-.sp-default-info{background:#fff;border-top:1px solid #e6edf9}.sp-default-info h2{max-width:1100px;margin:0 auto 14px;padding:0 20px;font-size:clamp(26px,3vw,38px);color:#0b1629}.sp-default-info p,.sp-default-info ul{max-width:1100px;margin:0 auto 18px;padding-left:42px;padding-right:20px;color:#33425e}.sp-default-info ul{display:grid;gap:10px}.sp-default-info a{color:#1677ff;text-decoration:underline}.sp-default-info strong{color:#0b1629}
 .sp-quick-services{background:#fff}.sp-quick-grid{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid #dbe6fb;border-radius:10px;overflow:hidden}.sp-quick-grid a{padding:18px 10px;text-align:center;border:1px solid #e1e8f2;color:#0b1629;text-decoration:none;background:#fff}.sp-quick-grid a:hover{color:#1677ff;background:#f3f7ff}
 .sp-calculator{margin:28px auto 0;padding:24px;background:#f3f7ff;border:1px solid #dbe6fb;display:flex;align-items:center;justify-content:space-between;gap:18px;max-width:900px}.sp-calculator strong{font-size:20px}.sp-calculator p{margin:4px 0;color:#52627f}
 .sp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}

@@ -94,11 +94,15 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   }, [tab]);
 
   useEffect(() => {
-    if (tab !== 4 || !linkSearch.trim()) return;
+    if (tab !== 4) return;
     const timer = setTimeout(async () => {
+      const search = linkSearch.trim();
+      const pageQuery = new URLSearchParams({ status: 'PUBLISHED', limit: '100' });
+      if (search) pageQuery.set('search', search);
+      const blogQuery = search ? `?search=${encodeURIComponent(search)}&limit=100` : '?limit=100';
       const [pagesRes, blogsRes] = await Promise.all([
-        fetch(`/api/seo/pages?search=${encodeURIComponent(linkSearch)}&status=PUBLISHED&limit=20`),
-        fetch(`/api/seo/blogs?search=${encodeURIComponent(linkSearch)}`),
+        fetch(`/api/seo/pages?${pageQuery.toString()}`),
+        fetch(`/api/seo/blogs${blogQuery}`),
       ]);
       const pagesJson = await readJson(pagesRes);
       const blogsJson = await readJson(blogsRes);
