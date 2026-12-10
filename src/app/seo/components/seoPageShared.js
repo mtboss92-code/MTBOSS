@@ -40,6 +40,7 @@ export function emptyPage() {
     robotsIndex: true, robotsFollow: true, sitemapInclude: true, sitemapPriority: 0.7, changeFrequency: 'monthly',
     featuredImageUrl: '', featuredImageAlt: '',
     hero: emptyHero(), contentSections: [emptySection()], faqs: [], relatedServiceIds: [], relatedLinks: [], schemaJson: null,
+    showQuickHomeServices: true, showConstructionServices: true, showFreePlanningTool: true, showFooter: true,
   };
 }
 
