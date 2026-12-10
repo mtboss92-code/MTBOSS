@@ -104,17 +104,6 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </aside>
     </div></section>}
 
-    {services.length > 0 && <section className="sp-block"><div className="sp-wrap">
-      <div className="sp-section-title"><h2>Construction Services</h2><p>Explore dependable services for planning, building and protecting your property.</p></div>
-      <div className="sp-cards">
-        {services.map((s) => <Link key={s.id || s.slug} className="sp-card" href={`/Services/all/${s.slug}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {s.image && <img src={s.image} alt={s.title} loading="lazy" />}
-          <div><strong>{s.title}</strong>{s.description && <p>{String(s.description).slice(0, 110)}</p>}<span>Learn more →</span></div>
-        </Link>)}
-      </div>
-    </div></section>}
-
     {faqs.length > 0 && <section className="sp-block alt"><div className="sp-wrap sp-narrow">
       <div className="sp-section-title"><h2>Frequently Asked Questions</h2></div>
       <div className="sp-faqs">
@@ -127,6 +116,19 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
         })}
       </div>
     </div></section>}
+
+    {services.length > 0 && <section className="sp-block"><div className="sp-wrap">
+      <div className="sp-section-title"><h2>Construction Services</h2><p>Explore dependable services for planning, building and protecting your property.</p></div>
+      <div className="sp-cards">
+        {services.map((s) => <Link key={s.id || s.slug} className="sp-card" href={`/Services/all/${s.slug}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {s.image && <img src={s.image} alt={s.title} loading="lazy" />}
+          <div><strong>{s.title}</strong>{s.description && <p>{String(s.description).slice(0, 110)}</p>}<span>Learn more →</span></div>
+        </Link>)}
+      </div>
+    </div></section>}
+
+    <section className="sp-calculator"><div className="sp-wrap"><strong>Construction Budget Calculator</strong><p>Plan your project budget before you begin.</p><a className="sp-btn small" href="/calculator">Try the calculator ?</a></div></section>
 
     {links.length > 0 && <section className="sp-block"><div className="sp-wrap">
       <div className="sp-section-title"><h2>Related Links</h2></div>
@@ -200,6 +202,7 @@ const CSS = `
 .sp-enquiry{background:linear-gradient(180deg,#f3f7ff,#fff);padding:50px 0}
 .sp-section-title{text-align:center;margin-bottom:24px}.sp-section-title h2{font-size:30px;margin:0 0 6px;color:#0b1629}.sp-section-title p{margin:0;color:#52627f}
 .sp-block{padding:48px 0}.sp-block.alt{background:#f3f7ff}
+.sp-calculator{margin:28px auto 0;padding:24px;background:#f3f7ff;border:1px solid #dbe6fb;display:flex;align-items:center;justify-content:space-between;gap:18px;max-width:900px}.sp-calculator strong{font-size:20px}.sp-calculator p{margin:4px 0;color:#52627f}
 .sp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
 .sp-card{display:block;background:#fff;border:1px solid #dbe6fb;border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;transition:.15s}
 .sp-card:hover{box-shadow:0 10px 26px rgba(22,119,255,.18);transform:translateY(-2px)}

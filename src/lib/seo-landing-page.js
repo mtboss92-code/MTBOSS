@@ -413,6 +413,15 @@ const placeholders = (n, offset = 0) => Array.from({ length: n }, (_, i) => `$${
 /** Insert a staff draft. Status is always DRAFT. Throws pg 23505 on duplicate slug. */
 export async function insertSeoPageDraft(client, page, staffId) {
     const data = normalizeSeoPage(page);
+    // Deleted pages are no longer public and must not reserve their slug.
+    // Retire the old slug before inserting a replacement (also handles legacy
+    // databases whose unique index was created without a partial condition).
+    await client.query(
+        `UPDATE seo_landing_pages
+            SET slug = LEFT(slug || '-deleted-' || id::text, 180), updated_at = NOW()
+          WHERE slug = $1 AND deleted_at IS NOT NULL`,
+        [data.slug]
+    );
     const values = pageValues(data);
     const casts = placeholders(COLUMNS.length).map((p, i) => (['hero_json', 'content_sections_json', 'faqs_json', 'related_links_json', 'schema_json'].includes(COLUMNS[i]) ? `${p}::jsonb` : COLUMNS[i] === 'related_service_ids' ? `${p}::bigint[]` : p));
     const result = await client.query(
