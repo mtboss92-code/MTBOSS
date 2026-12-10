@@ -41,6 +41,7 @@ export const FIELD_MAP = new Map([
     ['section content', 'section.html'],
     // Tab 4 - FAQs (repeatable)
     ['faq question', 'faq.question'],
+    ['question', 'faq.question'],
     ['faq answer', 'faq.answer'],
     // Tab 5 - SEO
     ['seo title', 'metaTitle'],
@@ -171,6 +172,16 @@ export function labelledSeoPage(text) {
   for (const raw of String(text || '').replace(/\r/g, '').split('\n')) {
     const line = raw.trim();
     if (BANNER.test(line)) { flush(); continue; }
+    // The Word template uses bold free-form headings such as "H2: ..."
+    // instead of the labelled Section Heading fields.
+    const contentHeading = line.match(/^H([1-6]):\s*(.+)$/i);
+    if (contentHeading) {
+      flush();
+      section = { heading: contentHeading[2].trim(), headingLevel: Number(contentHeading[1]) };
+      sections.push(section);
+      target = { key: 'section.html', lines: [] };
+      continue;
+    }
     const match = line.match(/^([^:]{2,60}):\s*(.*)$/);
     const key = match ? FIELD_MAP.get(normalizeLabel(match[1])) : null;
     if (key) {
@@ -182,7 +193,12 @@ export function labelledSeoPage(text) {
       target = { key, lines: [match[2]] };
       continue;
     }
-    if (target) target.lines.push(raw);
+    // In the document template the first paragraph after a Question is its
+    // answer. Keep the question itself from absorbing the answer text.
+    if (target?.key === 'faq.question' && line) {
+      if (faq) faq.question = target.lines.map((value) => value.trim()).filter(Boolean).join(' ');
+      target = { key: 'faq.answer', lines: [raw] };
+    } else if (target) target.lines.push(raw);
   }
   flush();
 
@@ -192,7 +208,7 @@ export function labelledSeoPage(text) {
     return {
       ...rest, id: `section-${index + 1}`,
       layout: LAYOUT_TYPES.includes(normalizedLayout) ? normalizedLayout : 'text',
-      headingLevel: Number(item.headingLevel) || 2,
+      headingLevel: Number(item.headingLevel) || 1,
       cta: ctaText ? { text: ctaText, href: ctaHref || '' } : null,
     };
   });
@@ -213,9 +229,15 @@ function outcome(raw, warnings = [], options = {}) {
 function htmlToLines(html) {
   const safe = sanitizeHtml(html);
   return safe
+    // Preserve DOCX table cell boundaries so labels and values remain
+    // separate lines for the labelled-field mapper.
+    .replace(/<\/(?:td|th)>/gi, '\n').replace(/<\/tr>/gi, '\n')
     .replace(/<li\b[^>]*>/gi, '\n- ').replace(/<\/(?:p|h[1-6]|li|tr|td|th|ul|ol|blockquote)>/gi, '\n').replace(/<br\s*\/?\s*>/gi, '\n')
     .replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => `[${label.replace(/<[^>]+>/g, '')}](${href})`)
     .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**')
+    .replace(/\*\*(H[1-6]:[^*\n]+)\*\*/gi, '$1')
+    .replace(/\*\*(Question:\s*[^*\n]+)\*\*/gi, '$1')
+    .replace(/\*\*([^*\n]+):\*\*/g, '$1:')
     .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 }
 

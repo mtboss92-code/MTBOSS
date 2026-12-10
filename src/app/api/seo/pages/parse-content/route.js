@@ -9,7 +9,7 @@ export async function POST(req) {
   const staff = await requireSeoStaff(req, 'seo.page.import');
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   const rate = consumeRateLimit(`seo-page-parse:${staff.id}`);
-  if (!rate.ok) return NextResponse.json({ success: false, error: 'Too many imports. Please wait and try again.' }, { status: 429 });
+  if (!rate.allowed) return NextResponse.json({ success: false, error: 'Too many imports. Please wait and try again.' }, { status: 429 });
 
   const contentType = req.headers.get('content-type') || '';
   try {
