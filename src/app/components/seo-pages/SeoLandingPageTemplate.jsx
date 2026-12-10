@@ -105,7 +105,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
     </div></section>}
 
     {services.length > 0 && <section className="sp-block"><div className="sp-wrap">
-      <div className="sp-section-title"><h2>Related Services</h2></div>
+      <div className="sp-section-title"><h2>Construction Services</h2><p>Explore dependable services for planning, building and protecting your property.</p></div>
       <div className="sp-cards">
         {services.map((s) => <Link key={s.id || s.slug} className="sp-card" href={`/Services/all/${s.slug}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -168,10 +168,10 @@ const CSS = `
 .sp-sub{font-size:19px;margin:0 0 10px;color:#cfe0ff}
 .sp-desc{margin:0 0 22px;color:#b6c8ea}
 .sp-cta-row{display:flex;flex-wrap:wrap;gap:12px}.sp-cta-row.center{justify-content:center}
-.sp-btn{display:inline-flex;align-items:center;justify-content:center;background:#1677ff;color:#fff;border:2px solid #1677ff;padding:12px 24px;border-radius:10px;font-weight:700;text-decoration:none;cursor:pointer;transition:.15s}
-.sp-btn:hover{background:#0958d9;border-color:#0958d9}
+.sp-btn{display:inline-flex;align-items:center;justify-content:center;background:#fff;color:#1677ff;border:1px solid #b9d3ff;padding:12px 24px;border-radius:10px;font-weight:700;text-decoration:none;cursor:pointer;transition:.15s}
+.sp-btn:hover{background:#1677ff;border-color:#1677ff;color:#fff}
 .sp-btn.ghost{background:transparent;border-color:rgba(255,255,255,.55);color:#fff}.sp-btn.ghost:hover{background:rgba(255,255,255,.12)}
-.sp-btn.white{background:#fff;color:#0b1629;border-color:#fff}.sp-btn.white:hover{background:#e8f1ff}
+.sp-btn.white{background:#fff;color:#1677ff;border-color:#b9d3ff}.sp-btn.white:hover{background:#1677ff;color:#fff;border-color:#1677ff}
 .sp-btn.small{padding:8px 18px;font-size:14px;margin-top:8px}
 .sp-hero-img img{width:100%;max-height:380px;object-fit:cover;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:block}
 .sp-stats{background:#fff;border-bottom:1px solid #e6edf9}
@@ -192,8 +192,9 @@ const CSS = `
 .sp-aside{display:grid;gap:16px;align-content:start;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto}
 .sp-toc{min-height:0}
 .sp-toc-card{background:#f3f7ff;border:1px solid #dbe6fb;border-radius:14px;padding:18px}
-.sp-appointment .sp-toc-card{background:#fff}.sp-appointment h2{font-size:22px;border-bottom:1px solid #e1e8f2;padding-bottom:10px;margin:0 0 12px}
-.sp-appointment form{display:grid;gap:10px}.sp-appointment input,.sp-appointment textarea,.sp-appointment select{width:100%;min-height:40px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px}.sp-appointment textarea{min-height:70px}.sp-appointment button{width:100%;border:0;border-radius:8px;padding:11px;background:#eda735;color:#fff;font-weight:700}
+.sp-appointment .sp-toc-card{background:#fff;padding:16px}.sp-appointment h2{font-size:22px;border-bottom:1px solid #e1e8f2;padding-bottom:10px;margin:0 0 12px}
+.sp-appointment .max-w-sm{max-width:none}.sp-appointment form{display:grid;gap:8px}.sp-appointment form>div{gap:8px!important}.sp-appointment label{font-size:12px!important}.sp-appointment input,.sp-appointment textarea,.sp-appointment select{width:100%;min-height:38px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 9px;font-size:12px}.sp-appointment textarea{min-height:62px}.sp-appointment button{width:100%;border:1px solid #b9d3ff;border-radius:8px;padding:10px;background:#fff;color:#1677ff;font-weight:700}.sp-appointment button:hover{background:#1677ff;color:#fff}
+.sp-toc ol{max-height:270px;overflow:auto;padding-right:6px}.sp-toc li{background:#fff;border:1px solid #e1e8f2;border-radius:8px;padding:7px 9px;margin-bottom:6px}
 .sp-toc h2{font-size:16px;margin:0 0 10px;color:#0b1629}
 .sp-toc ol{margin:0;padding-left:18px;font-size:14px}.sp-toc li{margin-bottom:6px}.sp-toc a{color:#1677ff;text-decoration:none}.sp-toc a:hover{text-decoration:underline}
 .sp-enquiry{background:linear-gradient(180deg,#f3f7ff,#fff);padding:50px 0}
