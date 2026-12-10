@@ -1,13 +1,14 @@
 /**
- * Twilio Verify OTP — server-side only.
- * OTPs are generated/verified by Twilio; we never store OTP codes.
+ * Centralized OTP service for MT-Boss (website + mobile).
+ * Delivery/verification: MSG91 SendOTP v5 (server-side only).
+ * OTP codes are never stored locally and must never be logged in production.
  */
 
-import twilio from 'twilio';
 import pool from '@/lib/db';
 import { createInitializationGuard } from '@/lib/api-utils';
+import { msg91SendOtp, msg91VerifyOtp, msg91RetryOtp } from '@/lib/msg91-client';
 
-/** Fixed OTP for local/dev flow testing when OTP_DEV_MODE skips Twilio. */
+/** Fixed OTP for local/dev flow testing when OTP_DEV_MODE skips MSG91. */
 export const DEV_FIXED_OTP = '123456';
 
 export const OTP_LENGTH = 6;
@@ -17,7 +18,7 @@ export const RATE_LIMIT_MAX_PER_HOUR = 5;
 export const VERIFY_ATTEMPTS_MAX_PER_HOUR = 15;
 
 /**
- * Skip real Twilio outside production (or when OTP_DEV_MODE=true).
+ * Skip real MSG91 outside production (or when OTP_DEV_MODE=true).
  */
 export function isOtpDevMode() {
   if (process.env.OTP_DEV_MODE === 'true') return true;
@@ -60,25 +61,6 @@ export function getClientIp(req) {
   return 'unknown';
 }
 
-function getTwilioConfig() {
-  const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim();
-  const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
-  const verifyServiceSid = process.env.TWILIO_VERIFY_SERVICE_SID?.trim();
-
-  if (!accountSid || !authToken || !verifyServiceSid) {
-    throw new Error(
-      'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_VERIFY_SERVICE_SID must be configured for OTP delivery.',
-    );
-  }
-
-  return { accountSid, authToken, verifyServiceSid };
-}
-
-function getTwilioClient() {
-  const { accountSid, authToken } = getTwilioConfig();
-  return twilio(accountSid, authToken);
-}
-
 export const ensureOtpRateLimitSchema = createInitializationGuard(async () => {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS public.mobile_otp_rate_limits (
@@ -90,13 +72,15 @@ export const ensureOtpRateLimitSchema = createInitializationGuard(async () => {
   await pool.query(
     `CREATE INDEX IF NOT EXISTS idx_mobile_otp_rate_limits_mobile ON public.mobile_otp_rate_limits(mobile)`,
   );
-  await pool.query(`
+  await pool
+    .query(`
     ALTER TABLE public.mobile_otp_rate_limits
       ADD COLUMN IF NOT EXISTS ip VARCHAR(64)
-  `).catch(() => {});
-  await pool.query(
-    `CREATE INDEX IF NOT EXISTS idx_mobile_otp_rate_limits_ip ON public.mobile_otp_rate_limits(ip)`,
-  ).catch(() => {});
+  `)
+    .catch(() => {});
+  await pool
+    .query(`CREATE INDEX IF NOT EXISTS idx_mobile_otp_rate_limits_ip ON public.mobile_otp_rate_limits(ip)`)
+    .catch(() => {});
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS public.mobile_otp_verify_attempts (
@@ -112,7 +96,7 @@ export const ensureOtpRateLimitSchema = createInitializationGuard(async () => {
   await pool.query(
     `CREATE INDEX IF NOT EXISTS idx_mobile_otp_verify_attempts_ip ON public.mobile_otp_verify_attempts(ip)`,
   );
-}, 24 * 60 * 60 * 1000, 'twilio_otp_rate_schema');
+}, 24 * 60 * 60 * 1000, 'otp_service_rate_schema');
 
 /**
  * Phone + IP rate limits for send/resend. Does not store OTP codes.
@@ -178,10 +162,10 @@ export async function assertAndRecordOtpSend({ mobileDigits, ip }) {
       }
     }
 
-    await client.query(
-      `INSERT INTO mobile_otp_rate_limits (mobile, ip) VALUES ($1, $2)`,
-      [mobileDigits, ip || null],
-    );
+    await client.query(`INSERT INTO mobile_otp_rate_limits (mobile, ip) VALUES ($1, $2)`, [
+      mobileDigits,
+      ip || null,
+    ]);
     await client.query('COMMIT');
 
     pool
@@ -237,10 +221,10 @@ export async function assertAndRecordOtpVerifyAttempt({ mobileDigits, ip }) {
     }
   }
 
-  await pool.query(
-    `INSERT INTO mobile_otp_verify_attempts (mobile, ip) VALUES ($1, $2)`,
-    [mobileDigits, ip || null],
-  );
+  await pool.query(`INSERT INTO mobile_otp_verify_attempts (mobile, ip) VALUES ($1, $2)`, [
+    mobileDigits,
+    ip || null,
+  ]);
   pool
     .query(`DELETE FROM mobile_otp_verify_attempts WHERE attempted_at < NOW() - INTERVAL '2 hours'`)
     .catch(() => {});
@@ -249,51 +233,78 @@ export async function assertAndRecordOtpVerifyAttempt({ mobileDigits, ip }) {
 }
 
 /**
- * Send OTP via Twilio Verify (or log fixed OTP in dev mode).
+ * Send OTP via MSG91 (or fixed OTP in dev mode).
  * @param {string} e164Phone - e.g. +919876543210
+ * @param {{ ip?: string | null }} [options]
  */
-export async function sendTwilioOtp(e164Phone) {
+export async function sendOtp(e164Phone, options = {}) {
   if (isOtpDevMode()) {
-    console.info('[twilio-otp] Development delivery bypass is active; no code was logged.');
-    return { sid: null, status: 'dev', to: e164Phone };
+    console.info('[otp-service] Development delivery bypass is active; no code was logged.');
+    return { requestId: null, status: 'dev', to: e164Phone };
   }
 
-  const { verifyServiceSid } = getTwilioConfig();
-  const client = getTwilioClient();
-
   try {
-    const verification = await client.verify.v2
-      .services(verifyServiceSid)
-      .verifications.create({ to: e164Phone, channel: 'sms' });
-
-    return {
-      sid: verification.sid,
-      status: verification.status,
-      to: e164Phone,
-    };
+    return await msg91SendOtp(e164Phone, {
+      otpLength: OTP_LENGTH,
+      otpExpiryMinutes: OTP_VALID_MINUTES,
+      userIp: options.ip || null,
+    });
   } catch (err) {
-    console.error('[twilio-otp] send failed:', {
+    console.error('[otp-service] send failed:', {
       message: err?.message,
       code: err?.code,
       status: err?.status,
-      moreInfo: err?.moreInfo,
     });
-    const userError = mapTwilioSendError(err);
-    const wrapped = new Error(userError);
-    wrapped.status = err?.status >= 400 && err?.status < 500 ? 400 : 502;
+    const wrapped = new Error(err?.message || 'Failed to send OTP. Please try again.');
+    wrapped.status = err?.status || 502;
     wrapped.code = err?.code;
     throw wrapped;
   }
 }
 
 /**
- * Verify OTP exclusively via Twilio Verify (or fixed code in dev).
+ * Resend OTP. Default: request a new OTP via SendOTP (same as previous provider resend behavior).
+ * Set MSG91_RESEND_MODE=retry to reuse MSG91 Retry API (same OTP code).
+ * @param {string} e164Phone
+ * @param {{ ip?: string | null }} [options]
+ */
+export async function resendOtp(e164Phone, options = {}) {
+  if (isOtpDevMode()) {
+    console.info('[otp-service] Development delivery bypass is active; no code was logged.');
+    return { requestId: null, status: 'dev', to: e164Phone };
+  }
+
+  const mode = String(process.env.MSG91_RESEND_MODE || 'send').trim().toLowerCase();
+  try {
+    if (mode === 'retry') {
+      return await msg91RetryOtp(e164Phone);
+    }
+    return await msg91SendOtp(e164Phone, {
+      otpLength: OTP_LENGTH,
+      otpExpiryMinutes: OTP_VALID_MINUTES,
+      userIp: options.ip || null,
+    });
+  } catch (err) {
+    console.error('[otp-service] resend failed:', {
+      message: err?.message,
+      code: err?.code,
+      status: err?.status,
+    });
+    const wrapped = new Error(err?.message || 'Failed to resend OTP. Please try again.');
+    wrapped.status = err?.status || 502;
+    wrapped.code = err?.code;
+    throw wrapped;
+  }
+}
+
+/**
+ * Verify OTP exclusively via MSG91 (or fixed code in dev).
  * @returns {Promise<{ ok: true } | { ok: false, status: number, error: string }>}
  */
-export async function verifyTwilioOtp(e164Phone, code) {
+export async function verifyOtp(e164Phone, code) {
   const otp = String(code ?? '').trim();
-  if (!/^\d{6}$/.test(otp)) {
-    return { ok: false, status: 400, error: 'OTP must be 6 digits.' };
+  if (!new RegExp(`^\\d{${OTP_LENGTH}}$`).test(otp)) {
+    return { ok: false, status: 400, error: `OTP must be ${OTP_LENGTH} digits.` };
   }
 
   if (isOtpDevMode()) {
@@ -301,87 +312,14 @@ export async function verifyTwilioOtp(e164Phone, code) {
     return { ok: false, status: 400, error: 'Incorrect OTP. Please check and try again.' };
   }
 
-  const { verifyServiceSid } = getTwilioConfig();
-  const client = getTwilioClient();
-
   try {
-    const check = await client.verify.v2
-      .services(verifyServiceSid)
-      .verificationChecks.create({ to: e164Phone, code: otp });
-
-    if (check.status === 'approved') {
-      return { ok: true };
-    }
-
-    return {
-      ok: false,
-      status: 400,
-      error: 'Incorrect OTP. Please check and try again.',
-    };
+    return await msg91VerifyOtp(e164Phone, otp);
   } catch (err) {
-    console.error('[twilio-otp] verify failed:', err?.message || err);
-    return mapTwilioVerifyError(err);
-  }
-}
-
-function mapTwilioSendError(err) {
-  const code = Number(err?.code);
-  const status = err?.status;
-  const message = String(err?.message || '').toLowerCase();
-
-  if (code === 20003 || status === 401 || message.includes('authenticate')) {
-    return 'Twilio authentication failed. Check TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN.';
-  }
-  if (code === 20404 || message.includes('not found')) {
-    return 'Twilio Verify service not found. Check TWILIO_VERIFY_SERVICE_SID.';
-  }
-  if (code === 60200 || (status === 400 && message.includes('invalid'))) {
-    return 'Invalid phone number. Use E.164 format (+91XXXXXXXXXX).';
-  }
-  if (code === 60203) {
-    return 'Maximum OTP send attempts reached. Try again later.';
-  }
-  if (code === 60212) {
-    return 'Too many OTP requests. Please wait before trying again.';
-  }
-  // Trial accounts can only SMS verified numbers
-  if (code === 21608 || message.includes('unverified') || message.includes('trial')) {
-    return 'Trial Twilio accounts can only send OTP to verified numbers. Verify this phone in Twilio Console, or upgrade the account.';
-  }
-  if (process.env.NODE_ENV !== 'production' && err?.message) {
-    return `Failed to send OTP: ${err.message}`;
-  }
-  return 'Failed to send OTP. Please try again.';
-}
-
-function mapTwilioVerifyError(err) {
-  const code = err?.code;
-  const message = String(err?.message || '').toLowerCase();
-
-  if (code === 20404 || message.includes('not found')) {
+    console.error('[otp-service] verify failed:', err?.message || err);
     return {
       ok: false,
-      status: 400,
-      error: 'No valid OTP found. Please request a new one.',
+      status: err?.status || 502,
+      error: err?.message || 'Unable to verify OTP. Please try again.',
     };
   }
-  if (code === 60202 || message.includes('max check')) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'Maximum OTP attempts exceeded. Request a new OTP.',
-    };
-  }
-  if (message.includes('expired')) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'OTP has expired. Please request a new one.',
-    };
-  }
-  return {
-    ok: false,
-    status: 502,
-    error: 'Unable to verify OTP. Please try again.',
-  };
 }

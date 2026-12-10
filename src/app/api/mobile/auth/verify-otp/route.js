@@ -3,15 +3,15 @@ import {
   parseIndianPhone,
   getClientIp,
   assertAndRecordOtpVerifyAttempt,
-  verifyTwilioOtp,
+  verifyOtp,
   OTP_LENGTH,
-} from '@/lib/twilio-otp';
+} from '@/lib/otp-service';
 import { issueSessionAfterOtp } from '@/lib/otp-auth-session';
 import { VALID_MOBILE_ROLES } from '@/lib/mobile-auth';
 
 /**
  * POST /api/mobile/auth/verify-otp
- * Verifies OTP via Twilio Verify, then issues partner/customer session JWTs.
+ * Verifies OTP via MSG91, then issues partner/customer session JWTs.
  * Body: { mobile, otp, role, create_if_missing? }
  */
 export async function POST(req) {
@@ -54,7 +54,7 @@ export async function POST(req) {
       );
     }
 
-    const otpCheck = await verifyTwilioOtp(parsed.e164, otp);
+    const otpCheck = await verifyOtp(parsed.e164, otp);
     if (!otpCheck.ok) {
       return NextResponse.json({ success: false, error: otpCheck.error }, { status: otpCheck.status });
     }

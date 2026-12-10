@@ -1,6 +1,6 @@
 /**
  * Shared post-OTP session issuance for web + mobile.
- * OTP itself is verified via Twilio before these helpers run.
+ * OTP itself is verified via MSG91 before these helpers run.
  */
 
 import { NextResponse } from 'next/server';
@@ -56,7 +56,7 @@ const ROLE_COOKIE_MAP = {
 };
 
 /**
- * After Twilio OTP success: resolve partner, issue JWT + refresh, set cookies.
+ * After MSG91 OTP success: resolve partner, issue JWT + refresh, set cookies.
  * @param {{ mobileDigits: string, role: string, createIfMissing?: boolean }} opts
  */
 export async function issueSessionAfterOtp({ mobileDigits, role, createIfMissing = false }) {

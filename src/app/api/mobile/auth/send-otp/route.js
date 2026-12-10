@@ -3,15 +3,15 @@ import {
   parseIndianPhone,
   getClientIp,
   assertAndRecordOtpSend,
-  sendTwilioOtp,
+  sendOtp,
   isOtpDevMode,
   OTP_VALID_MINUTES,
   RESEND_COOLDOWN_SECONDS,
-} from '@/lib/twilio-otp';
+} from '@/lib/otp-service';
 
 /**
  * POST /api/mobile/auth/send-otp
- * Legacy-compatible wrapper around Twilio Verify.
+ * Mobile-compatible wrapper around centralized MSG91 OTP service.
  * Body: { mobile: "9876543210" } or { phone: "+919876543210" }
  */
 export async function POST(req) {
@@ -42,7 +42,7 @@ export async function POST(req) {
     }
 
     try {
-      await sendTwilioOtp(parsed.e164);
+      await sendOtp(parsed.e164, { ip });
     } catch (smsErr) {
       console.error('[send-otp] SMS delivery failed:', smsErr.message);
       return NextResponse.json(

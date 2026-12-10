@@ -3,11 +3,11 @@ import {
   parseIndianPhone,
   getClientIp,
   assertAndRecordOtpSend,
-  sendTwilioOtp,
+  sendOtp,
   isOtpDevMode,
   OTP_VALID_MINUTES,
   RESEND_COOLDOWN_SECONDS,
-} from '@/lib/twilio-otp';
+} from '@/lib/otp-service';
 
 /**
  * POST /api/auth/send-otp
@@ -35,7 +35,7 @@ export async function POST(req) {
     }
 
     try {
-      await sendTwilioOtp(parsed.e164);
+      await sendOtp(parsed.e164, { ip });
     } catch (smsErr) {
       console.error('[auth/send-otp] delivery failed:', smsErr.message);
       return NextResponse.json(

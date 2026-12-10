@@ -20,9 +20,19 @@ function appUrl(req) {
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const code = searchParams.get('code');
+  const rawState = searchParams.get('state') || '';
+  const mobileState = rawState.match(/^mtboss-mobile:([A-Za-z0-9_-]{20,128})$/)?.[1] || null;
   const baseUrl = appUrl(req);
+  const mobileRedirect = (values) => {
+    const target = new URL('mtbossmobileapp://oauth');
+    for (const [key, value] of Object.entries(values)) {
+      if (value) target.searchParams.set(key, value);
+    }
+    return target.toString();
+  };
 
   if (!code) {
+    if (mobileState) return NextResponse.redirect(mobileRedirect({ error: 'oauth_failed', state: mobileState }));
     return NextResponse.redirect(`${baseUrl}/login?error=oauth_failed`);
   }
 
@@ -100,11 +110,14 @@ export async function GET(req) {
     );
 
     const response = NextResponse.redirect(
-      `${baseUrl}/auth/success?code=${encodeURIComponent(exchangeCode)}`
+      mobileState
+        ? mobileRedirect({ code: exchangeCode, state: mobileState })
+        : `${baseUrl}/auth/success?code=${encodeURIComponent(exchangeCode)}`
     );
     return setAuthCookie(response, 'auth-token', token);
   } catch (err) {
     console.error('Google OAuth error:', err);
+    if (mobileState) return NextResponse.redirect(mobileRedirect({ error: 'oauth_failed', state: mobileState }));
     return NextResponse.redirect(`${baseUrl}/login?error=oauth_failed`);
   }
 }

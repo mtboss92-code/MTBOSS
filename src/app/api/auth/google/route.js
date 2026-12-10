@@ -14,6 +14,10 @@ function appUrl(req) {
 export async function GET(req) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const redirectUri = `${appUrl(req)}/api/auth/callback/google`;
+  const mobileState = new URL(req.url).searchParams.get('mobile_state') || '';
+  if (mobileState && !/^[A-Za-z0-9_-]{20,128}$/.test(mobileState)) {
+    return NextResponse.json({ error: 'Invalid mobile sign-in state' }, { status: 400 });
+  }
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -22,6 +26,7 @@ export async function GET(req) {
     scope: 'openid email profile',
     access_type: 'offline',
   });
+  if (mobileState) params.set('state', `mtboss-mobile:${mobileState}`);
 
   return NextResponse.redirect(
     `https://accounts.google.com/o/oauth2/v2/auth?${params}`
