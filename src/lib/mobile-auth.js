@@ -70,9 +70,9 @@ const PHONE_MATCH_SQL = `RIGHT(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g
  * Does not create accounts — OTP login is only for registered partners.
  * @returns {{ ok: true, entity: object, profile: object } | { ok: false, status: number, error: string, code?: string }}
  */
-async function resolveCustomerByMobile(mobile, { createIfMissing = false } = {}) {
-  await ensureUserModerationSchema();
-  const result = await pool.query(
+async function findCustomerRowByMobile(mobile) {
+  // 1) Match users.phone (any stored format: +91…, spaces, 0-prefix).
+  const byPhone = await pool.query(
     `SELECT id, email, name, phone, is_blocked
        FROM users
       WHERE ${PHONE_MATCH_SQL}
@@ -80,8 +80,63 @@ async function resolveCustomerByMobile(mobile, { createIfMissing = false } = {})
       LIMIT 1`,
     [mobile],
   );
+  if (byPhone.rows[0]) return byPhone.rows[0];
 
-  let user = result.rows[0];
+  // 2) Prior OTP session: mobile_users → users.entity_id (covers empty/corrupt phone).
+  try {
+    const byMobileUser = await pool.query(
+      `SELECT u.id, u.email, u.name, u.phone, u.is_blocked
+         FROM mobile_users mu
+         JOIN users u ON u.id = mu.entity_id
+        WHERE mu.mobile = $1
+          AND mu.role = 'user'
+          AND mu.entity_id IS NOT NULL
+        ORDER BY mu.updated_at DESC NULLS LAST, mu.id DESC
+        LIMIT 1`,
+      [mobile],
+    );
+    if (byMobileUser.rows[0]) return byMobileUser.rows[0];
+  } catch {
+    // Older DBs may lack entity_id / mobile_users — ignore and continue.
+  }
+
+  // 3) Auto-created OTP placeholder accounts.
+  const otpEmail = `m${mobile}@otp.mtboss.local`;
+  const byEmail = await pool.query(
+    `SELECT id, email, name, phone, is_blocked
+       FROM users
+      WHERE LOWER(TRIM(email)) = LOWER(TRIM($1))
+      ORDER BY id DESC
+      LIMIT 1`,
+    [otpEmail],
+  );
+  if (byEmail.rows[0]) return byEmail.rows[0];
+
+  return null;
+}
+
+async function healCustomerPhone(userId, mobile) {
+  try {
+    await pool.query(
+      `UPDATE users
+          SET phone = $1
+        WHERE id = $2
+          AND (
+            phone IS NULL
+            OR BTRIM(phone) = ''
+            OR RIGHT(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), 10) IS DISTINCT FROM $1
+          )`,
+      [mobile, userId],
+    );
+  } catch {
+    // Non-fatal: login can still proceed with the resolved user.
+  }
+}
+
+async function resolveCustomerByMobile(mobile, { createIfMissing = false } = {}) {
+  await ensureUserModerationSchema();
+
+  let user = await findCustomerRowByMobile(mobile);
   if (!user) {
     if (!createIfMissing) {
       return {
@@ -109,6 +164,10 @@ async function resolveCustomerByMobile(mobile, { createIfMissing = false } = {})
       [`User ${mobile.slice(-4)}`, email, passwordHash, mobile],
     );
     user = inserted.rows[0];
+  } else {
+    // Keep phone in sync so the next OTP login hits the primary lookup.
+    await healCustomerPhone(user.id, mobile);
+    user.phone = mobile;
   }
 
   if (user.is_blocked) {

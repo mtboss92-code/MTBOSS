@@ -118,12 +118,16 @@ export default function CustomerMobileOtpAuth({
       if (!res.ok || data.success === false) {
         throw new Error(data.error || 'Verification failed.');
       }
-      if (data.needsSignup) {
-        setMobileSignupToken(data.mobileSignupToken || '');
+      // Existing users must login directly. Signup only when backend explicitly says so.
+      if (data.needsSignup === true && data.mobileSignupToken) {
+        setMobileSignupToken(data.mobileSignupToken);
         setSignupForm((p) => ({ ...p, name: p.name || '' }));
         setStep('signup');
         setInfo(data.message || 'Complete your profile to create an account.');
         return;
+      }
+      if (!data.accessToken && !data.token) {
+        throw new Error(data.error || 'Login failed. Please try again.');
       }
       await finishLogin(data);
     } catch (err) {

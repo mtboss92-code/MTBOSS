@@ -69,42 +69,71 @@ export async function POST(req) {
 
       const phoneMatchSql = `RIGHT(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $1`;
       const existingPhone = await client.query(
-        `SELECT id FROM users WHERE ${phoneMatchSql} LIMIT 1`,
+        `SELECT id, email, name, phone, COALESCE(is_blocked, FALSE) AS is_blocked
+           FROM users
+          WHERE ${phoneMatchSql}
+          ORDER BY id DESC
+          LIMIT 1`,
         [phone],
       );
-      if (existingPhone.rows.length > 0) {
-        await client.query('ROLLBACK');
-        return NextResponse.json(
-          { success: false, error: 'An account already exists for this mobile number. Please sign in with OTP.' },
-          { status: 409 },
-        );
-      }
 
-      let inserted;
-      try {
-        inserted = await client.query(
-          `INSERT INTO users (name, email, password, phone)
-           VALUES ($1, $2, $3, $4)
-           RETURNING id, email, name, phone, FALSE AS is_blocked`,
-          [name, email, hashedPassword, phone],
-        );
-      } catch (error) {
-        await client.query('ROLLBACK');
-        if (error.code === '23505') {
+      let user;
+      let created = false;
+
+      if (existingPhone.rows.length > 0) {
+        // Account already exists for this verified mobile — log them in (do not create a duplicate).
+        user = existingPhone.rows[0];
+        if (user.is_blocked) {
+          await client.query('ROLLBACK');
           return NextResponse.json(
-            { success: false, error: 'Email already exists. Please use a different email.' },
-            { status: 400 },
+            { success: false, error: 'Your account has been blocked. Please contact support.' },
+            { status: 403 },
           );
         }
-        throw error;
+        if (isAdminEmail(user.email)) {
+          await client.query('ROLLBACK');
+          return NextResponse.json(
+            { success: false, error: 'Admin accounts must sign in with email and password.' },
+            { status: 403 },
+          );
+        }
+        // Heal phone storage to canonical 10-digit local form.
+        await client.query(
+          `UPDATE users SET phone = $1 WHERE id = $2
+             AND (
+               phone IS NULL OR BTRIM(phone) = ''
+               OR RIGHT(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), 10) IS DISTINCT FROM $1
+             )`,
+          [phone, user.id],
+        ).catch(() => {});
+        user.phone = phone;
+      } else {
+        try {
+          const inserted = await client.query(
+            `INSERT INTO users (name, email, password, phone)
+             VALUES ($1, $2, $3, $4)
+             RETURNING id, email, name, phone, FALSE AS is_blocked`,
+            [name, email, hashedPassword, phone],
+          );
+          user = inserted.rows[0];
+          created = true;
+        } catch (error) {
+          await client.query('ROLLBACK');
+          if (error.code === '23505') {
+            return NextResponse.json(
+              { success: false, error: 'Email already exists. Please use a different email or sign in with OTP.' },
+              { status: 400 },
+            );
+          }
+          throw error;
+        }
       }
 
-      const user = inserted.rows[0];
       const mobileUser = await upsertMobileUserSession(client, {
         mobile: phone,
         role: 'user',
         entityId: user.id,
-        name: user.name,
+        name: user.name || name,
         status: 'active',
       });
 
@@ -127,17 +156,18 @@ export async function POST(req) {
         email: user.email,
         role: 'user',
         status: 'active',
-        phone: user.phone,
+        phone: user.phone || phone,
       };
 
       const response = NextResponse.json({
         success: true,
-        message: 'Account created successfully.',
+        message: created ? 'Account created successfully.' : 'Signed in to your existing account.',
         token: accessToken,
         accessToken,
         refreshToken,
         user: responseUser,
-      }, { status: 201 });
+        existingAccount: !created,
+      }, { status: created ? 201 : 200 });
 
       clearOtherAuthCookies(response, 'auth-token');
       return setAuthCookie(response, 'auth-token', accessToken);

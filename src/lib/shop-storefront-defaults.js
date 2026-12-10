@@ -31,7 +31,7 @@ export const defaultShopStorefront = {
   hero_button: 'Explore materials',
   search_placeholder: 'Search "cement", "steel" and more',
   categories_heading: 'Shop by category',
-  featured_heading: 'Materials for your next project',
+  featured_heading: 'Featured Product',
   deals_heading: 'Deals on materials',
   arrivals_heading: 'New arrivals',
   catalog_heading: 'Browse all materials',
