@@ -8,11 +8,13 @@ import {
   OTP_VALID_MINUTES,
   RESEND_COOLDOWN_SECONDS,
 } from '@/lib/otp-service';
+import { sanitizeAndroidAppHash } from '@/lib/msg91-client';
 
 /**
  * POST /api/mobile/auth/send-otp
  * Mobile-compatible wrapper around centralized MSG91 OTP service.
  * Body: { mobile: "9876543210" } or { phone: "+919876543210" }
+ * Optional: { android_app_hash } for Android SMS Retriever template variable.
  */
 export async function POST(req) {
   try {
@@ -35,6 +37,10 @@ export async function POST(req) {
       );
     }
 
+    const androidAppHash = sanitizeAndroidAppHash(
+      body?.android_app_hash ?? body?.androidAppHash ?? null,
+    );
+
     const ip = getClientIp(req);
     const rate = await assertAndRecordOtpSend({ mobileDigits: parsed.digits, ip });
     if (!rate.ok) {
@@ -42,7 +48,7 @@ export async function POST(req) {
     }
 
     try {
-      await sendOtp(parsed.e164, { ip });
+      await sendOtp(parsed.e164, { ip, androidAppHash });
     } catch (smsErr) {
       console.error('[send-otp] SMS delivery failed:', smsErr.message);
       return NextResponse.json(

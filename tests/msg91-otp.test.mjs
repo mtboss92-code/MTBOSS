@@ -118,6 +118,33 @@ describe('MSG91 OTP client', () => {
     const result = await msg91VerifyOtp('+919876543210', '123456');
     assert.equal(result.ok, true);
   });
+
+  it('sanitizes Android SMS Retriever hashes and rejects junk', async () => {
+    const { sanitizeAndroidAppHash } = await loadClient();
+    assert.equal(sanitizeAndroidAppHash('AB12cd3Efgh'), 'AB12cd3Efgh');
+    assert.equal(sanitizeAndroidAppHash(' bad hash!! '), null);
+    assert.equal(sanitizeAndroidAppHash(''), null);
+  });
+
+  it('includes android app hash in MSG91 template body vars', async () => {
+    process.env.MSG91_ANDROID_HASH_VAR = 'HASH';
+    globalThis.fetch = mock.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ type: 'success', request_id: 'hash-send' }),
+    }));
+
+    const { msg91SendOtp } = await loadClient();
+    await msg91SendOtp('+919876543210', {
+      otpLength: 6,
+      otpExpiryMinutes: 5,
+      androidAppHash: 'AB12cd3Efgh',
+    });
+
+    const [, init] = globalThis.fetch.mock.calls[0].arguments;
+    const body = JSON.parse(String(init.body));
+    assert.equal(body.HASH, 'AB12cd3Efgh');
+  });
 });
 
 describe('Indian phone normalization (inline parity check)', () => {

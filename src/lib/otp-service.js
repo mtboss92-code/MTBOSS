@@ -6,7 +6,7 @@
 
 import pool from '@/lib/db';
 import { createInitializationGuard } from '@/lib/api-utils';
-import { msg91SendOtp, msg91VerifyOtp, msg91RetryOtp } from '@/lib/msg91-client';
+import { msg91SendOtp, msg91VerifyOtp, msg91RetryOtp, sanitizeAndroidAppHash } from '@/lib/msg91-client';
 
 /** Fixed OTP for local/dev flow testing when OTP_DEV_MODE skips MSG91. */
 export const DEV_FIXED_OTP = '123456';
@@ -235,7 +235,7 @@ export async function assertAndRecordOtpVerifyAttempt({ mobileDigits, ip }) {
 /**
  * Send OTP via MSG91 (or fixed OTP in dev mode).
  * @param {string} e164Phone - e.g. +919876543210
- * @param {{ ip?: string | null }} [options]
+ * @param {{ ip?: string | null, androidAppHash?: string | null }} [options]
  */
 export async function sendOtp(e164Phone, options = {}) {
   if (isOtpDevMode()) {
@@ -248,6 +248,7 @@ export async function sendOtp(e164Phone, options = {}) {
       otpLength: OTP_LENGTH,
       otpExpiryMinutes: OTP_VALID_MINUTES,
       userIp: options.ip || null,
+      androidAppHash: sanitizeAndroidAppHash(options.androidAppHash),
     });
   } catch (err) {
     console.error('[otp-service] send failed:', {
@@ -266,7 +267,7 @@ export async function sendOtp(e164Phone, options = {}) {
  * Resend OTP. Default: request a new OTP via SendOTP (same as previous provider resend behavior).
  * Set MSG91_RESEND_MODE=retry to reuse MSG91 Retry API (same OTP code).
  * @param {string} e164Phone
- * @param {{ ip?: string | null }} [options]
+ * @param {{ ip?: string | null, androidAppHash?: string | null }} [options]
  */
 export async function resendOtp(e164Phone, options = {}) {
   if (isOtpDevMode()) {
@@ -283,6 +284,7 @@ export async function resendOtp(e164Phone, options = {}) {
       otpLength: OTP_LENGTH,
       otpExpiryMinutes: OTP_VALID_MINUTES,
       userIp: options.ip || null,
+      androidAppHash: sanitizeAndroidAppHash(options.androidAppHash),
     });
   } catch (err) {
     console.error('[otp-service] resend failed:', {
