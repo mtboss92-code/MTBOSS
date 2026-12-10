@@ -122,9 +122,26 @@ async function msg91Request(pathWithQuery, { method = 'GET', body = null } = {})
 }
 
 /**
+ * @param {unknown} raw
+ * @returns {string | null}
+ */
+export function sanitizeAndroidAppHash(raw) {
+  const hash = String(raw ?? '').trim();
+  // Google SMS Retriever app hashes are typically 11-char base64-like tokens.
+  if (!/^[A-Za-z0-9+/]{8,16}$/.test(hash)) return null;
+  return hash;
+}
+
+/**
  * Send OTP via MSG91 SendOTP v5.
  * @param {string} e164Phone
- * @param {{ otpLength?: number, otpExpiryMinutes?: number, userIp?: string | null }} [options]
+ * @param {{
+ *   otpLength?: number,
+ *   otpExpiryMinutes?: number,
+ *   userIp?: string | null,
+ *   androidAppHash?: string | null,
+ *   templateVars?: Record<string, string>,
+ * }} [options]
  */
 export async function msg91SendOtp(e164Phone, options = {}) {
   const { templateId } = getMsg91Config();
@@ -147,17 +164,28 @@ export async function msg91SendOtp(e164Phone, options = {}) {
 
   // Optional template variables (case-sensitive names matching MSG91 template).
   // Example: MSG91_TEMPLATE_VARS={"VAR1":"MT-Boss"}
+  /** @type {Record<string, string>} */
   let requestBody = {};
   const rawVars = process.env.MSG91_TEMPLATE_VARS?.trim();
   if (rawVars) {
     try {
       const parsed = JSON.parse(rawVars);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        requestBody = parsed;
+        requestBody = { ...parsed };
       }
     } catch {
       console.error('[msg91] MSG91_TEMPLATE_VARS is not valid JSON; ignoring.');
     }
+  }
+
+  if (options.templateVars && typeof options.templateVars === 'object') {
+    requestBody = { ...requestBody, ...options.templateVars };
+  }
+
+  const androidHash = sanitizeAndroidAppHash(options.androidAppHash);
+  if (androidHash) {
+    const hashVar = process.env.MSG91_ANDROID_HASH_VAR?.trim() || 'HASH';
+    requestBody[hashVar] = androidHash;
   }
 
   const { response, payload, ok } = await msg91Request(`/api/v5/otp?${params.toString()}`, {

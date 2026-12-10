@@ -25,6 +25,7 @@ Mobile   → POST /api/mobile/auth/send-otp | verify-otp
 | `MSG91_BASE_URL` | No | Default `https://control.msg91.com` |
 | `MSG91_PRINCIPAL_ENTITY_ID` | No | Documented for ops; DLT PE ID is normally mapped in MSG91 panel |
 | `MSG91_TEMPLATE_VARS` | No | JSON object of extra template variables if your template needs them |
+| `MSG91_ANDROID_HASH_VAR` | No | Template variable name for Android SMS Retriever hash (default `HASH`) |
 | `MSG91_RESEND_MODE` | No | `send` (default, new OTP) or `retry` (same OTP) |
 | `OTP_DEV_MODE` | No | `true` skips MSG91 and accepts fixed OTP `123456` |
 
@@ -36,6 +37,15 @@ Mobile   → POST /api/mobile/auth/send-otp | verify-otp
 4. Copy the **Auth Key** into `MSG91_AUTH_KEY`.
 5. If Auth Key IP security is enabled, whitelist your production server / Vercel egress IPs.
 6. Complete MSG91 KYC so messages are not stuck in DEMO content mode.
+7. For Android autofill (SMS Retriever), include a DLT-approved template variable for the app hash (default name `HASH`) on its **own last line**. Example body shape:
+
+```text
+Your MT-Boss OTP is ##OTP##.
+
+##HASH##
+```
+
+The mobile app sends `android_app_hash` on `/api/mobile/auth/send-otp`. Debug builds show the hash on the OTP screen in `__DEV__`. Production/Play App Signing hashes differ from debug — capture the hash from the exact build under test.
 
 ## API contract (unchanged for clients)
 
@@ -45,6 +55,12 @@ Mobile   → POST /api/mobile/auth/send-otp | verify-otp
 
 ```json
 { "phone": "+919876543210" }
+```
+
+Mobile may also send:
+
+```json
+{ "phone": "+919876543210", "android_app_hash": "AB12cd3Efgh" }
 ```
 
 Success includes `resend_after_seconds` (60) and `valid_for_minutes` (5).
