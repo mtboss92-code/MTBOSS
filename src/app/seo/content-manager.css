@@ -162,6 +162,8 @@
 .content-actions .content-copy-action:hover { border-color: #c4b5fd !important; background: #ede9fe !important; }
 .content-actions .content-submit-action { border-color: #bbf7d0 !important; background: #f0fdf4 !important; color: #15803d !important; }
 .content-actions .content-submit-action:hover { border-color: #86efac !important; background: #dcfce7 !important; }
+.content-actions .content-delete-action { border-color: #fecaca !important; background: #fff1f2 !important; color: #dc2626 !important; }
+.content-actions .content-delete-action:hover { border-color: #fca5a5 !important; background: #fee2e2 !important; }
 .cms-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #667085; font-size: 12px; }
 
 .export-modal-backdrop {

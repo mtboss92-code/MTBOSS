@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Copy, Eye, Pencil, Send } from 'lucide-react';
+import { Copy, Eye, Pencil, Send, Trash2 } from 'lucide-react';
 import ImportSeoPageModal from '../components/ImportSeoPageModal';
 import ExportContentModal from '../components/ExportContentModal';
 import ContentThumbnail from '../components/ContentThumbnail';
@@ -95,6 +95,17 @@ export default function SeoPagesListing() {
     if (response.ok) load();
   }
 
+  async function deleteDraft(row) {
+    if (row.status !== 'DRAFT') return;
+    if (!window.confirm(`Delete draft “${row.title || 'Untitled page'}”?`)) return;
+    setBusyId(row.id);
+    const response = await fetch(`/api/seo/pages/${row.id}`, { method: 'DELETE' });
+    const json = await readJson(response);
+    setBusyId(null);
+    setMessage(response.ok ? { type: 'ok', text: 'Draft deleted.' } : { type: 'error', text: json.error || 'Could not delete draft.' });
+    if (response.ok) load();
+  }
+
   function openImported(mapped) {
     sessionStorage.setItem(IMPORT_KEY, JSON.stringify(mapped));
     router.push('/seo/pages/new?from=import');
@@ -111,6 +122,7 @@ export default function SeoPagesListing() {
     <Link className="content-action content-action-icon content-edit-action" title="Edit SEO page" aria-label="Edit SEO page" href={`/seo/pages/${row.id}`}><Pencil aria-hidden="true" /></Link>
     <button type="button" className="content-action content-action-icon content-copy-action" title="Duplicate SEO page" aria-label="Duplicate SEO page" disabled={busyId === row.id} onClick={() => duplicate(row)}><Copy aria-hidden="true" /></button>
     {['DRAFT', 'CHANGES_REQUESTED', 'REJECTED', 'UNPUBLISHED'].includes(row.status) && <button type="button" className="content-action content-action-icon content-submit-action" title="Publish page" aria-label="Publish page" disabled={busyId === row.id} onClick={() => submitRow(row)}><Send aria-hidden="true" /></button>}
+    {row.status === 'DRAFT' && <button type="button" className="content-action content-action-icon content-delete-action" title="Delete draft" aria-label="Delete draft" disabled={busyId === row.id} onClick={() => deleteDraft(row)}><Trash2 aria-hidden="true" /></button>}
   </div>;
 
   const thumb = (row) => <ContentThumbnail src={row.featured_image_url} alt={row.featured_image_alt || row.title || ''} />;
