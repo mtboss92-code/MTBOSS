@@ -27,6 +27,7 @@ export default function Footer() {
 
   const quickLinks = [
     { label: "Home", href: "/" },
+    { label: "Moradabad", href: "/moradabad" },
     { label: "About Us", href: "/About-us" },
     { label: "Portfolio", href: "/FeaturedProjects/ProjectGallery" },
     { label: "Blogs & Guides", href: "/blog" },

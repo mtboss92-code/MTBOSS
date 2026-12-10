@@ -10,9 +10,6 @@ export function middleware(request) {
   // Protect dashboard routes - only full admin token can access /dashboard; partners are routed to their own portals
   if (request.nextUrl.pathname.startsWith('/dashboard')) {
     if (!token) {
-      if (seoToken) {
-        return NextResponse.redirect(new URL('/seo/dashboard', request.url));
-      }
       if (agentToken) {
         return NextResponse.redirect(new URL('/agent/dashboard', request.url));
       }

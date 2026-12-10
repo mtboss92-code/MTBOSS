@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 export default function Banner() {
-  const pageTitle = "Modular Kitchen Near Me Moradabad";
+  const pageTitle = "Architect and Interior Designer in Moradabad";
 
   return (
     <>
