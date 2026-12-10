@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
-import { consumeRateLimit } from '@/lib/content-import';
 import {
   SEO_PAGE_DOCUMENT_MAX_BYTES, parsePastedSeoPageText, parseSeoPageDocument,
 } from '@/lib/seo-page-document-import';
@@ -8,9 +7,6 @@ import {
 export async function POST(req) {
   const staff = await requireSeoStaff(req, 'seo.page.import');
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
-  const rate = consumeRateLimit(`seo-page-parse:${staff.id}`);
-  if (!rate.allowed) return NextResponse.json({ success: false, error: 'Too many imports. Please wait and try again.' }, { status: 429 });
-
   const contentType = req.headers.get('content-type') || '';
   try {
     if (contentType.includes('application/json')) {

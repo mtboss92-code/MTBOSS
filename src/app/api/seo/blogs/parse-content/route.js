@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
-import { consumeRateLimit } from '@/lib/content-import';
 import { BLOG_DOCUMENT_MAX_BYTES, parseBlogDocument, parsePastedBlogHtml } from '@/lib/blog-document-import';
 
 export const runtime = 'nodejs';
@@ -12,8 +11,6 @@ function permitted(staff) {
 export async function POST(req) {
   const staff = await requireSeoStaff(req);
   if (!permitted(staff)) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
-  const limit = consumeRateLimit(`blog-document:${staff.id}`, 20, 10 * 60 * 1000);
-  if (!limit.allowed) return NextResponse.json({ success: false, error: 'Too many parsing attempts. Try again in a few minutes.' }, { status: 429 });
   try {
     const contentType = req.headers.get('content-type') || '';
     let result;
