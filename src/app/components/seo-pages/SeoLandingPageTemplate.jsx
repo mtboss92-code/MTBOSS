@@ -6,6 +6,12 @@ import LandingEnquiry from '@/app/components/home/LandingEnquiry';
 import { resolvePageSchema, safeJsonLd } from './seoPageSchema';
 
 const slugId = (s = '') => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const DEFAULT_SEO_IMAGE = 'https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=80';
+const DEFAULT_SERVICES = [
+  { slug: 'construction', title: 'Construction Services', image: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=800&q=80' },
+  { slug: 'interior-design', title: 'Interior Design Services', image: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=800&q=80' },
+  { slug: 'waterproofing', title: 'Waterproofing Services', image: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=800&q=80' },
+];
 
 function linkHref(link) {
   if (link.href) return link.href;
@@ -31,7 +37,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
     .map((s, i) => ({ ...s, _anchor: s.anchorId || slugId(s.heading) || `section-${i + 1}` }));
   const faqs = (Array.isArray(p.faqs) ? p.faqs : []).filter((f) => f && f.question);
   const stats = (Array.isArray(hero.stats) ? hero.stats : []).filter((s) => s && (s.value || s.label));
-  const services = Array.isArray(p.relatedServices) ? p.relatedServices : (Array.isArray(page?.relatedServices) ? page.relatedServices : []);
+  const services = (Array.isArray(p.relatedServices) && p.relatedServices.length > 0) ? p.relatedServices : DEFAULT_SERVICES;
   const links = (Array.isArray(p.relatedLinks) ? p.relatedLinks : []).filter((l) => l && (l.title || l.href || l.slug));
   const schema = embedded ? null : resolvePageSchema(p);
   const phone = hero.phone;
@@ -55,10 +61,10 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
           {phone && <a className="sp-btn ghost" href={`tel:${String(phone).replace(/[^+\d]/g, '')}`}>Call {phone}</a>}
         </div>
       </div>
-      {(hero.imageUrl || p.featuredImageUrl) && <div className="sp-hero-img">
+      <div className="sp-hero-img">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={hero.imageUrl || p.featuredImageUrl} alt={hero.imageAlt || p.featuredImageAlt || h1} />
-      </div>}
+        <img src={hero.imageUrl || p.featuredImageUrl || DEFAULT_SEO_IMAGE} alt={hero.imageAlt || p.featuredImageAlt || h1} />
+      </div>
     </div></header>
 
     {stats.length > 0 && <section className="sp-stats"><div className="sp-wrap sp-stats-grid">
@@ -86,16 +92,17 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
           </section>;
         })}
       </article>
-      <aside className="sp-toc"><div className="sp-toc-card">
+      <aside className="sp-aside">
+        <div className="sp-appointment"><div className="sp-toc-card">
+          <h2>Book an Appointment</h2>
+          <LandingEnquiry landingPage={p.slug || 'seo-landing-page'} />
+        </div></div>
+        <div className="sp-toc"><div className="sp-toc-card">
         <h2>On this page</h2>
         <ol>{sections.filter((s) => s.heading).map((s, i) => <li key={i}><a href={`#${s._anchor}`}>{s.heading}</a></li>)}</ol>
-      </div></aside>
+        </div></div>
+      </aside>
     </div></section>}
-
-    <section className="sp-enquiry" id="enquiry"><div className="sp-wrap">
-      <div className="sp-section-title"><h2>Get a Free Quote</h2><p>Tell us about your requirement and the MTBoss team will call you back.</p></div>
-      <LandingEnquiry landingPage={p.slug || 'seo-landing-page'} />
-    </div></section>
 
     {services.length > 0 && <section className="sp-block"><div className="sp-wrap">
       <div className="sp-section-title"><h2>Related Services</h2></div>
@@ -137,6 +144,12 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </div>
     </div></section>
 
+    <footer className="sp-footer"><div className="sp-wrap sp-footer-grid">
+      <div><strong>MTBOSS</strong><p>Reliable construction, design and property services for your next project.</p></div>
+      <div><strong>Quick Links</strong><Link href="/">Home</Link><Link href="/Services/all">Services</Link><Link href="/contact">Contact</Link></div>
+      <div><strong>Services</strong><Link href="/Services/all/construction">Construction</Link><Link href="/Services/all/interior-design">Interior Design</Link><Link href="/Services/all/waterproofing">Waterproofing</Link></div>
+    </div></footer>
+
     <style>{CSS}</style>
   </div>;
 }
@@ -165,7 +178,7 @@ const CSS = `
 .sp-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;padding-top:26px;padding-bottom:26px}
 .sp-stat{text-align:center}.sp-stat strong{display:block;font-size:30px;color:#1677ff;font-weight:800}.sp-stat span{color:#52627f;font-size:14px}
 .sp-main{padding:48px 0}
-.sp-main-grid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:40px;align-items:start}
+ .sp-main-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:40px;align-items:start}
 .sp-sec{margin-bottom:34px;scroll-margin-top:90px}
 .sp-sec.with-img{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
 .sp-sec.with-img.left .sp-sec-img{order:-1}
@@ -176,8 +189,11 @@ const CSS = `
 .sp-prose a{color:#1677ff}.sp-prose img{max-width:100%;border-radius:8px}
 .sp-prose table{border-collapse:collapse;width:100%;margin:0 0 14px}.sp-prose th,.sp-prose td{border:1px solid #dbe6fb;padding:8px 10px;text-align:left}.sp-prose th{background:#f3f7ff}
 .sp-prose blockquote{border-left:4px solid #1677ff;margin:0 0 12px;padding:4px 14px;background:#f3f7ff}
-.sp-toc{position:sticky;top:90px}
+.sp-aside{display:grid;gap:16px;align-content:start;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto}
+.sp-toc{min-height:0}
 .sp-toc-card{background:#f3f7ff;border:1px solid #dbe6fb;border-radius:14px;padding:18px}
+.sp-appointment .sp-toc-card{background:#fff}.sp-appointment h2{font-size:22px;border-bottom:1px solid #e1e8f2;padding-bottom:10px;margin:0 0 12px}
+.sp-appointment form{display:grid;gap:10px}.sp-appointment input,.sp-appointment textarea,.sp-appointment select{width:100%;min-height:40px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px}.sp-appointment textarea{min-height:70px}.sp-appointment button{width:100%;border:0;border-radius:8px;padding:11px;background:#eda735;color:#fff;font-weight:700}
 .sp-toc h2{font-size:16px;margin:0 0 10px;color:#0b1629}
 .sp-toc ol{margin:0;padding-left:18px;font-size:14px}.sp-toc li{margin-bottom:6px}.sp-toc a{color:#1677ff;text-decoration:none}.sp-toc a:hover{text-decoration:underline}
 .sp-enquiry{background:linear-gradient(180deg,#f3f7ff,#fff);padding:50px 0}
@@ -196,9 +212,11 @@ const CSS = `
 .sp-link:hover{border-color:#1677ff;color:#1677ff}
 .sp-final{background:linear-gradient(135deg,#0b1629,#1677ff);color:#fff;text-align:center;padding:56px 0}
 .sp-final h2{font-size:30px;margin:0 0 8px}.sp-final p{margin:0 0 22px;color:#cfe0ff}
+.sp-footer{background:#0b1629;color:#cfe0ff;padding:38px 0}.sp-footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:28px}.sp-footer strong{display:block;color:#fff;font-size:18px;margin-bottom:10px}.sp-footer p{margin:0;max-width:320px}.sp-footer a{display:block;color:#cfe0ff;text-decoration:none;margin:5px 0}.sp-footer a:hover{color:#fff}
 @container (max-width:860px){
  .sp-hero-grid,.sp-main-grid,.sp-sec.with-img{grid-template-columns:1fr}
- .sp-toc{position:static;order:-1}.sp-sec.with-img.left .sp-sec-img{order:0}
+ .sp-aside{position:static;max-height:none;overflow:visible;order:2}.sp-sec.with-img.left .sp-sec-img{order:0}
+ .sp-footer-grid{grid-template-columns:1fr 1fr}
  .sp-hero{padding:36px 0}
 }
 @container (max-width:520px){
