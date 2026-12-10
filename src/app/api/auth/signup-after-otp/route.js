@@ -153,8 +153,11 @@ export async function POST(req) {
       } catch (tokenErr) {
         await client.query('ROLLBACK');
         console.error('[signup-after-otp] Token error:', tokenErr.message);
+        const hint = /REFRESH_SECRET|JWT_SECRET/i.test(String(tokenErr.message || ''))
+          ? ' Missing REFRESH_SECRET or JWT_SECRET in server environment.'
+          : '';
         return jsonError(
-          'Server configuration error. Please contact support.',
+          `Server configuration error.${hint} Please contact support.`,
           500,
           'TOKEN_CONFIG',
         );

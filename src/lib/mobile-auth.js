@@ -22,10 +22,15 @@ export const VALID_MOBILE_ROLES = ['agent', 'vendor', 'supplier', 'user', 'franc
 // ─── Secrets ────────────────────────────────────────────────────────────────
 
 export function getRefreshSecret() {
-  const s = process.env.REFRESH_SECRET;
+  // Prefer dedicated refresh secret; fall back to JWT so OTP signup/login
+  // does not 500 when only JWT_SECRET is configured in the environment.
+  const s =
+    process.env.REFRESH_SECRET ||
+    process.env.JWT_SECRET ||
+    process.env.NEXT_PUBLIC_JWT_SECRET;
   if (s) return s;
   if (process.env.NODE_ENV !== 'production') return 'dev-refresh-secret-change-me';
-  throw new Error('REFRESH_SECRET is required in production');
+  throw new Error('REFRESH_SECRET (or JWT_SECRET) is required in production');
 }
 
 function getOtpSecret() {
