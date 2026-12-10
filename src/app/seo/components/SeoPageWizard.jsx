@@ -271,6 +271,9 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </>}
 
         {tab === 3 && <>
+          <div className="seo-card seo-default-sections"><h3>Default page sections</h3><p className="seo-muted">These sections are enabled by default on every SEO page.</p><div className="seo-default-checks">
+            {[['showQuickHomeServices', 'Quick Home Services'], ['showConstructionServices', 'Construction Services'], ['showFreePlanningTool', 'Free Planning Tool / Construction Budget Calculator'], ['showFooter', 'Footer']].map(([field, label]) => <label key={field}><input type="checkbox" checked={page[field] !== false} onChange={(e) => setField(field, e.target.checked)} />{label}</label>)}
+          </div></div>
           <div className="seo-toolbar"><div><h3>Related MTBoss Services</h3><p className="seo-muted">Select published services to feature on this landing page.</p></div><input className="seo-input" style={{ maxWidth: 280 }} placeholder="Search services…" value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} /></div>
           <div className="cms-select-grid">
             {filteredServices.map((service) => {

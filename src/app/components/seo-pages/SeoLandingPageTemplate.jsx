@@ -38,6 +38,10 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
   const faqs = (Array.isArray(p.faqs) ? p.faqs : []).filter((f) => f && f.question);
   const stats = (Array.isArray(hero.stats) ? hero.stats : []).filter((s) => s && (s.value || s.label));
   const services = (Array.isArray(p.relatedServices) && p.relatedServices.length > 0) ? p.relatedServices : DEFAULT_SERVICES;
+  const showQuickHomeServices = p.showQuickHomeServices !== false;
+  const showConstructionServices = p.showConstructionServices !== false;
+  const showFreePlanningTool = p.showFreePlanningTool !== false;
+  const showFooter = p.showFooter !== false;
   const links = (Array.isArray(p.relatedLinks) ? p.relatedLinks : []).filter((l) => l && (l.title || l.href || l.slug));
   const schema = embedded ? null : resolvePageSchema(p);
   const phone = hero.phone;
@@ -117,7 +121,9 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </div>
     </div></section>}
 
-    {services.length > 0 && <section className="sp-block"><div className="sp-wrap">
+    {showQuickHomeServices && <section className="sp-block sp-quick-services"><div className="sp-wrap"><div className="sp-section-title"><h2>Quick Home Services</h2><p>Everything your home needs — one call away.</p></div><div className="sp-quick-grid">{services.concat(DEFAULT_SERVICES).slice(0, 10).map((s, i) => <Link key={`${s.slug}-${i}`} href={`/Services/all/${s.slug}`}><strong>{s.title}</strong></Link>)}</div></div></section>}
+
+    {showConstructionServices && services.length > 0 && <section className="sp-block"><div className="sp-wrap">
       <div className="sp-section-title"><h2>Construction Services</h2><p>Explore dependable services for planning, building and protecting your property.</p></div>
       <div className="sp-cards">
         {services.map((s) => <Link key={s.id || s.slug} className="sp-card" href={`/Services/all/${s.slug}`}>
@@ -128,7 +134,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </div>
     </div></section>}
 
-    <section className="sp-calculator"><div className="sp-wrap"><strong>Construction Budget Calculator</strong><p>Plan your project budget before you begin.</p><a className="sp-btn small" href="/calculator">Try the calculator ?</a></div></section>
+    {showFreePlanningTool && <section className="sp-calculator"><div className="sp-wrap"><strong>Construction Budget Calculator</strong><p>Plan your project budget before you begin.</p><a className="sp-btn small" href="/calculator">Try the calculator →</a></div></section>}
 
     {links.length > 0 && <section className="sp-block"><div className="sp-wrap">
       <div className="sp-section-title"><h2>Related Links</h2></div>
@@ -146,11 +152,11 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </div>
     </div></section>
 
-    <footer className="sp-footer"><div className="sp-wrap sp-footer-grid">
+    {showFooter && <footer className="sp-footer"><div className="sp-wrap sp-footer-grid">
       <div><strong>MTBOSS</strong><p>Reliable construction, design and property services for your next project.</p></div>
       <div><strong>Quick Links</strong><Link href="/">Home</Link><Link href="/Services/all">Services</Link><Link href="/contact">Contact</Link></div>
       <div><strong>Services</strong><Link href="/Services/all/construction">Construction</Link><Link href="/Services/all/interior-design">Interior Design</Link><Link href="/Services/all/waterproofing">Waterproofing</Link></div>
-    </div></footer>
+    </div></footer>}
 
     <style>{CSS}</style>
   </div>;
@@ -202,6 +208,7 @@ const CSS = `
 .sp-enquiry{background:linear-gradient(180deg,#f3f7ff,#fff);padding:50px 0}
 .sp-section-title{text-align:center;margin-bottom:24px}.sp-section-title h2{font-size:30px;margin:0 0 6px;color:#0b1629}.sp-section-title p{margin:0;color:#52627f}
 .sp-block{padding:48px 0}.sp-block.alt{background:#f3f7ff}
+.sp-quick-services{background:#fff}.sp-quick-grid{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid #dbe6fb;border-radius:10px;overflow:hidden}.sp-quick-grid a{padding:18px 10px;text-align:center;border:1px solid #e1e8f2;color:#0b1629;text-decoration:none;background:#fff}.sp-quick-grid a:hover{color:#1677ff;background:#f3f7ff}
 .sp-calculator{margin:28px auto 0;padding:24px;background:#f3f7ff;border:1px solid #dbe6fb;display:flex;align-items:center;justify-content:space-between;gap:18px;max-width:900px}.sp-calculator strong{font-size:20px}.sp-calculator p{margin:4px 0;color:#52627f}
 .sp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
 .sp-card{display:block;background:#fff;border:1px solid #dbe6fb;border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;transition:.15s}
