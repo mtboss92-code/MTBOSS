@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireRole } from '@/lib/auth';
-import { createInitializationGuard } from '@/lib/api-utils';
+import { createInitializationGuard, handleApiError } from '@/lib/api-utils';
 import { couponIsCurrentlyActive } from '@/lib/coupon-calculations';
 
 const ensureCoupons = createInitializationGuard(async () => {
@@ -32,7 +32,7 @@ export async function GET(req) {
     const isAdmin = Boolean(requireRole(req, 'admin'));
     const result = await pool.query(`SELECT * FROM shop_coupons ${isAdmin ? '' : 'WHERE is_active=TRUE'} ORDER BY is_active DESC, id DESC`);
     return NextResponse.json({ success: true, data: result.rows.map(serialize).filter((coupon) => isAdmin || couponIsCurrentlyActive(coupon)) });
-  } catch (error) { return NextResponse.json({ success: false, error: error.message || 'Could not load coupons' }, { status: 500 }); }
+  } catch (error) { return handleApiError(error); }
 }
 
 export async function POST(req) {

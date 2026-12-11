@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireRole } from '@/lib/auth';
-import { createInitializationGuard } from '@/lib/api-utils';
+import { createInitializationGuard, handleApiError } from '@/lib/api-utils';
 import { promotionIsCurrentlyActive } from '@/lib/promotion-calculations';
 
 const ensurePromotions = createInitializationGuard(async () => {
@@ -131,7 +131,7 @@ export async function GET(req) {
         : { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=120, stale-while-revalidate=300' } },
     );
   } catch (error) {
-    return NextResponse.json({ success: false, error: error.message || 'Could not load promotions' }, { status: 500 });
+    return handleApiError(error);
   }
 }
 

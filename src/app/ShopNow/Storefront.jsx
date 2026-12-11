@@ -1871,32 +1871,35 @@ export default function Storefront({ categories, products, offers = [], content,
             )}
           </div>
 
-          {/* Hero Banner (Always shown on all pages/categories - Managed from Admin) */}
-          <ShopHeroSlider
-            banners={content?.hero_banners}
-            content={content}
-            goToAllCategories={goToAllCategories}
-          />
+          {homepageMode && (
+            <>
+              {/* Hero banner and value props belong only to the unfiltered Shop Now home. */}
+              <ShopHeroSlider
+                banners={content?.hero_banners}
+                content={content}
+                goToAllCategories={goToAllCategories}
+              />
 
-          {/* 4 Value Proposition Badges */}
-          <div className="store-hero-value-props" aria-label="Store highlights">
-            <div className="store-value-badge">
-              <Truck size={22} style={{ color: "var(--brand-blue, #0077c8)", flexShrink: 0 }} />
-              <span>Site Delivery Guaranteed</span>
-            </div>
-            <div className="store-value-badge">
-              <ShieldCheck size={22} style={{ color: "#16a34a", flexShrink: 0 }} />
-              <span>100% Verified Suppliers</span>
-            </div>
-            <div className="store-value-badge">
-              <CheckCircle2 size={22} style={{ color: "#d97706", flexShrink: 0 }} />
-              <span>Pay on Delivery Available</span>
-            </div>
-            <div className="store-value-badge">
-              <Percent size={22} style={{ color: "var(--brand-blue, #0077c8)", flexShrink: 0 }} />
-              <span>Upto 2% Cashback on Orders</span>
-            </div>
-          </div>
+              <div className="store-hero-value-props" aria-label="Store highlights">
+                <div className="store-value-badge">
+                  <Truck size={22} style={{ color: "var(--brand-blue, #0077c8)", flexShrink: 0 }} />
+                  <span>Site Delivery Guaranteed</span>
+                </div>
+                <div className="store-value-badge">
+                  <ShieldCheck size={22} style={{ color: "#16a34a", flexShrink: 0 }} />
+                  <span>100% Verified Suppliers</span>
+                </div>
+                <div className="store-value-badge">
+                  <CheckCircle2 size={22} style={{ color: "#d97706", flexShrink: 0 }} />
+                  <span>Pay on Delivery Available</span>
+                </div>
+                <div className="store-value-badge">
+                  <Percent size={22} style={{ color: "var(--brand-blue, #0077c8)", flexShrink: 0 }} />
+                  <span>Upto 2% Cashback on Orders</span>
+                </div>
+              </div>
+            </>
+          )}
 
           {!selectedParentNav && !selectedSubNav && !searchTerm && activeCategory === "all" ? (
             /* ── LEVEL 1: HOMEPAGE OVERVIEW (Navbar Main Categories Grid) ── */
