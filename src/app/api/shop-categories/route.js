@@ -18,6 +18,18 @@ function invalidatePublicCategoriesCache() {
   if (globalThis.__shopProductCache) globalThis.__shopProductCache.clear();
 }
 
+// Keep this migration check outside the long-lived initialization guard. In
+// dev/hot-reload and multi-process deployments an older guard entry can exist
+// even though the database has not received the newest column yet.
+async function ensureShopCategoryNavColumns() {
+  await pool.query(`
+    ALTER TABLE shop_categories
+      ADD COLUMN IF NOT EXISTS show_in_navbar BOOLEAN NOT NULL DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS nav_label VARCHAR(200) NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS shop_visibility VARCHAR(30) NOT NULL DEFAULT 'navbar'
+  `);
+}
+
 async function canonicalCityPrices(value) {
   const prices = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const requested = Object.keys(prices);
@@ -306,6 +318,7 @@ async function syncNavbarCategories() {
 export async function GET(req) {
   try {
     await ensureTable();
+    await ensureShopCategoryNavColumns();
     const { searchParams } = new URL(req.url);
 
     // If explicit sync action requested via GET

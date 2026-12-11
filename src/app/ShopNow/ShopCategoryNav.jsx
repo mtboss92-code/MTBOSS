@@ -256,7 +256,7 @@ export default function ShopCategoryNav({
                   <button key={category.id} type="button" onClick={() => {
                     setAllOpen(false);
                     setAllSearch('');
-                    onSelectCategory?.('all', { parentCategory: category.nav_label || category.name, subcategory: null, search: '', exploreParent: true });
+                    onSelectCategory?.('all', { parentCategory: category.nav_label || category.name, parentCategoryRecord: category, subcategory: null, search: '', exploreParent: true, fromAllCategories: true });
                   }}>
                     {category.image ? <img src={category.image} alt="" /> : <span className="store-all-category-icon">{category.emoji || '•'}</span>}
                     <span>{category.nav_label || category.name}</span>

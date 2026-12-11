@@ -552,6 +552,7 @@ export function getSubcategoriesForParent(parentDefOrLabel, categories = [], pro
   let groupMembers = new Map();
   // Admin is the sole source of subcategory cards as well.
   let labels = [];
+  const subcategoryImageMap = new Map();
   if (parentDb) {
     let rawSubs = [];
     relatedParentCategories.forEach((category) => {
@@ -565,6 +566,10 @@ export function getSubcategoriesForParent(parentDefOrLabel, categories = [], pro
           if (name && typeof name === 'string' && !labels.some((l) => namesMatch(l, name))) {
             labels.push(name.trim());
             rawSubs.push(entry);
+            if (entry && typeof entry === 'object') {
+              const entryImage = entry.image || (Array.isArray(entry.images) ? entry.images[0] : '');
+              if (entryImage) subcategoryImageMap.set(normalizeName(name), entryImage);
+            }
           }
         });
       }
@@ -585,9 +590,33 @@ export function getSubcategoriesForParent(parentDefOrLabel, categories = [], pro
     }
   }
 
+  // If admin has not yet saved subcategories, derive a useful rail from the
+  // live catalogue so All Categories still opens a real category view.
+  if (labels.length === 0 && Array.isArray(products)) {
+    products.forEach((product) => {
+      if (!productMatchesParent(product, parent.label)) return;
+      const value = String(product.subcategory || '').trim();
+      if (value && !labels.some((label) => namesMatch(label, value))) labels.push(value);
+    });
+  }
+  if (labels.length === 0) {
+    relatedParentCategories.forEach((category) => {
+      let types = category.types;
+      if (typeof types === 'string') {
+        try { types = JSON.parse(types); } catch { types = []; }
+      }
+      if (Array.isArray(types)) types.forEach((value) => {
+        const label = String(value || '').trim();
+        if (label && !labels.some((item) => namesMatch(item, label))) labels.push(label);
+      });
+    });
+  }
+
   return labels.map((label) => {
     const childDb = findCategoryByLabel(label, categories);
     let images = [];
+    const savedSubcategoryImage = subcategoryImageMap.get(normalizeName(label));
+    if (savedSubcategoryImage) images.push(savedSubcategoryImage);
     if (childDb?.image) images.push(childDb.image);
     if (Array.isArray(childDb?.images)) images.push(...childDb.images);
 

@@ -877,6 +877,7 @@ export default function Storefront({ categories, products, offers = [], content,
   const [selectedParentNav, setSelectedParentNav] = useState(null);
   const [selectedSubNav, setSelectedSubNav] = useState(null);
   const [selectedSubNavMembers, setSelectedSubNavMembers] = useState(null);
+  const [isAllCategoryFlow, setIsAllCategoryFlow] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [variantProduct, setVariantProduct] = useState(null);
   const [variantOptions, setVariantOptions] = useState([]);
@@ -1016,8 +1017,11 @@ export default function Storefront({ categories, products, offers = [], content,
 
   const currentParentCategory = useMemo(() => {
     if (!selectedParentNav || selectedParentNav === 'all') return null;
-    return mainCategories.find((m) => namesMatch(m.label, selectedParentNav) || m.id === selectedParentNav) || null;
-  }, [mainCategories, selectedParentNav]);
+    const fromMain = mainCategories.find((m) => namesMatch(m.label, selectedParentNav) || m.id === selectedParentNav);
+    if (fromMain) return fromMain;
+    const fromAdmin = categories.find((category) => namesMatch(category.nav_label || category.name, selectedParentNav) || String(category.id) === String(selectedParentNav));
+    return fromAdmin ? { ...fromAdmin, label: fromAdmin.nav_label || fromAdmin.name } : null;
+  }, [categories, mainCategories, selectedParentNav]);
 
   const parentSubcategories = useMemo(() => {
     if (!currentParentCategory) return [];
@@ -1473,6 +1477,7 @@ export default function Storefront({ categories, products, offers = [], content,
     setSelectedParentNav(null);
     setSelectedSubNav(null);
     setSelectedSubNavMembers(null);
+    setIsAllCategoryFlow(false);
     setActiveCategory('all');
     setSearch('');
     resetAttributeFilters();
@@ -1486,9 +1491,13 @@ export default function Storefront({ categories, products, offers = [], content,
     }
   };
 
-  const handleExploreParentCategory = (parent, { noScroll = false } = {}) => {
+  const handleExploreParentCategory = (parent, { noScroll = false, fromAllCategories = false } = {}) => {
     const pLabel = typeof parent === 'object' ? parent.label || parent.name : parent;
     const parentDef = mainCategories.find((m) => namesMatch(m.label, pLabel) || m.id === parent?.id);
+    const initialSubcategory = fromAllCategories
+      ? getSubcategoriesForParent(parentDef || (typeof parent === 'object' ? parent : pLabel), categories, catalog)[0]
+      : null;
+    setIsAllCategoryFlow(Boolean(fromAllCategories));
 
     if (parentDef?.isDirect) {
       setSelectedParentNav(parentDef.label);
@@ -1505,14 +1514,15 @@ export default function Storefront({ categories, products, offers = [], content,
       }
     } else {
       setSelectedParentNav(parentDef?.label || pLabel);
-      setSelectedSubNav(null);
-      setSelectedSubNavMembers(null);
+      setSelectedSubNav(initialSubcategory?.name || null);
+      setSelectedSubNavMembers(initialSubcategory?.memberSubcategories || null);
       setSearch('');
       resetAttributeFilters();
       if (typeof window !== 'undefined') {
         const url = new URL(window.location.href);
         url.searchParams.set('category', parentDef?.label || pLabel);
-        url.searchParams.delete('subcategory');
+        if (initialSubcategory?.name) url.searchParams.set('subcategory', initialSubcategory.name);
+        else url.searchParams.delete('subcategory');
         url.searchParams.delete('q');
         window.history.pushState({}, '', url);
       }
@@ -1522,11 +1532,12 @@ export default function Storefront({ categories, products, offers = [], content,
     }
   };
 
-  const handleSelectSubcategory = (subLabel, parentLabel = null, { noScroll = false, subcategoryMembers = null } = {}) => {
+  const handleSelectSubcategory = (subLabel, parentLabel = null, { noScroll = false, subcategoryMembers = null, preserveAllCategoryFlow = false } = {}) => {
     const parent = parentLabel || selectedParentNav;
     setSelectedParentNav(parent);
     setSelectedSubNav(subLabel);
     setSelectedSubNavMembers(Array.isArray(subcategoryMembers) && subcategoryMembers.length ? subcategoryMembers : null);
+    if (!preserveAllCategoryFlow) setIsAllCategoryFlow(false);
     setSearch('');
     resetAttributeFilters();
     if (typeof window !== 'undefined') {
@@ -1682,7 +1693,7 @@ export default function Storefront({ categories, products, offers = [], content,
     }
 
     if (exploreParent && parentCategory) {
-      handleExploreParentCategory(parentCategory);
+      handleExploreParentCategory(options.parentCategoryRecord || parentCategory, { fromAllCategories: options.fromAllCategories });
       return;
     }
 
@@ -2353,7 +2364,7 @@ export default function Storefront({ categories, products, offers = [], content,
             </section>
           ) : (
             /* ── LEVEL 3: SUBCATEGORY PRODUCTS / SEARCH FLOW ── */
-            <section className="store-section store-catalog" id="store-products" style={{ marginTop: 0, paddingTop: 10 }}>
+            <section className={`store-section store-catalog${isAllCategoryFlow ? ' store-catalog-with-sidebar' : ''}`} id="store-products" style={{ marginTop: 0, paddingTop: 10 }}>
               {currentParentCategory && (
                 <div style={{ marginBottom: 14 }}>
                   <button
@@ -2375,6 +2386,22 @@ export default function Storefront({ categories, products, offers = [], content,
                     <ArrowLeft size={16} /> Back to {currentParentCategory.label} Subcategories
                   </button>
                 </div>
+              )}
+
+              {isAllCategoryFlow && currentParentCategory && parentSubcategories.length > 0 && (
+                <aside className="store-subcategory-sidebar" aria-label={`${currentParentCategory.label} subcategories`}>
+                  {parentSubcategories.map((sub) => (
+                    <button
+                      key={sub.name}
+                      type="button"
+                      className={namesMatch(sub.name, selectedSubNav) ? 'is-active' : ''}
+                      onClick={() => handleSelectSubcategory(sub.name, currentParentCategory.label, { subcategoryMembers: sub.memberSubcategories, preserveAllCategoryFlow: true })}
+                    >
+                      {sub.image ? <img src={sub.image} alt="" /> : <span className="store-subcategory-sidebar-placeholder">•</span>}
+                      <span>{sub.name}</span>
+                    </button>
+                  ))}
+                </aside>
               )}
 
               <div className="store-homerun-header">
