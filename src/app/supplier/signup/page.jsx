@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCities } from '@/hooks/useCities';
 import { redirectToPayU } from '@/lib/payu-client';
+import MobileOtpVerification from '@/app/components/auth/MobileOtpVerification';
 
 export default function SupplierSignupPage() {
   const router = useRouter();
@@ -18,6 +19,7 @@ export default function SupplierSignupPage() {
   const [couponQuote, setCouponQuote] = useState(null);
   const [couponMessage, setCouponMessage] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
+  const [mobileSignupToken, setMobileSignupToken] = useState('');
 
   // ── Fetch shop categories from DB (same source as ShopNow page) ────────────
   const [productCategories, setProductCategories] = useState([]);
@@ -139,14 +141,15 @@ export default function SupplierSignupPage() {
 
   const validateStep = (s) => {
     if (s === 1) {
-      if (!formData.email || !formData.password || !formData.confirmPassword) { setError('All fields are required'); return false; }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) { setError('Invalid email format'); return false; }
+      if (!formData.password || !formData.confirmPassword) { setError('Password fields are required'); return false; }
+      if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) { setError('Invalid email format'); return false; }
       if (formData.password.length < 6) { setError('Password must be at least 6 characters'); return false; }
       if (formData.password !== formData.confirmPassword) { setError('Passwords do not match'); return false; }
     }
     if (s === 2) {
       if (!formData.shop_name || !formData.phone) { setError('Shop name and phone are required'); return false; }
       if (!/^[6-9]\d{9}$/.test(formData.phone.replace(/\D/g, ''))) { setError('Invalid Indian phone number'); return false; }
+      if (!mobileSignupToken) { setError('Verify the mobile number with OTP'); return false; }
     }
     if (s === 3) {
       if (!formData.city || !formData.state || !formData.postal_code) { setError('City, state and postal code are required'); return false; }
@@ -192,6 +195,7 @@ export default function SupplierSignupPage() {
           pan_number: (formData.pan_number || '').trim().toUpperCase(),
           gst_number: (formData.gst_number || '').trim().toUpperCase(),
           product_categories: selectedCategories, // already names from DB
+          mobileSignupToken,
         }),
       });
       const data = await res.json();
@@ -295,8 +299,8 @@ export default function SupplierSignupPage() {
             {step === 1 && (
               <>
                 <div className="ss-field">
-                  <label className="ss-label">Email Address <RequiredAsterisk /></label>
-                  <input className="ss-input" type="email" name="email" value={formData.email} onChange={handleChange} placeholder="Vendor@example.com" required />
+                  <label className="ss-label">Email Address (optional)</label>
+                  <input className="ss-input" type="email" name="email" value={formData.email} onChange={handleChange} placeholder="Vendor@example.com" />
                 </div>
                 <div style={{marginTop:'1rem',padding:'1rem',border:`1px solid ${c.border}`,borderRadius:12}}>
                   <label className="ss-label" htmlFor="registration-coupon">Coupon Code (optional)</label>
@@ -328,6 +332,7 @@ export default function SupplierSignupPage() {
                 <div className="ss-field">
                   <label className="ss-label">Contact Phone Number <RequiredAsterisk /></label>
                   <input className="ss-input" type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="9876543210" required />
+                  <MobileOtpVerification phone={formData.phone} role="supplier" token={mobileSignupToken} onVerified={setMobileSignupToken} onError={setError} />
                 </div>
               </>
             )}

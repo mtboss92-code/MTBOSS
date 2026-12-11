@@ -14,6 +14,7 @@ import { resolveManagedCityWithMessage } from '@/lib/cities';
 import { createPayURequest } from '@/lib/payu';
 import { createPayUIntent, getPayUCallbackUrl, newPayUTxnId } from '@/lib/payu-intents';
 import { notifyAdminSubmission } from '@/lib/customer-communications';
+import { optionalRegistrationEmail, verifyRegistrationMobile } from '@/lib/registration-mobile';
 
 const STATUSES = ['Pending', 'Reviewing', 'Approved', 'Rejected'];
 const FRANCHISE_FEE_ENV_KEYS = Object.freeze({
@@ -330,13 +331,10 @@ export async function POST(req) {
     } = body;
 
     const cleanName = clean(name);
-    const cleanEmail = clean(email).toLowerCase();
+    let cleanEmail = clean(email).toLowerCase();
     const cleanPhone = normalizePhone(phone);
     if (!cleanName) {
       return NextResponse.json({ success: false, error: 'Name is required' }, { status: 400 });
-    }
-    if (!cleanEmail) {
-      return NextResponse.json({ success: false, error: 'Email address is required' }, { status: 400 });
     }
     if (!cleanPhone) {
       return NextResponse.json({ success: false, error: 'Phone number is required' }, { status: 400 });
@@ -357,7 +355,9 @@ export async function POST(req) {
     if (!isValidModel) {
       return NextResponse.json({ success: false, error: 'Select a valid franchise model' }, { status: 400 });
     }
-    const contactError = validateContactFields({ name: cleanName, email: cleanEmail, phone: cleanPhone });
+    const mobileProof = verifyRegistrationMobile({ phone: cleanPhone, mobileSignupToken: body.mobileSignupToken, role: 'franchise' });
+    if (!mobileProof.ok) return NextResponse.json({ success: false, error: mobileProof.error }, { status: 400 });
+    const contactError = validateContactFields({ name: cleanName, email: cleanEmail, phone: cleanPhone, emailRequired: false });
     if (contactError) {
       return NextResponse.json({ success: false, error: contactError }, { status: 400 });
     }
@@ -370,6 +370,7 @@ export async function POST(req) {
     if (email && !isValidEmail(cleanEmail)) {
       return NextResponse.json({ success: false, error: 'Enter a valid email address.' }, { status: 400 });
     }
+    cleanEmail = optionalRegistrationEmail(cleanEmail, 'franchise', cleanPhone);
     if (!password || password.length < 8) {
       return NextResponse.json({ success: false, error: 'Password must be at least 8 characters' }, { status: 400 });
     }
@@ -389,8 +390,9 @@ export async function POST(req) {
         `SELECT *
          FROM franchises
          WHERE LOWER(email) = LOWER($1)
+            OR RIGHT(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $2
          FOR UPDATE`,
-        [cleanEmail]
+        [cleanEmail, cleanPhone]
       );
 
       if (existing.rows[0]) {

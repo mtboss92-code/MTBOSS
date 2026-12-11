@@ -9,6 +9,7 @@ import {
   AGENT_DUPLICATE_EMAIL_MESSAGE,
 } from '@/lib/agent-application';
 import { ensureAgentNotificationsSchema } from '@/lib/agent-notifications';
+import { optionalRegistrationEmail, verifyRegistrationMobile } from '@/lib/registration-mobile';
 
 const AGENT_STATUSES = ['Pending', 'Reviewing', 'Approved', 'Rejected'];
 const AGENT_SAFE_COLUMNS = `
@@ -97,9 +98,11 @@ export async function POST(req) {
     if (!parsed.ok) {
       return NextResponse.json({ success: false, error: parsed.error }, { status: parsed.status || 400 });
     }
+    const mobileProof = verifyRegistrationMobile({ phone: body.phone, mobileSignupToken: body.mobileSignupToken, role: 'agent' });
+    if (!mobileProof.ok) return NextResponse.json({ success: false, error: mobileProof.error }, { status: 400 });
     const {
       cleanName,
-      cleanEmail,
+      cleanEmail: submittedEmail,
       cleanPhone,
       canonicalCity,
       cleanState,
@@ -111,13 +114,14 @@ export async function POST(req) {
       validSpecs,
       pmAccess,
     } = parsed.data;
+    const cleanEmail = optionalRegistrationEmail(submittedEmail, 'agent', cleanPhone);
 
     const existing = await pool.query(
       `SELECT id FROM agents
-        WHERE LOWER(TRIM(email)) = LOWER(TRIM($1))
+        WHERE (LOWER(TRIM(email)) = LOWER(TRIM($1)) OR RIGHT(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $2)
           AND status <> 'Rejected'
         LIMIT 1`,
-      [cleanEmail]
+      [cleanEmail, cleanPhone]
     );
     if (existing.rows.length > 0) {
       return NextResponse.json(

@@ -6,6 +6,7 @@ import { COMPANY_CONTACT } from "../lib/company";
 import { useCities } from "@/hooks/useCities";
 import { useFaqs } from "@/hooks/useFaqs";
 import { INDIAN_STATES } from "@/lib/pan-india";
+import MobileOtpVerification from '@/app/components/auth/MobileOtpVerification';
 
 function useDarkMode() {
   const [dark, setDark] = useState(false);
@@ -99,6 +100,7 @@ export default function AgentPage() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [mobileSignupToken, setMobileSignupToken] = useState('');
 
   const [form, setForm] = useState({
     name: "",
@@ -155,16 +157,16 @@ export default function AgentPage() {
     const phoneDigits = String(form.phone || '').replace(/\D/g, '').slice(0, 10);
     const phoneRegex = /^[6-9]\d{9}$/;
     if (!form.name.trim()) { setError('Full name is required.'); return; }
-    if (!form.email.trim()) { setError('Email address is required.'); return; }
     if (!phoneDigits) { setError('Phone number is required.'); return; }
     if (!phoneRegex.test(phoneDigits)) { setError('Enter a valid 10-digit Indian mobile number (starts with 6-9).'); return; }
+    if (!mobileSignupToken) { setError('Please verify your mobile number with OTP.'); return; }
     if (!form.city) { setError('City is required.'); return; }
     if (!form.state) { setError('State is required.'); return; }
     if (!form.agentType) { setError('Agent type is required.'); return; }
     if (!form.occupation.trim()) { setError('Current occupation is required.'); return; }
     setLoading(true);
 
-    const payload = { ...form, phone: phoneDigits };
+    const payload = { ...form, phone: phoneDigits, mobileSignupToken };
 
     try {
       // Save to DB → shows on admin dashboard
@@ -580,12 +582,13 @@ export default function AgentPage() {
                     <input type="text" name="name" required placeholder="Your full name" value={form.name} onChange={handleChange} className={inputClass} />
                   </div>
                   <div>
-                    <label className={labelClass}>Email Address <RequiredAsterisk /></label>
-                    <input type="email" name="email" required placeholder="your@email.com" value={form.email} onChange={handleChange} className={inputClass} />
+                    <label className={labelClass}>Email Address (optional)</label>
+                    <input type="email" name="email" placeholder="your@email.com" value={form.email} onChange={handleChange} className={inputClass} />
                   </div>
                   <div>
                     <label className={labelClass}>Phone Number <RequiredAsterisk /></label>
                     <input type="tel" name="phone" required placeholder="10-digit mobile number" value={form.phone} onChange={handleChange} maxLength={10} inputMode="numeric" className={inputClass} />
+                    <MobileOtpVerification phone={form.phone} role="agent" token={mobileSignupToken} onVerified={setMobileSignupToken} onError={setError} />
                   </div>
                   <div>
                     <label className={labelClass}>Current Occupation <RequiredAsterisk /></label>

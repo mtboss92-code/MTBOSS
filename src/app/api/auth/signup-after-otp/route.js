@@ -13,6 +13,7 @@ import {
 import { normalizePhone } from '@/lib/validation';
 import { isAdminEmail } from '@/lib/admin-email';
 import { ensureUserModerationSchema } from '@/lib/user-moderation';
+import { optionalRegistrationEmail } from '@/lib/registration-mobile';
 
 const MOBILE_REGEX = /^[6-9]\d{9}$/;
 
@@ -31,7 +32,7 @@ export async function POST(req) {
     const body = await req.json();
     const mobileSignupToken = String(body?.mobileSignupToken || body?.mobile_signup_token || '').trim();
     const name = String(body?.name || '').trim();
-    const email = String(body?.email || '').trim().toLowerCase();
+    let email = String(body?.email || '').trim().toLowerCase();
     const password = String(body?.password || '');
     const phoneRaw = String(body?.phone || body?.mobile || '').trim();
 
@@ -50,19 +51,17 @@ export async function POST(req) {
     if (!name) {
       return jsonError('Name is required.', 400);
     }
-    if (!email) {
-      return jsonError('Email is required.', 400);
-    }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (email && !emailRegex.test(email)) {
       return jsonError('Invalid email format.', 400);
     }
     if (password.length < 6) {
       return jsonError('Password must be at least 6 characters.', 400);
     }
-    if (isAdminEmail(email)) {
+    if (email && isAdminEmail(email)) {
       return jsonError('This email is reserved. Use a different email.', 400);
     }
+    email = optionalRegistrationEmail(email, 'user', phone);
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const client = await pool.connect();

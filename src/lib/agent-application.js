@@ -39,9 +39,6 @@ export async function validateAgentApplicationBody(body = {}) {
   if (!cleanName) {
     return { ok: false, error: 'Full name is required.', status: 400 };
   }
-  if (!cleanEmail) {
-    return { ok: false, error: 'Email address is required.', status: 400 };
-  }
   if (!cleanPhone) {
     return { ok: false, error: 'Phone number is required.', status: 400 };
   }
@@ -60,6 +57,7 @@ export async function validateAgentApplicationBody(body = {}) {
     email: cleanEmail,
     phone: cleanPhone,
     nameLabel: 'Full name',
+    emailRequired: false,
   });
   if (contactError) {
     return { ok: false, error: contactError, status: 400 };

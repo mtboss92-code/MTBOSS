@@ -8,6 +8,7 @@ import { useCities } from "@/hooks/useCities";
 import { redirectToPayU } from "@/lib/payu-client";
 import { useFaqs } from "@/hooks/useFaqs";
 import { INDIAN_STATES } from "@/lib/pan-india";
+import MobileOtpVerification from '@/app/components/auth/MobileOtpVerification';
 
 
 function useDarkMode() {
@@ -146,6 +147,7 @@ function FranchisePageContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [formStep, setFormStep] = useState(1);
+  const [mobileSignupToken, setMobileSignupToken] = useState('');
   const [registrationFee, setRegistrationFee] = useState(null);
   const [feeLoading, setFeeLoading] = useState(false);
   const paymentStatus = searchParams.get("payment");
@@ -259,7 +261,8 @@ function FranchisePageContent() {
       const phoneRegex = /^[6-9]\d{9}$/;
       if (!form.phone) { setError('Mobile Number is required.'); return false; }
       if (!phoneRegex.test(form.phone)) { setError('Enter a valid 10-digit Indian mobile number (starts with 6-9).'); return false; }
-      if (!form.email || !form.email.trim()) { setError('Email Address is required.'); return false; }
+      if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) { setError('Enter a valid email address.'); return false; }
+      if (!mobileSignupToken) { setError('Verify the mobile number with OTP.'); return false; }
       if (!form.password || form.password.length < 8) { setError('Create a password with at least 8 characters.'); return false; }
       if (form.password !== form.confirmPassword) { setError('Password and confirm password do not match.'); return false; }
       if (!form.occupation || !form.occupation.trim()) { setError('Current Occupation is required.'); return false; }
@@ -316,7 +319,7 @@ function FranchisePageContent() {
       const dbRes = await fetch("/api/franchises", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, mobileSignupToken }),
       });
       const dbData = await dbRes.json();
       if (!dbData.success) {
@@ -840,9 +843,10 @@ function FranchisePageContent() {
                       <div>
                         <label className={labelClass}>Mobile Number <RequiredAsterisk /></label>
                         <input type="tel" name="phone" placeholder="10-digit mobile number" value={form.phone} onChange={handleChange} maxLength={10} inputMode="numeric" className={inputClass} />
+                        <MobileOtpVerification phone={form.phone} role="franchise" token={mobileSignupToken} onVerified={setMobileSignupToken} onError={setError} />
                       </div>
                       <div>
-                        <label className={labelClass}>Email Address <RequiredAsterisk /></label>
+                        <label className={labelClass}>Email Address (optional)</label>
                         <input type="email" name="email" placeholder="your@email.com" value={form.email} onChange={handleChange} className={inputClass} />
                       </div>
                       <div>

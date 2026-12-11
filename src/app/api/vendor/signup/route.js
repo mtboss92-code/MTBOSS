@@ -5,7 +5,7 @@ import { ensurePackageSchema, getPackageById } from '@/lib/packages';
 import { cleanText, normalizePhone, isValidEmail, isValidIndianMobile } from '@/lib/validation';
 import { cleanCity, ensureServiceCitiesSchema } from '@/lib/service-cities';
 import { resolveManagedCity, resolveManagedCityWithMessage } from '@/lib/cities';
-import { verifyOtp } from '@/lib/otp';
+import { optionalRegistrationEmail, verifyRegistrationMobile } from '@/lib/registration-mobile';
 import { createPayURequest } from '@/lib/payu';
 import { createPayUIntent, getPayUCallbackUrl, newPayUTxnId } from '@/lib/payu-intents';
 import { reservePrivateCoupon } from '@/lib/private-registration-coupons';
@@ -19,7 +19,7 @@ export async function POST(req) {
         aadharImageBuffer, aadharImageMime,
         pan_number, panImageBuffer, panImageMime,
         gst_number, gstImageBuffer, gstImageMime,
-        package_id, registration_otp, coupon_code,
+        package_id, mobile_signup_token, coupon_code,
         is_contractor, contractor_trade, labor_roles, labor_team_size;
 
     const contentType = req.headers.get('content-type') || '';
@@ -48,7 +48,7 @@ export async function POST(req) {
       gst_number    = (fd.get('gst_number') || '').replace(/\s/g, '').toUpperCase();
       services      = JSON.parse(fd.get('services') || '[]');
       package_id    = fd.get('package_id');
-      registration_otp = fd.get('registration_otp');
+      mobile_signup_token = fd.get('mobile_signup_token');
       coupon_code = fd.get('coupon_code');
       is_contractor = fd.get('is_contractor') === 'true';
       contractor_trade = fd.get('contractor_trade');
@@ -96,7 +96,7 @@ export async function POST(req) {
       gst_number    = (body.gst_number || '').replace(/\s/g, '').toUpperCase();
       services      = body.services || [];
       package_id    = body.package_id;
-      registration_otp = body.registration_otp;
+      mobile_signup_token = body.mobile_signup_token;
       coupon_code = body.coupon_code;
       is_contractor = Boolean(body.is_contractor);
       contractor_trade = body.contractor_trade;
@@ -120,9 +120,6 @@ export async function POST(req) {
     if (!vendor_name) {
       return NextResponse.json({ error: 'Service provider name is required' }, { status: 400 });
     }
-    if (!email) {
-      return NextResponse.json({ error: 'Email address is required' }, { status: 400 });
-    }
     if (!password) {
       return NextResponse.json({ error: 'Password is required' }, { status: 400 });
     }
@@ -142,31 +139,12 @@ export async function POST(req) {
         { status: 400 }
       );
     }
-    if (!/^\d{6}$/.test(String(registration_otp || '').trim())) {
-      return NextResponse.json({ error: 'Enter the 6-digit email verification OTP.' }, { status: 400 });
-    }
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS vendor_signup_otps (
-        id SERIAL PRIMARY KEY, email VARCHAR(255) NOT NULL, otp_hash TEXT NOT NULL,
-        attempts INTEGER NOT NULL DEFAULT 0, expires_at TIMESTAMPTZ NOT NULL,
-        used BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
-    const signupOtp = await pool.query(
-      `SELECT id, otp_hash, attempts FROM vendor_signup_otps
-       WHERE email = $1 AND used = FALSE AND attempts < 5 AND expires_at > NOW()
-       ORDER BY created_at DESC LIMIT 1`,
-      [email]
-    );
-    if (!signupOtp.rows[0] || !verifyOtp(String(registration_otp).trim(), signupOtp.rows[0].otp_hash)) {
-      if (signupOtp.rows[0]) {
-        await pool.query(`UPDATE vendor_signup_otps SET attempts = attempts + 1 WHERE id = $1`, [signupOtp.rows[0].id]);
-      }
-      return NextResponse.json({ error: 'Invalid or expired registration OTP.' }, { status: 400 });
-    }
-    if (!isValidEmail(email)) {
+    const mobileProof = verifyRegistrationMobile({ phone, mobileSignupToken: mobile_signup_token, role: 'vendor' });
+    if (!mobileProof.ok) return NextResponse.json({ error: mobileProof.error }, { status: 400 });
+    if (email && !isValidEmail(email)) {
       return NextResponse.json({ error: 'Enter a valid email address' }, { status: 400 });
     }
+    email = optionalRegistrationEmail(email, 'vendor', phone);
     if (!isValidIndianMobile(phone)) {
       return NextResponse.json({ error: 'Phone number must be 10 digits and start with 6, 7, 8 or 9' }, { status: 400 });
     }
@@ -475,7 +453,6 @@ export async function POST(req) {
     // ════════════════════════════════════════════════════════════════
 
     console.log('🔄 [SIGNUP] Committing transaction...');
-    await client.query(`UPDATE vendor_signup_otps SET used = TRUE WHERE email = $1 AND used = FALSE`, [email]);
 
     let payment = null;
     if (!isFreeRegistration) {

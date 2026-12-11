@@ -7,7 +7,7 @@ import {
   OTP_LENGTH,
 } from '@/lib/otp-service';
 import { issueSessionAfterOtp } from '@/lib/otp-auth-session';
-import { VALID_MOBILE_ROLES } from '@/lib/mobile-auth';
+import { VALID_MOBILE_ROLES, signMobileSignupToken } from '@/lib/mobile-auth';
 
 /**
  * POST /api/auth/verify-otp
@@ -66,11 +66,17 @@ export async function POST(req) {
 
     // Pure verification (no session) when role is omitted
     if (!roleRaw) {
+      const signupRole = String(body?.signup_role || 'user').trim().toLowerCase();
+      const allowedSignupRoles = [...VALID_MOBILE_ROLES, 'contractor'];
+      if (!allowedSignupRoles.includes(signupRole)) {
+        return NextResponse.json({ success: false, error: 'Invalid registration role.' }, { status: 400 });
+      }
       return NextResponse.json({
         success: true,
         verified: true,
         phone: parsed.e164,
         mobile: parsed.digits,
+        mobileSignupToken: signMobileSignupToken(parsed.digits, signupRole),
         message: 'OTP verified successfully',
       });
     }

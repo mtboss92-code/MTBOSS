@@ -144,7 +144,7 @@ export default function CustomerMobileOtpAuth({
     setInfo('');
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!signupForm.name.trim()) return setError('Name is required.');
-    if (!signupForm.email.trim() || !emailRegex.test(signupForm.email)) {
+    if (signupForm.email.trim() && !emailRegex.test(signupForm.email)) {
       return setError('Enter a valid email address.');
     }
     if (signupForm.password.length < 6) return setError('Password must be at least 6 characters.');
@@ -326,13 +326,12 @@ export default function CustomerMobileOtpAuth({
               />
             </div>
             <div className="cmoa-field">
-              <label className="cmoa-label">Email <RequiredAsterisk /></label>
+              <label className="cmoa-label">Email (optional)</label>
               <input
                 className="cmoa-input"
                 type="email"
                 value={signupForm.email}
                 onChange={(e) => setSignupForm((p) => ({ ...p, email: e.target.value }))}
-                required
               />
             </div>
             <div className="cmoa-field">

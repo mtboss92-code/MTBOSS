@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useServiceCities } from '@/hooks/useServiceCities';
 import { redirectToPayU } from '@/lib/payu-client';
+import MobileOtpVerification from '@/app/components/auth/MobileOtpVerification';
 
 export default function ServiceProviderSignupPage() {
   const router = useRouter();
@@ -14,9 +15,7 @@ export default function ServiceProviderSignupPage() {
   const [dark, setDark] = useState(false);
   const { cities: managedCities, cityRecords, services, loading: loadingServices, error: serviceCityError } = useServiceCities();
   const [step, setStep] = useState(1);
-  const [registrationOtp, setRegistrationOtp] = useState('');
-  const [otpSending, setOtpSending] = useState(false);
-  const [otpMessage, setOtpMessage] = useState('');
+  const [mobileSignupToken, setMobileSignupToken] = useState('');
   const [couponQuote, setCouponQuote] = useState(null);
   const [couponMessage, setCouponMessage] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
@@ -153,36 +152,13 @@ export default function ServiceProviderSignupPage() {
     });
   };
 
-  const sendRegistrationOtp = async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      setError('Enter a valid email before requesting OTP');
-      return;
-    }
-    setOtpSending(true); setError(''); setOtpMessage('');
-    try {
-      const res = await fetch('/api/vendor/signup-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: formData.email }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Unable to send OTP');
-      setRegistrationOtp('');
-      setOtpMessage('OTP sent to your email.');
-    } catch (sendError) {
-      setError(sendError.message || 'Unable to send OTP');
-    } finally {
-      setOtpSending(false);
-    }
-  };
-
   const validateStep = (s) => {
     switch (s) {
       case 1:
-        if (!formData.vendor_name.trim() || !formData.email || !formData.password || !formData.confirmPassword || !formData.phone) {
+        if (!formData.vendor_name.trim() || !formData.password || !formData.confirmPassword || !formData.phone) {
           setError('All fields are required'); return false;
         }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+        if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
           setError('Invalid email format'); return false;
         }
         if (formData.password.length < 6) {
@@ -194,8 +170,8 @@ export default function ServiceProviderSignupPage() {
         if (!/^[6-9]\d{9}$/.test(formData.phone.replace(/\D/g, ''))) {
           setError('Invalid Indian mobile number'); return false;
         }
-        if (!/^\d{6}$/.test(registrationOtp)) {
-          setError('Send and enter the 6-digit email OTP'); return false;
+        if (!mobileSignupToken) {
+          setError('Verify the mobile number with OTP'); return false;
         }
         return true;
 
@@ -265,7 +241,7 @@ const handleSubmit = async (e) => {
       payload.append('labor_team_size', formData.labor_team_size);
       payload.append('package_id', formData.package_id);
       payload.append('coupon_code', formData.coupon_code || '');
-      payload.append('registration_otp', registrationOtp);
+      payload.append('mobile_signup_token', mobileSignupToken);
       if (formData.pan_number) payload.append('pan_number', formData.pan_number.trim().toUpperCase());
       if (formData.gst_number) payload.append('gst_number', formData.gst_number.trim().toUpperCase());
       if (formData.profile_photo) payload.append('profile_photo', formData.profile_photo);
@@ -733,7 +709,7 @@ const handleSubmit = async (e) => {
                   </div>
 
                   <div className="vs-field">
-                    <label className="vs-label">Email Address <RequiredAsterisk /></label>
+                    <label className="vs-label">Email Address (optional)</label>
                     <input
                       className="vs-input"
                       type="email"
@@ -759,27 +735,8 @@ const handleSubmit = async (e) => {
                   </div>
 
                   <div className="vs-field">
-                    <label className="vs-label">Email Verification OTP <RequiredAsterisk /></label>
-                    <div className="vs-otp-group">
-                      <input
-                        className="vs-input vs-otp-input"
-                        type="text"
-                        inputMode="numeric"
-                        value={registrationOtp}
-                        onChange={(e) => setRegistrationOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                        placeholder="6-digit OTP"
-                        maxLength={6}
-                      />
-                      <button
-                        type="button"
-                        className="vs-otp-btn no-global-btn"
-                        onClick={sendRegistrationOtp}
-                        disabled={otpSending}
-                      >
-                        {otpSending ? 'Sending…' : 'Send OTP'}
-                      </button>
-                    </div>
-                    {otpMessage && <div className="vs-otp-status">✓ {otpMessage}</div>}
+                    <label className="vs-label">Mobile Verification <RequiredAsterisk /></label>
+                    <MobileOtpVerification phone={formData.phone} role="vendor" token={mobileSignupToken} onVerified={setMobileSignupToken} onError={setError} />
                   </div>
 
                   <div className="vs-field">
@@ -1124,7 +1081,7 @@ const handleSubmit = async (e) => {
                 <button
                   type="submit"
                   className="vs-btn vs-btn-primary"
-                  disabled={loading || (step === 3 && loadingServices) || otpSending}
+                  disabled={loading || (step === 3 && loadingServices)}
                 >
                   {step === 4
                     ? loading ? 'Creating account...' : 'Create Account →'

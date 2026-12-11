@@ -669,10 +669,10 @@ function getMobileSignupSecret() {
 }
 
 /** Short-lived proof that a mobile number passed OTP verification (web signup after OTP). */
-export function signMobileSignupToken(mobile) {
+export function signMobileSignupToken(mobile, role = 'user') {
   const normalized = normalizePhone(mobile);
   return jwt.sign(
-    { type: 'mobile_signup', mobile: normalized, role: 'user' },
+    { type: 'mobile_signup', mobile: normalized, role: String(role || 'user').toLowerCase() },
     getMobileSignupSecret(),
     { expiresIn: '20m' },
   );
@@ -683,7 +683,7 @@ export function verifyMobileSignupToken(token) {
   try {
     const payload = jwt.verify(token, getMobileSignupSecret());
     if (payload?.type !== 'mobile_signup' || !payload.mobile) return null;
-    return { mobile: normalizePhone(payload.mobile), role: 'user' };
+    return { mobile: normalizePhone(payload.mobile), role: String(payload.role || 'user').toLowerCase() };
   } catch {
     return null;
   }

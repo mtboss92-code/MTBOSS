@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import MobileOtpVerification from '@/app/components/auth/MobileOtpVerification';
 
 export default function ContractorSignupPage() {
   const router = useRouter();
@@ -10,6 +11,7 @@ export default function ContractorSignupPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [dark, setDark] = useState(false);
+  const [mobileSignupToken, setMobileSignupToken] = useState('');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -55,8 +57,9 @@ export default function ContractorSignupPage() {
     const phoneRegex = /^[6-9]\d{9}$/;
 
     if (!formData.name) { setError('Contractor full name is required.'); return; }
-    if (!formData.email || !emailRegex.test(formData.email)) { setError('Please enter a valid email address.'); return; }
+    if (formData.email && !emailRegex.test(formData.email)) { setError('Please enter a valid email address.'); return; }
     if (!phoneRegex.test(formData.phone)) { setError('Please enter a valid 10-digit Indian phone number (starts with 6-9).'); return; }
+    if (!mobileSignupToken) { setError('Please verify your mobile number with OTP.'); return; }
     if (!formData.password || formData.password.length < 6) { setError('Password must be at least 6 characters long.'); return; }
     if (formData.password !== formData.confirmPassword) { setError('Passwords do not match.'); return; }
 
@@ -66,7 +69,7 @@ export default function ContractorSignupPage() {
       const res = await fetch('/api/contractor/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, mobileSignupToken }),
       });
 
       const data = await res.json();
@@ -156,8 +159,8 @@ export default function ContractorSignupPage() {
                   style={{ width: '100%', padding: '0.75rem', fontSize: '0.875rem', background: inputBg, border: `1px solid ${border}`, borderRadius: 8, color: text, boxSizing: 'border-box' }} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: text, marginBottom: '0.35rem' }}>Email Address *</label>
-                <input type="email" name="email" required placeholder="contractor@example.com" value={formData.email} onChange={handleChange}
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: text, marginBottom: '0.35rem' }}>Email Address (optional)</label>
+                <input type="email" name="email" placeholder="contractor@example.com" value={formData.email} onChange={handleChange}
                   style={{ width: '100%', padding: '0.75rem', fontSize: '0.875rem', background: inputBg, border: `1px solid ${border}`, borderRadius: 8, color: text, boxSizing: 'border-box' }} />
               </div>
               <div>
@@ -165,6 +168,7 @@ export default function ContractorSignupPage() {
                 <input type="tel" name="phone" required placeholder="9876543210" value={formData.phone} onChange={handleChange}
                   style={{ width: '100%', padding: '0.75rem', fontSize: '0.875rem', background: inputBg, border: `1px solid ${border}`, borderRadius: 8, color: text, boxSizing: 'border-box' }} />
               </div>
+              <MobileOtpVerification phone={formData.phone} role="contractor" token={mobileSignupToken} onVerified={setMobileSignupToken} onError={setError} />
             </div>
           </div>
 

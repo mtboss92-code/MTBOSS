@@ -3,6 +3,7 @@ import pool from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret, setAuthCookie } from '@/lib/auth';
+import { optionalRegistrationEmail, verifyRegistrationMobile } from '@/lib/registration-mobile';
 
 export async function POST(req) {
   try {
@@ -20,9 +21,10 @@ export async function POST(req) {
       gst,
       pan,
       message,
+      mobileSignupToken,
     } = body;
 
-    const cleanEmail = String(email || '').trim().toLowerCase();
+    let cleanEmail = String(email || '').trim().toLowerCase();
     const cleanName = String(name || '').trim();
     const cleanPhone = String(phone || '').trim();
     const cleanCompany = String(company_name || cleanName || 'Contractor').trim();
@@ -30,12 +32,18 @@ export async function POST(req) {
     const cleanType = String(vendor_type || 'Civil Contractor').trim();
     const rawPassword = String(password || '').trim();
 
-    if (!cleanEmail || !cleanPhone || !cleanName) {
+    if (!cleanPhone || !cleanName) {
       return NextResponse.json(
-        { error: 'Name, email, and phone number are required.' },
+        { error: 'Name and phone number are required.' },
         { status: 400 }
       );
     }
+    const mobileProof = verifyRegistrationMobile({ phone: cleanPhone, mobileSignupToken, role: 'contractor' });
+    if (!mobileProof.ok) return NextResponse.json({ error: mobileProof.error }, { status: 400 });
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
+    }
+    cleanEmail = optionalRegistrationEmail(cleanEmail, 'contractor', mobileProof.mobile);
 
     if (!rawPassword || rawPassword.length < 6) {
       return NextResponse.json(

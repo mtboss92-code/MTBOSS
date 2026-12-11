@@ -6,6 +6,7 @@ import { resolveManagedCityWithMessage } from '@/lib/cities';
 import { createPayURequest } from '@/lib/payu';
 import { createPayUIntent, getPayUCallbackUrl, newPayUTxnId } from '@/lib/payu-intents';
 import { reservePrivateCoupon } from '@/lib/private-registration-coupons';
+import { optionalRegistrationEmail, verifyRegistrationMobile } from '@/lib/registration-mobile';
 
 export async function POST(request) {
   try {
@@ -15,16 +16,13 @@ export async function POST(request) {
       aadhaar_number, aadhaar_document,
       pan_number, pan_document,
       gst_number, gst_document,
-      product_categories, package_id, coupon_code,
+      product_categories, package_id, coupon_code, mobileSignupToken,
     } = body;
     email = cleanText(email).toLowerCase();
     phone = normalizePhone(phone);
     postal_code = cleanText(postal_code);
     pan_number = cleanText(pan_number || '').toUpperCase();
     gst_number = cleanText(gst_number || '').toUpperCase();
-    if (!email) {
-      return NextResponse.json({ error: 'Email address is required' }, { status: 400 });
-    }
     if (!password) {
       return NextResponse.json({ error: 'Password is required' }, { status: 400 });
     }
@@ -39,9 +37,12 @@ export async function POST(request) {
       return NextResponse.json({ error: cityResult.error }, { status: 400 });
     }
     const canonicalCity = cityResult.city;
-    if (!isValidEmail(email)) {
+    const mobileProof = verifyRegistrationMobile({ phone, mobileSignupToken, role: 'supplier' });
+    if (!mobileProof.ok) return NextResponse.json({ error: mobileProof.error }, { status: 400 });
+    if (email && !isValidEmail(email)) {
       return NextResponse.json({ error: 'Enter a valid email address' }, { status: 400 });
     }
+    email = optionalRegistrationEmail(email, 'supplier', phone);
     if (!isValidIndianMobile(phone)) {
       return NextResponse.json({ error: 'Phone number must be 10 digits and start with 6, 7, 8 or 9' }, { status: 400 });
     }

@@ -4,8 +4,9 @@ import RequiredAsterisk from '../components/shared/RequiredAsterisk';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import CustomerMobileOtpAuth from '@/app/components/auth/CustomerMobileOtpAuth';
 
-export default function SignupPage() {
+function LegacySignupPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -266,5 +267,20 @@ export default function SignupPage() {
         }
       `}</style>
     </div>
+  );
+}
+
+export default function SignupPage() {
+  const router = useRouter();
+  return (
+    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '24px', background: '#f1f5f9' }}>
+      <section style={{ width: '100%', maxWidth: 460, padding: 28, borderRadius: 16, background: '#fff', boxShadow: '0 16px 50px rgba(15,23,42,.12)' }}>
+        <CustomerMobileOtpAuth
+          title="Create your account with mobile"
+          subtitle="Your mobile number is mandatory and will be verified with OTP. Email is optional."
+          onSuccess={() => router.replace('/userdashboard')}
+        />
+      </section>
+    </main>
   );
 }
