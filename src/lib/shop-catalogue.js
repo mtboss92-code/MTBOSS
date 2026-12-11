@@ -72,6 +72,7 @@ export function buildShopListFilters(searchParams, options = {}) {
   const category = String(searchParams.get('category') || '').trim();
   const categoryId = Number.parseInt(String(searchParams.get('category_id') || searchParams.get('categoryId') || ''), 10);
   const subcategory = String(searchParams.get('subcategory') || '').trim();
+  const selectedSubcategories = parseCsvParam(searchParams.get('filter_subcategory'));
   const parent = String(searchParams.get('parent') || '').trim();
   const parentCategoryId = Number.parseInt(String(searchParams.get('parent_category_id') || searchParams.get('parentCategoryId') || ''), 10);
   const search = String(searchParams.get('q') || searchParams.get('search') || '').trim();
@@ -120,6 +121,14 @@ export function buildShopListFilters(searchParams, options = {}) {
   if (!exclude.has('subcategory') && subcategory) {
     const subParam = add(subcategory);
     where.push(`LOWER(TRIM(COALESCE(m.subcategory, ''))) = LOWER(TRIM(${subParam}))`);
+  }
+
+  // This is the optional Category popover on a level-3 listing. It is a
+  // separate constraint from the immutable page subcategory above, so filter
+  // groups are combined with AND while values inside this group use OR/ANY.
+  if (!exclude.has('categorySelection') && selectedSubcategories.length) {
+    const selectedParam = add(selectedSubcategories.map((value) => value.toLowerCase()));
+    where.push(`LOWER(TRIM(COALESCE(m.subcategory, ''))) = ANY(${selectedParam}::text[])`);
   }
 
   if (!exclude.has('parent') && (parent || parentCategoryId) && !category && !categoryId && !subcategory) {
@@ -248,6 +257,7 @@ export function buildShopListFilters(searchParams, options = {}) {
       category,
       categoryId: Number.isInteger(categoryId) ? categoryId : null,
       subcategory,
+      selectedSubcategories,
       parent,
       search,
       brands,
@@ -260,7 +270,7 @@ export function buildShopListFilters(searchParams, options = {}) {
 
 export function buildShopListCacheKey(searchParams) {
   const keys = [
-    'page', 'limit', 'category', 'category_id', 'categoryId', 'subcategory', 'parent', 'parent_category_id', 'parentCategoryId', 'children',
+    'page', 'limit', 'category', 'category_id', 'categoryId', 'subcategory', 'filter_subcategory', 'parent', 'parent_category_id', 'parentCategoryId', 'children',
     'q', 'search', 'brand', 'brands', 'type', 'types',
     'thickness', 'thicknesses', 'size', 'sizes', 'color', 'colors',
     'material', 'materials', 'grade', 'grades', 'pack_size', 'packSizes',
@@ -270,6 +280,22 @@ export function buildShopListCacheKey(searchParams) {
   return keys
     .map((key) => `${key}=${String(searchParams.get(key) || '').trim().toLowerCase()}`)
     .join('&');
+}
+
+/** Runtime guard against a future SQL/filter regression leaking other categories. */
+export function findShopScopeViolations(products = [], searchParams = new URLSearchParams()) {
+  const category = String(searchParams.get('category') || '').trim().toLowerCase();
+  const subcategory = String(searchParams.get('subcategory') || '').trim().toLowerCase();
+  const selected = parseCsvParam(searchParams.get('filter_subcategory')).map((value) => value.toLowerCase());
+
+  return products.filter((product) => {
+    const productCategory = String(product?.category || '').trim().toLowerCase();
+    const productSubcategory = String(product?.subcategory || '').trim().toLowerCase();
+    if (category && productCategory !== category) return true;
+    if (subcategory && productSubcategory !== subcategory) return true;
+    if (selected.length && !selected.includes(productSubcategory)) return true;
+    return false;
+  });
 }
 
 export function mapShopListProduct(row) {

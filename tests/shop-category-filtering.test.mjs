@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildShopListCacheKey, buildShopListFilters } from '../src/lib/shop-catalogue.js';
+import { buildShopListCacheKey, buildShopListFilters, findShopScopeViolations } from '../src/lib/shop-catalogue.js';
 import { validateShopCategoryPlacement } from '../src/lib/shop-category-placement.js';
 
 test('parent plus Cement child requires the child within the parent', () => {
@@ -22,6 +22,29 @@ test('subcategory filtering is exact and never guesses from product name', () =>
   assert.match(result.whereSql, /m\.subcategory/);
   assert.doesNotMatch(result.whereSql, /m\.name/);
   assert.deepEqual(result.params, ['Cement']);
+});
+
+test('base Cement scope and optional category selection are both mandatory', () => {
+  const result = buildShopListFilters(new URLSearchParams({
+    parent_category_id: '11',
+    subcategory: 'Cement',
+    filter_subcategory: 'Cement,Steel',
+  }));
+
+  assert.equal((result.whereSql.match(/m\.subcategory/g) || []).length, 2);
+  assert.deepEqual(result.params, ['Cement', ['cement', 'steel']]);
+  assert.match(buildShopListCacheKey(new URLSearchParams({ filter_subcategory: 'Cement' })), /filter_subcategory=cement/);
+});
+
+test('runtime scope guard rejects unrelated rows and accepts impossible zero results', () => {
+  const query = new URLSearchParams({ category: 'Building Materials', subcategory: 'Cement' });
+  const products = [
+    { id: 1, category: 'Building Materials', subcategory: 'Cement' },
+    { id: 2, category: 'Carpentry', subcategory: 'Plywood' },
+    { id: 3, category: 'Chemicals', subcategory: 'Construction Chemicals' },
+  ];
+  assert.deepEqual(findShopScopeViolations(products, query).map((product) => product.id), [2, 3]);
+  assert.deepEqual(findShopScopeViolations([], query), []);
 });
 
 test('Cement plus brand and price remain combined with AND constraints', () => {

@@ -11,6 +11,7 @@ import {
   buildShopListFilters,
   clampShopLimit,
   clampShopPage,
+  findShopScopeViolations,
   mapShopListProduct,
   normalizeFacetRows,
   parseShopIds,
@@ -19,8 +20,9 @@ import {
 const productCache = (globalThis.__shopProductCache = globalThis.__shopProductCache || new Map());
 
 const listCacheHeaders = {
-  // Keep short: listing includes live-ish price and stock.
-  'Cache-Control': 'public, max-age=15, s-maxage=20, stale-while-revalidate=60',
+  // Never let a CDN/browser reuse rows from a previous category selection.
+  // The keyed in-process cache below still avoids duplicate database work.
+  'Cache-Control': 'private, no-store, max-age=0',
 };
 
 const ensureTable = createInitializationGuard(async () => {
@@ -296,7 +298,15 @@ export async function GET(req) {
     const cacheKey = buildShopListCacheKey(searchParams);
     const cached = productCache.get(cacheKey);
     if (!bypassCache && cached?.expiresAt > Date.now()) {
-      return NextResponse.json(cached.payload, { headers: listCacheHeaders });
+      const cachedViolations = findShopScopeViolations(cached.payload?.data?.products || [], searchParams);
+      if (!cachedViolations.length) {
+        return NextResponse.json(cached.payload, { headers: listCacheHeaders });
+      }
+      productCache.delete(cacheKey);
+      console.error('[shop-catalogue] discarded out-of-scope cached rows', {
+        query: Object.fromEntries(searchParams.entries()),
+        productIds: cachedViolations.slice(0, 10).map((product) => product.id),
+      });
     }
 
     // Reject oversized ids lists early (also capped in parseShopIds).
@@ -313,7 +323,7 @@ export async function GET(req) {
       }, { headers: listCacheHeaders });
     }
 
-    const { whereSql, params, orderBy } = buildShopListFilters(searchParams);
+    const { whereSql, params, orderBy, meta } = buildShopListFilters(searchParams);
     const countParams = [...params];
     const listParams = [...params, limit, offset];
     const limitPlaceholder = `$${params.length + 1}`;
@@ -431,6 +441,28 @@ export async function GET(req) {
     ]);
     const total = Number(countRes.rows[0]?.total) || 0;
     const products = listRes.rows.map(mapShopListProduct);
+    const scopeViolations = findShopScopeViolations(products, searchParams);
+    if (scopeViolations.length) {
+      console.error('[shop-catalogue] blocked out-of-scope rows', {
+        query: Object.fromEntries(searchParams.entries()),
+        requestedScope: meta,
+        productIds: scopeViolations.slice(0, 10).map((product) => product.id),
+      });
+      return NextResponse.json(
+        { success: false, error: 'Catalogue filter validation failed' },
+        { status: 500, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+    if (process.env.SHOP_FILTER_DEBUG === '1') {
+      console.info('[shop-catalogue] filtered request', {
+        query: Object.fromEntries(searchParams.entries()),
+        parsed: meta,
+        whereSql,
+        sqlParams: params,
+        total,
+        firstProductIds: products.slice(0, 10).map((product) => product.id),
+      });
+    }
     const pagination = buildPaginationMeta(page, limit, total);
 
     const attributeFacetMap = {

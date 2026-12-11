@@ -1199,21 +1199,23 @@ export default function Storefront({ categories, products, offers = [], content,
       priceRange: selectedPriceRanges,
     };
 
-    if (selectedSubcategories.length > 0) {
+    // A level-3 page (for example Building Materials > Cement) owns a
+    // mandatory base scope.  Facet selections must refine that scope, never
+    // replace it.  Keep the readable subcategory parameter as well as the
+    // parent id so older deployed API versions also fail closed.
+    if (selectedSubNav) {
+      params.parent = selectedParentNav || undefined;
+      const parentCategory = findCategoryByLabel(selectedParentNav, categories);
+      params.parent_category_id = parentCategory?.id || undefined;
+      params.subcategory = selectedSubNav;
+      if (selectedSubcategories.length > 0) {
+        params.filter_subcategory = selectedSubcategories;
+      }
+    } else if (selectedSubcategories.length > 0) {
       params.parent = selectedParentNav || undefined;
       const parentCategory = findCategoryByLabel(selectedParentNav, categories);
       params.parent_category_id = parentCategory?.id || undefined;
       params.children = selectedSubcategories;
-    } else if (selectedSubNav) {
-      const found = findCategoryByLabel(selectedSubNav, categories);
-      if (found) {
-        params.category_id = found.id;
-      } else {
-        params.parent = selectedParentNav || undefined;
-        const parentCategory = findCategoryByLabel(selectedParentNav, categories);
-        params.parent_category_id = parentCategory?.id || undefined;
-        params.subcategory = selectedSubNav;
-      }
     } else if (selectedParentNav && selectedParentNav !== "all") {
       const children = getSubcategoriesForParent(selectedParentNav, categories, [])
         .map((entry) => entry.name)
