@@ -70,8 +70,10 @@ export function parseShopIds(raw) {
 export function buildShopListFilters(searchParams, options = {}) {
   const exclude = new Set(options.exclude || []);
   const category = String(searchParams.get('category') || '').trim();
+  const categoryId = Number.parseInt(String(searchParams.get('category_id') || searchParams.get('categoryId') || ''), 10);
   const subcategory = String(searchParams.get('subcategory') || '').trim();
   const parent = String(searchParams.get('parent') || '').trim();
+  const parentCategoryId = Number.parseInt(String(searchParams.get('parent_category_id') || searchParams.get('parentCategoryId') || ''), 10);
   const search = String(searchParams.get('q') || searchParams.get('search') || '').trim();
   const brands = parseCsvParam(searchParams.get('brand') || searchParams.get('brands'));
   const types = parseCsvParam(searchParams.get('type') || searchParams.get('types'));
@@ -102,32 +104,42 @@ export function buildShopListFilters(searchParams, options = {}) {
     where.push(`m.id = ANY(${add(ids)}::int[])`);
   }
 
-  if (!exclude.has('category') && category) {
+  if (!exclude.has('category') && Number.isInteger(categoryId) && categoryId > 0) {
+    const categoryIdParam = add(categoryId);
+    where.push(`EXISTS (
+      SELECT 1 FROM shop_categories selected_category
+      WHERE selected_category.id = ${categoryIdParam}
+        AND selected_category.is_active = TRUE
+        AND LOWER(TRIM(selected_category.name)) = LOWER(TRIM(m.category))
+    )`);
+  } else if (!exclude.has('category') && category) {
     const catParam = add(category);
     where.push(`LOWER(TRIM(m.category)) = LOWER(TRIM(${catParam}))`);
   }
 
   if (!exclude.has('subcategory') && subcategory) {
     const subParam = add(subcategory);
-    where.push(`(
-      LOWER(TRIM(COALESCE(m.subcategory, ''))) = LOWER(TRIM(${subParam}))
-      OR LOWER(TRIM(m.name)) = LOWER(TRIM(${subParam}))
-      OR LOWER(TRIM(m.name)) LIKE '%' || LOWER(TRIM(${subParam})) || '%'
-    )`);
+    where.push(`LOWER(TRIM(COALESCE(m.subcategory, ''))) = LOWER(TRIM(${subParam}))`);
   }
 
-  if (!exclude.has('parent') && parent && !category && !subcategory) {
+  if (!exclude.has('parent') && (parent || parentCategoryId) && !category && !categoryId && !subcategory) {
     const children = parseCsvParam(searchParams.get('children'));
-    const parentParam = add(parent);
+    const parentMatch = Number.isInteger(parentCategoryId) && parentCategoryId > 0
+      ? `EXISTS (
+          SELECT 1 FROM shop_categories parent_category
+          WHERE parent_category.id = ${add(parentCategoryId)}
+            AND parent_category.is_active = TRUE
+            AND LOWER(TRIM(parent_category.name)) = LOWER(TRIM(m.category))
+        )`
+      : `LOWER(TRIM(m.category)) = LOWER(TRIM(${add(parent)}))`;
     if (children.length) {
       const childParam = add(children.map((c) => c.toLowerCase()));
       where.push(`(
-        LOWER(TRIM(m.category)) = LOWER(TRIM(${parentParam}))
-        OR LOWER(TRIM(m.category)) = ANY(${childParam}::text[])
-        OR LOWER(TRIM(COALESCE(m.subcategory, ''))) = ANY(${childParam}::text[])
+        LOWER(TRIM(m.category)) = ANY(${childParam}::text[])
+        OR (${parentMatch} AND LOWER(TRIM(COALESCE(m.subcategory, ''))) = ANY(${childParam}::text[]))
       )`);
     } else {
-      where.push(`LOWER(TRIM(m.category)) = LOWER(TRIM(${parentParam}))`);
+      where.push(parentMatch);
     }
   }
 
@@ -234,6 +246,7 @@ export function buildShopListFilters(searchParams, options = {}) {
     orderBy,
     meta: {
       category,
+      categoryId: Number.isInteger(categoryId) ? categoryId : null,
       subcategory,
       parent,
       search,
@@ -247,7 +260,7 @@ export function buildShopListFilters(searchParams, options = {}) {
 
 export function buildShopListCacheKey(searchParams) {
   const keys = [
-    'page', 'limit', 'category', 'subcategory', 'parent', 'children',
+    'page', 'limit', 'category', 'category_id', 'categoryId', 'subcategory', 'parent', 'parent_category_id', 'parentCategoryId', 'children',
     'q', 'search', 'brand', 'brands', 'type', 'types',
     'thickness', 'thicknesses', 'size', 'sizes', 'color', 'colors',
     'material', 'materials', 'grade', 'grades', 'pack_size', 'packSizes',

@@ -13,6 +13,7 @@ import {
   computeStockStatus,
 } from '@/lib/product-identifiers';
 import { recordStockMovement, recordProductAuditLog } from '@/lib/stock-movements';
+import { validateShopCategoryPlacement } from '@/lib/shop-category-placement';
 
 const ensureTable = createInitializationGuard(async () => {
   await pool.query(`CREATE SEQUENCE IF NOT EXISTS shop_product_code_seq START WITH 1;`);
@@ -159,11 +160,12 @@ async function validProduct(body, { allowUnassigned = false } = {}) {
     return { error: 'Product name and category are required' };
   }
 
-  const categoryResult = category ? await pool.query(
-    'SELECT name, unit FROM shop_categories WHERE LOWER(TRIM(name)) = LOWER(TRIM($1)) LIMIT 1',
-    [category]
-  ) : { rows: [{ name: '', unit: body.unit || 'pcs' }] };
-  if (!categoryResult.rows.length) return { error: 'Choose an existing Shop Now category' };
+  const placement = await validateShopCategoryPlacement(pool, {
+    category,
+    subcategory: body.subcategory,
+    allowUnassigned,
+  });
+  if (!placement.ok) return { error: placement.error };
 
   const qualityTier = normalizeQualityTier(body.quality_tier);
   if (!qualityTier) return { error: 'Choose a Quality Tier: All, Basic, Standard, Premium or Luxury' };
@@ -315,8 +317,8 @@ async function validProduct(body, { allowUnassigned = false } = {}) {
   return {
     value: {
       name,
-      category: categoryResult.rows[0].name,
-      subcategory: String(body.subcategory || '').trim().slice(0, 255),
+      category: placement.category,
+      subcategory: placement.subcategory,
       brand: String(body.brand || '').trim().slice(0, 120),
       description: String(body.description || '').trim().slice(0, 5000),
       quote_price_range: normalizedQuoteRange,
@@ -328,8 +330,8 @@ async function validProduct(body, { allowUnassigned = false } = {}) {
       gst_percent: pricingBreakdown.gstPercent,
       is_tax_inclusive: pricingBreakdown.isTaxInclusive,
       currency: String(body.currency || 'INR').trim().slice(0, 10),
-      unit: String(body.unit || categoryResult.rows[0].unit || 'pcs').trim().slice(0, 100),
-      measurement_unit: String(body.measurement_unit || body.unit || categoryResult.rows[0].unit || 'pcs').trim().slice(0, 50),
+      unit: String(body.unit || placement.unit || 'pcs').trim().slice(0, 100),
+      measurement_unit: String(body.measurement_unit || body.unit || placement.unit || 'pcs').trim().slice(0, 50),
       quantity,
       low_stock_threshold: lowStockThreshold,
       stock_status: stockStatus,

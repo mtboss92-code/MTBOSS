@@ -11,6 +11,7 @@ import {
   computeStockStatus,
 } from '@/lib/product-identifiers';
 import { recordStockMovement } from '@/lib/stock-movements';
+import { validateShopCategoryPlacement } from '@/lib/shop-category-placement';
 
 export const MAX_IMPORT_ROWS = 500;
 
@@ -113,40 +114,18 @@ export function parseVariantsList(value) {
 export function resolveCatalogPlacement(rawCategory, rawSubcategory, productName) {
   const sourceCategory = text(rawCategory, 200);
   const sourceSubcategory = text(rawSubcategory, 255);
-  const matchingText = `${sourceCategory} ${productName}`.toLowerCase();
-  const parentMatch = RELATED_CATEGORY_RULES.find((rule) => rule.match.test(matchingText));
-  const knownParent = RELATED_CATEGORY_RULES.some((rule) => rule.parent.toLowerCase() === sourceCategory.toLowerCase());
-  const categoryName = parentMatch?.parent || sourceCategory;
-  const subcategory = sourceSubcategory || (parentMatch && !knownParent ? sourceCategory : 'General');
-  return { categoryName, subcategory };
+  return { categoryName: sourceCategory, subcategory: sourceSubcategory };
 }
 
 export async function findOrCreateCategory(client, name, unit, subcategory = '') {
-  const existing = await client.query(
-    `SELECT id, name, unit, COALESCE(subcategories, '[]'::jsonb) AS subcategories
-     FROM shop_categories
-     WHERE LOWER(TRIM(name)) = LOWER(TRIM($1))
-     LIMIT 1`,
-    [name]
-  );
-  if (existing.rows[0]) {
-    const category = existing.rows[0];
-    const current = Array.isArray(category.subcategories) ? category.subcategories : [];
-    const hasSubcategory = current.some((item) => String(typeof item === 'object' ? item?.name || '' : item).trim().toLowerCase() === subcategory.toLowerCase());
-    if (subcategory && !hasSubcategory) {
-      const next = [...current, subcategory];
-      await client.query('UPDATE shop_categories SET subcategories=$1::jsonb, updated_at=NOW() WHERE id=$2', [JSON.stringify(next), category.id]);
-      category.subcategories = next;
-    }
-    return category;
-  }
-  const created = await client.query(
-    `INSERT INTO shop_categories (name, unit, subcategories, is_active, sort_order)
-     VALUES ($1, $2, $3::jsonb, TRUE, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM shop_categories))
-     RETURNING id, name, unit, subcategories`,
-    [name, unit || 'pcs', JSON.stringify(subcategory ? [subcategory] : [])]
-  );
-  return created.rows[0];
+  const placement = await validateShopCategoryPlacement(client, { category: name, subcategory });
+  if (!placement.ok) throw new Error(placement.error);
+  return {
+    id: placement.categoryId,
+    name: placement.category,
+    unit: placement.unit || unit || 'pcs',
+    subcategory: placement.subcategory,
+  };
 }
 
 /**
@@ -275,6 +254,7 @@ export async function executeBulkProductImport({
 
     const placement = resolveCatalogPlacement(categoryName, rawSubcategory, name);
     const category = await findOrCreateCategory(client, placement.categoryName, weightSizeUnit, placement.subcategory);
+    placement.subcategory = category.subcategory;
 
     // Seller vs Admin Approval logic
     let isAvailable = true;

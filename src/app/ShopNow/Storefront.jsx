@@ -801,6 +801,7 @@ export default function Storefront({ categories, products, offers = [], content,
   const [selectedPriceRanges, setSelectedPriceRanges] = useState([]);
   const [openFilterMenu, setOpenFilterMenu] = useState(null);
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const filtersUrlReadyRef = useRef(false);
   const loadMoreRef = useRef(null);
   // CSS `display:none` still mounts the entire hidden storefront. On desktop
   // that meant the mobile shop (including its quick-services tree and product
@@ -844,6 +845,26 @@ export default function Storefront({ categories, products, offers = [], content,
     else url.searchParams.delete('sort');
     window.history.replaceState(window.history.state, '', url);
   }, [debouncedSearch, sortBy]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !filtersUrlReadyRef.current) return;
+    const url = new URL(window.location.href);
+    const setCsv = (key, values) => {
+      if (values.length) url.searchParams.set(key, values.join(','));
+      else url.searchParams.delete(key);
+    };
+    setCsv('filter_category', selectedSubcategories);
+    setCsv('brand', selectedBrands);
+    setCsv('type', selectedTypes);
+    setCsv('thickness', selectedThicknesses);
+    setCsv('size', selectedSizes);
+    setCsv('color', selectedColors);
+    setCsv('material', selectedMaterials);
+    setCsv('grade', selectedGrades);
+    setCsv('pack_size', selectedPackSizes);
+    setCsv('priceRange', selectedPriceRanges);
+    window.history.replaceState(window.history.state, '', url);
+  }, [selectedBrands, selectedColors, selectedGrades, selectedMaterials, selectedPackSizes, selectedPriceRanges, selectedSizes, selectedSubcategories, selectedThicknesses, selectedTypes]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
@@ -1075,6 +1096,7 @@ export default function Storefront({ categories, products, offers = [], content,
       const subParam = params.get('subcategory');
       const query = params.get('q') || '';
       const sortParam = params.get('sort') || 'featured';
+      const csv = (key) => [...new Set(String(params.get(key) || '').split(',').map((value) => value.trim()).filter(Boolean))];
 
       if (query) {
         setSearch(query);
@@ -1084,6 +1106,16 @@ export default function Storefront({ categories, products, offers = [], content,
       if (['featured', 'newest', 'price-asc', 'price-desc', 'name'].includes(sortParam)) {
         setSortBy(sortParam);
       }
+      setSelectedSubcategories(csv('filter_category'));
+      setSelectedBrands(csv('brand'));
+      setSelectedTypes(csv('type'));
+      setSelectedThicknesses(csv('thickness'));
+      setSelectedSizes(csv('size'));
+      setSelectedColors(csv('color'));
+      setSelectedMaterials(csv('material'));
+      setSelectedGrades(csv('grade'));
+      setSelectedPackSizes(csv('pack_size'));
+      setSelectedPriceRanges(csv('priceRange'));
 
       if (catParam || subParam) {
         const resolved = resolveParentAndSubFromParam(catParam, subParam, categories);
@@ -1101,6 +1133,7 @@ export default function Storefront({ categories, products, offers = [], content,
         setSelectedSubNav(null);
         setActiveCategory('all');
       }
+      filtersUrlReadyRef.current = true;
     };
 
     syncFromUrl();
@@ -1168,13 +1201,17 @@ export default function Storefront({ categories, products, offers = [], content,
 
     if (selectedSubcategories.length > 0) {
       params.parent = selectedParentNav || undefined;
+      const parentCategory = findCategoryByLabel(selectedParentNav, categories);
+      params.parent_category_id = parentCategory?.id || undefined;
       params.children = selectedSubcategories;
     } else if (selectedSubNav) {
       const found = findCategoryByLabel(selectedSubNav, categories);
       if (found) {
-        params.category = found.name;
+        params.category_id = found.id;
       } else {
         params.parent = selectedParentNav || undefined;
+        const parentCategory = findCategoryByLabel(selectedParentNav, categories);
+        params.parent_category_id = parentCategory?.id || undefined;
         params.subcategory = selectedSubNav;
       }
     } else if (selectedParentNav && selectedParentNav !== "all") {
@@ -1182,10 +1219,12 @@ export default function Storefront({ categories, products, offers = [], content,
         .map((entry) => entry.name)
         .filter(Boolean);
       params.parent = selectedParentNav;
+      const parentCategory = findCategoryByLabel(selectedParentNav, categories);
+      params.parent_category_id = parentCategory?.id || undefined;
       if (children.length) params.children = children;
     } else if (activeCategory !== "all") {
       const cat = categories.find((entry) => String(entry.id) === String(activeCategory));
-      if (cat?.name) params.category = cat.name;
+      if (cat?.id) params.category_id = cat.id;
     }
 
     return params;
@@ -2143,7 +2182,7 @@ export default function Storefront({ categories, products, offers = [], content,
                 </>
               ) : (
                 <div className="store-empty">
-                  <p>No materials found in this category.</p>
+                  <p>No products found for the selected filters.</p>
                   <p style={{ marginTop: 6, fontSize: 13 }}>Try clearing filters or searching a different material name.</p>
                   {hasActiveAttributeFilters && (
                     <button type="button" className="store-load-more-btn" onClick={resetAttributeFilters} style={{ marginTop: 12 }}>

@@ -463,14 +463,18 @@ export default function MobileStorefront({
         : (activeSubcategory !== "All" ? activeSubcategory : null);
       if (currentSub) {
         const found = categories.find((entry) => namesMatch(entry.name, currentSub));
-        if (found) params.category = found.name;
+        if (found) params.category_id = found.id;
         else {
           params.parent = parent;
+          const parentCategory = categories.find((entry) => namesMatch(entry.name, parent));
+          params.parent_category_id = parentCategory?.id || undefined;
           params.subcategory = currentSub;
         }
       } else {
         const children = parentSubcategories.map((entry) => entry.name).filter(Boolean);
         params.parent = parent;
+        const parentCategory = categories.find((entry) => namesMatch(entry.name, parent));
+        params.parent_category_id = parentCategory?.id || undefined;
         if (children.length) params.children = children;
       }
     }

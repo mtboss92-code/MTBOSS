@@ -1686,7 +1686,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                         }
                       }}
                     >
-                      <option value="">Select subcategory (optional)</option>
+                      <option value="">Select subcategory</option>
                       {(() => {
                         const cat = categories.find(
                           (item) => (item.name || '').trim().toLowerCase() === (form.category || '').trim().toLowerCase()

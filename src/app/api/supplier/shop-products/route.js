@@ -4,6 +4,7 @@ import { requireRole } from '@/lib/auth';
 import { createInitializationGuard } from '@/lib/api-utils';
 import { QUALITY_TIER_COLUMN_SQL, normalizeQualityTier } from '@/lib/quality-tier';
 import { ensureVendorForSupplier } from '@/lib/shop-commissions';
+import { validateShopCategoryPlacement } from '@/lib/shop-category-placement';
 
 const ensureTable = createInitializationGuard(async () => {
   await pool.query(`CREATE TABLE IF NOT EXISTS supplier_materials (
@@ -76,25 +77,12 @@ async function validProduct(body, { allowUnassigned = false } = {}) {
     return { error: 'Product name and category are required' };
   }
 
-  let categoryUnit = 'pcs';
-  if (category) {
-    const existingCategory = await pool.query(
-      'SELECT name, unit FROM shop_categories WHERE LOWER(TRIM(name)) = LOWER(TRIM($1)) LIMIT 1',
-      [category]
-    );
-    if (existingCategory.rows.length) {
-      categoryUnit = existingCategory.rows[0].unit || 'pcs';
-    } else {
-      const inserted = await pool.query(
-        `INSERT INTO shop_categories (name, slug, unit, is_active)
-         VALUES ($1, $2, $3, TRUE)
-         ON CONFLICT (name) DO UPDATE SET is_active = TRUE
-         RETURNING name, unit`,
-        [category, category.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''), body.unit || 'pcs']
-      );
-      categoryUnit = inserted.rows[0]?.unit || body.unit || 'pcs';
-    }
-  }
+  const placement = await validateShopCategoryPlacement(pool, {
+    category,
+    subcategory: body.subcategory,
+    allowUnassigned,
+  });
+  if (!placement.ok) return { error: placement.error };
 
   const qualityTier = normalizeQualityTier(body.quality_tier);
   if (!qualityTier) return { error: 'Choose a Quality Tier: All, Basic, Standard, Premium or Luxury' };
@@ -168,15 +156,15 @@ async function validProduct(body, { allowUnassigned = false } = {}) {
   return {
     value: {
       name,
-      category,
+      category: placement.category,
       description: String(body.description || '').trim().slice(0, 2000),
       quote_price_range: normalizedQuoteRange,
       price: rawPrice,
-      unit: String(body.unit || categoryUnit).trim().slice(0, 100),
+      unit: String(body.unit || placement.unit).trim().slice(0, 100),
       quantity,
       image_url: String(body.image_url || '').trim().slice(0, 1000),
       brand: String(body.brand || '').trim().slice(0, 120),
-      subcategory: String(body.subcategory || '').trim().slice(0, 255),
+      subcategory: placement.subcategory,
       compare_at_price: compareAtPrice,
       is_featured_deal: Boolean(body.is_featured_deal),
       images,

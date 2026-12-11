@@ -100,7 +100,7 @@ export function useShopCatalogue({
       });
       const response = await fetch(`/api/shop-material-options?${query}`, {
         signal: controller.signal,
-        cache: "default",
+        cache: "no-store",
       });
       const data = await parseJson(response);
       if (requestId !== requestIdRef.current) return;
@@ -154,6 +154,16 @@ export function useShopCatalogue({
   useEffect(() => {
     if (!enabled) return undefined;
     // Do not wipe facets/products immediately — keep previous UI while fetching.
+    productsRef.current = [];
+    setProducts([]);
+    setPagination({
+      page: 1,
+      limit: pageSize,
+      total: 0,
+      totalPages: 0,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    });
     fetchPage({ page: 1, append: false });
     return () => abortRef.current?.abort();
   }, [enabled, filtersKey, pageSize, fetchPage]);
