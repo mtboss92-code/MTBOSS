@@ -31,6 +31,7 @@ import {
 } from "@/lib/product-attributes";
 import { useShopCatalogue, useShopSections } from "@/hooks/useShopCatalogue";
 import { mergeSelectedFacetOptions, SHOP_LIST_DEFAULT_LIMIT } from "@/lib/shop-catalogue";
+import { applyVariantToProduct, getCartLineKey } from "@/lib/shop-variants";
 
 const SEARCH_PLACEHOLDERS = [
   'Search "Cement"',
@@ -300,7 +301,18 @@ function applyOffer(product, offer) {
   };
 }
 
-const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd, onChangeQty, onQuote, onBuy, selectedCity, promotions = [], shippingSettings, priority = false }) {
+function directCartProduct(product) {
+  return Number(product?.variant_count) === 1 && product?.default_variant
+    ? applyVariantToProduct(product, product.default_variant)
+    : product;
+}
+
+function cartQuantityForProduct(cart, product) {
+  const target = directCartProduct(product);
+  return cart.find((item) => getCartLineKey(item.product) === getCartLineKey(target))?.quantity || 0;
+}
+
+const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd, onChangeQty, onOptions, onQuote, onBuy, selectedCity, promotions = [], shippingSettings, priority = false }) {
   const router = useRouter();
   const productImage = getProductImage(product, product.category);
   const price = Number(product.price);
@@ -313,7 +325,12 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
     product.available_cities.length > 0 &&
     !product.available_cities.some((city) => city && city.trim().toLowerCase() === normalizedCity)
   );
-  const outOfStock = Boolean(product.fromSupplier && Number(product.quantity) <= 0);
+  const variantCount = Number(product.variant_count) || 0;
+  const purchasableVariantCount = Number(product.purchasable_variant_count) || 0;
+  const cartProduct = directCartProduct(product);
+  const outOfStock = product.has_variants
+    ? purchasableVariantCount === 0
+    : Boolean(product.fromSupplier && Number(product.quantity) <= 0);
   const canOrder = !cityUnavailable && !outOfStock;
   const detailId = product.product_id || (String(product.id).startsWith('supplier-') ? product.id.replace('supplier-', '') : product.id);
   const detailHref = `/ShopNow/${detailId}`;
@@ -395,7 +412,7 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
               {Number(product.compare_at_price) > price && (
                 <del>₹{Number(product.compare_at_price).toLocaleString('en-IN')}</del>
               )}
-              <strong>₹{price.toLocaleString('en-IN')}</strong>
+              <strong>{variantCount > 1 && Number(product.max_price) > price ? 'From ' : ''}₹{price.toLocaleString('en-IN')}</strong>
             </div>
           ) : null}
         </div>
@@ -424,7 +441,7 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
               type="button"
               className={`store-buy-btn ${!canOrder ? 'opacity-50 cursor-not-allowed' : ''}`}
               disabled={!canOrder}
-              onClick={() => onBuy(product)}
+              onClick={() => variantCount > 1 ? onOptions(product) : onBuy(cartProduct)}
             >
               Buy Now
             </button>
@@ -433,7 +450,7 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
               <div className="store-quantity-control" aria-label={`${product.name} quantity in cart`}>
                 <button
                   type="button"
-                  onClick={() => onChangeQty(product.id, -1)}
+                  onClick={() => onChangeQty(cartProduct, -1)}
                   aria-label={`Remove one ${product.name}`}
                 >
                   <Minus size={14} />
@@ -442,7 +459,7 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
                 <button
                   type="button"
                   disabled={!canOrder}
-                  onClick={() => onChangeQty(product.id, 1)}
+                  onClick={() => onChangeQty(cartProduct, 1)}
                   aria-label={`Add one ${product.name}`}
                 >
                   <Plus size={14} />
@@ -453,9 +470,9 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
                 type="button"
                 className={`store-add-btn ${!canOrder ? 'opacity-50 cursor-not-allowed' : ''}`}
                 disabled={!canAdd || !canOrder}
-                onClick={(e) => onAdd(product, e)}
+                onClick={(e) => variantCount > 1 ? onOptions(product, e) : onAdd(cartProduct, e)}
               >
-                {!canOrder ? 'Out of Stock' : 'Add'}
+                {!canOrder ? 'Out of Stock' : variantCount > 1 ? `${variantCount} Options` : 'Add'}
               </button>
             )}
           </div>
@@ -464,6 +481,79 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
     </article>
   );
 });
+
+function VariantOptionsModal({ product, variants, loading, error, cart, onRetry, onAdd, onChangeQty, onClose, returnFocusRef }) {
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const returnFocusNode = returnFocusRef.current;
+    const dialog = dialogRef.current;
+    const focusable = () => [...(dialog?.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])') || [])];
+    focusable()[0]?.focus();
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose();
+      if (event.key !== 'Tab') return;
+      const nodes = focusable();
+      if (!nodes.length) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+      returnFocusNode?.focus?.();
+    };
+  }, [onClose, returnFocusRef]);
+
+  return (
+    <div className="store-variant-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <section ref={dialogRef} className="store-variant-modal" role="dialog" aria-modal="true" aria-labelledby="variant-options-title">
+        <header className="store-variant-header">
+          <h2 id="variant-options-title">{product.name}</h2>
+          <button type="button" onClick={onClose} aria-label="Close product options"><X size={20} /></button>
+        </header>
+        <div className="store-variant-body" aria-live="polite">
+          {loading ? <div className="store-variant-state">Loading options…</div> : error ? (
+            <div className="store-variant-state" role="alert"><p>{error}</p><button type="button" onClick={onRetry}>Retry</button></div>
+          ) : !variants.length ? <div className="store-variant-state">No active options are currently available.</div> : variants.map((variant) => {
+            const selectedProduct = applyVariantToProduct(product, variant);
+            const quantity = cart.find((item) => getCartLineKey(item.product) === getCartLineKey(selectedProduct))?.quantity || 0;
+            const unavailable = Number(variant.quantity) <= 0 || variant.stock_status === 'out_of_stock';
+            const price = Number(variant.price) || 0;
+            const mrp = Number(variant.mrp) || 0;
+            return (
+              <article key={variant.id} className="store-variant-row">
+                <ProductVisual image={variant.image_url || product.image} category={product.category} name={variant.label || variant.name} />
+                <div className="store-variant-info">
+                  <strong>{variant.label || variant.name}</strong>
+                  {variant.sku && <span>SKU: {variant.sku}</span>}
+                  <div><b>₹{price.toLocaleString('en-IN')}</b>{mrp > price && <del>₹{mrp.toLocaleString('en-IN')}</del>}</div>
+                  <span className={unavailable ? 'store-variant-unavailable' : ''}>{unavailable ? 'Out of stock' : `${variant.quantity} available`}</span>
+                </div>
+                <div className="store-variant-action">
+                  {quantity ? (
+                    <div className="store-quantity-control" aria-label={`${variant.label} quantity in cart`}>
+                      <button type="button" onClick={() => onChangeQty(selectedProduct, -1)} aria-label={`Remove one ${variant.label}`}><Minus size={14} /></button>
+                      <span>{quantity}</span>
+                      <button type="button" disabled={unavailable || quantity >= Number(variant.quantity)} onClick={() => onChangeQty(selectedProduct, 1)} aria-label={`Add one ${variant.label}`}><Plus size={14} /></button>
+                    </div>
+                  ) : (
+                    <button type="button" className="store-add-btn" disabled={unavailable} onClick={(event) => onAdd(selectedProduct, event)}>{unavailable ? 'Out of stock' : 'Add'}</button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}
 
 /**
  * A single-row product rail for the Shop Now home page. It deliberately wraps
@@ -477,6 +567,7 @@ const ProductCarousel = memo(function ProductCarousel({
   canAdd,
   onAdd,
   onChangeQty,
+  onOptions,
   onQuote,
   onBuy,
   selectedCity,
@@ -627,10 +718,11 @@ const ProductCarousel = memo(function ProductCarousel({
             >
               <ProductCard
                 product={product}
-                quantity={cart.find((item) => item.product.id === product.id)?.quantity || 0}
+                quantity={cartQuantityForProduct(cart, product)}
                 canAdd={canAdd}
                 onAdd={onAdd}
                 onChangeQty={onChangeQty}
+                onOptions={onOptions}
                 onQuote={onQuote}
                 onBuy={onBuy}
                 selectedCity={selectedCity}
@@ -786,6 +878,12 @@ export default function Storefront({ categories, products, offers = [], content,
   const [selectedSubNav, setSelectedSubNav] = useState(null);
   const [selectedSubNavMembers, setSelectedSubNavMembers] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [variantProduct, setVariantProduct] = useState(null);
+  const [variantOptions, setVariantOptions] = useState([]);
+  const [variantLoading, setVariantLoading] = useState(false);
+  const [variantError, setVariantError] = useState('');
+  const variantRequestRef = useRef(null);
+  const variantReturnFocusRef = useRef(null);
   const [cityOpen, setCityOpen] = useState(false);
   const [productManagerHref, setProductManagerHref] = useState('');
   const [sortBy, setSortBy] = useState('featured');
@@ -1278,6 +1376,42 @@ export default function Storefront({ categories, products, offers = [], content,
   const visible = catalog;
   const renderedProducts = catalog;
   const remainingProducts = Math.max(0, (pagination.total || 0) - renderedProducts.length);
+  const closeVariantOptions = useCallback(() => {
+    variantRequestRef.current?.abort();
+    setVariantProduct(null);
+    setVariantOptions([]);
+    setVariantError('');
+  }, []);
+  const loadVariantOptions = useCallback(async (product) => {
+    if (!product) return;
+    variantRequestRef.current?.abort();
+    const controller = new AbortController();
+    variantRequestRef.current = controller;
+    setVariantLoading(true);
+    setVariantError('');
+    try {
+      const query = new URLSearchParams();
+      for (const key of ['type', 'thickness', 'size', 'color', 'material', 'grade', 'pack_size', 'priceRange']) {
+        const value = catalogueFilters[key];
+        if (Array.isArray(value) && value.length) query.set(key, value.join(','));
+      }
+      const id = product.product_id || String(product.id).replace(/^supplier-/, '');
+      const response = await fetch(`/api/shop-products/${encodeURIComponent(id)}/variants?${query}`, { signal: controller.signal, cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok || !data?.success) throw new Error(data?.error || 'Could not load product options');
+      setVariantOptions(Array.isArray(data.data?.variants) ? data.data.variants : []);
+    } catch (error) {
+      if (error?.name !== 'AbortError') setVariantError(error?.message || 'Could not load product options');
+    } finally {
+      if (!controller.signal.aborted) setVariantLoading(false);
+    }
+  }, [catalogueFilters]);
+  const openVariantOptions = useCallback((product, event) => {
+    variantReturnFocusRef.current = event?.currentTarget || document.activeElement;
+    setVariantProduct(product);
+    setVariantOptions([]);
+    loadVariantOptions(product);
+  }, [loadVariantOptions]);
   const loadMoreProducts = useCallback(() => {
     loadMore();
   }, [loadMore]);
@@ -1607,6 +1741,7 @@ export default function Storefront({ categories, products, offers = [], content,
           cart={cart}
           onAdd={onAdd}
           onChangeQty={onChangeQty}
+          onOptions={openVariantOptions}
           onQuote={onQuote}
           onBuy={onBuy}
           onCheckout={onCheckout}
@@ -1622,6 +1757,20 @@ export default function Storefront({ categories, products, offers = [], content,
           onOpenLocationModal={onOpenLocationModal}
         />
       </div>}
+      {variantProduct && (
+        <VariantOptionsModal
+          product={variantProduct}
+          variants={variantOptions}
+          loading={variantLoading}
+          error={variantError}
+          cart={cart}
+          onRetry={() => loadVariantOptions(variantProduct)}
+          onAdd={onAdd}
+          onChangeQty={onChangeQty}
+          onClose={closeVariantOptions}
+          returnFocusRef={variantReturnFocusRef}
+        />
+      )}
 
       {/* Desktop Storefront View (viewport > 768px) */}
       {isMobileViewport === false && <div className="storefront-desktop">
@@ -1813,6 +1962,7 @@ export default function Storefront({ categories, products, offers = [], content,
                     canAdd={cart.length < 20}
                     onAdd={onAdd}
                     onChangeQty={onChangeQty}
+                    onOptions={openVariantOptions}
                     onQuote={onQuote}
                     onBuy={onBuy}
                     selectedCity={selectedCity}
@@ -1838,6 +1988,7 @@ export default function Storefront({ categories, products, offers = [], content,
                     canAdd={cart.length < 20}
                     onAdd={onAdd}
                     onChangeQty={onChangeQty}
+                    onOptions={openVariantOptions}
                     onQuote={onQuote}
                     onBuy={onBuy}
                     selectedCity={selectedCity}
@@ -1873,6 +2024,7 @@ export default function Storefront({ categories, products, offers = [], content,
                     canAdd={cart.length < 20}
                     onAdd={onAdd}
                     onChangeQty={onChangeQty}
+                    onOptions={openVariantOptions}
                     onQuote={onQuote}
                     onBuy={onBuy}
                     selectedCity={selectedCity}
@@ -2154,10 +2306,11 @@ export default function Storefront({ categories, products, offers = [], content,
                     <ProductCard
                       key={product.id}
                       product={product}
-                      quantity={cart.find((item) => item.product.id === product.id)?.quantity || 0}
+                      quantity={cartQuantityForProduct(cart, product)}
                       canAdd={cart.length < 20}
                       onAdd={onAdd}
                       onChangeQty={onChangeQty}
+                      onOptions={openVariantOptions}
                       onQuote={onQuote}
                       onBuy={onBuy}
                       selectedCity={selectedCity}
@@ -2417,10 +2570,11 @@ export default function Storefront({ categories, products, offers = [], content,
                     <ProductCard
                       key={product.id}
                       product={product}
-                      quantity={cart.find((item) => item.product.id === product.id)?.quantity || 0}
+                      quantity={cartQuantityForProduct(cart, product)}
                       canAdd={cart.length < 20}
                       onAdd={onAdd}
                       onChangeQty={onChangeQty}
+                      onOptions={openVariantOptions}
                       onQuote={onQuote}
                       onBuy={onBuy}
                       selectedCity={selectedCity}

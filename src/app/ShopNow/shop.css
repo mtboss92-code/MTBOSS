@@ -7807,4 +7807,66 @@ img[src*=".PNG"],
 
 
 
-
+/* Product variant selector: keeps MTBOSS card styling while providing an
+   accessible desktop dialog and a mobile bottom sheet. */
+.store-variant-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(15 23 42 / 62%);
+  backdrop-filter: blur(3px);
+}
+
+.store-variant-modal {
+  width: min(680px, 100%);
+  max-height: min(78dvh, 760px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #dbe4ee;
+  border-radius: 18px;
+  background: #fff;
+  color: #10233c;
+  box-shadow: 0 24px 70px rgb(15 23 42 / 30%);
+}
+
+.store-variant-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #e5edf5;
+}
+
+.store-variant-header h2 { margin: 0; font-size: 18px; line-height: 1.35; }
+.store-variant-header button { display: grid; place-items: center; border: 0; background: transparent; padding: 7px; border-radius: 8px; cursor: pointer; }
+.store-variant-header button:hover { background: #edf5fc; }
+.store-variant-body { overflow-y: auto; padding: 8px 18px 18px; }
+.store-variant-state { min-height: 150px; display: grid; place-items: center; gap: 10px; text-align: center; color: #52677e; }
+.store-variant-state button { border: 0; border-radius: 8px; padding: 9px 16px; background: var(--brand-blue, #168fe5); color: #fff; font-weight: 700; cursor: pointer; }
+.store-variant-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid #edf1f5; }
+.store-variant-row:last-child { border-bottom: 0; }
+.store-variant-row .store-visual { width: 76px; height: 76px; min-height: 0; border-radius: 10px; overflow: hidden; }
+.store-variant-info { min-width: 0; display: grid; gap: 4px; }
+.store-variant-info strong { font-size: 14px; overflow-wrap: anywhere; }
+.store-variant-info span { font-size: 12px; color: #687b90; }
+.store-variant-info div { display: flex; align-items: baseline; gap: 8px; }
+.store-variant-info div b { font-size: 16px; }
+.store-variant-info del { color: #8290a0; font-size: 12px; }
+.store-variant-info .store-variant-unavailable { color: #c53232; font-weight: 700; }
+.store-variant-action { min-width: 112px; }
+.store-variant-action .store-add-btn { width: 100%; }
+
+@media (max-width: 768px) {
+  .store-variant-backdrop { place-items: end center; padding: 0; }
+  .store-variant-modal { width: 100%; max-height: 86dvh; border-radius: 20px 20px 0 0; border-bottom: 0; }
+  .store-variant-header { padding: 15px 16px; }
+  .store-variant-body { padding: 4px 14px max(18px, env(safe-area-inset-bottom)); }
+  .store-variant-row { grid-template-columns: 62px minmax(0, 1fr); gap: 10px; }
+  .store-variant-row .store-visual { width: 62px; height: 62px; }
+  .store-variant-action { grid-column: 1 / -1; min-width: 0; }
+}

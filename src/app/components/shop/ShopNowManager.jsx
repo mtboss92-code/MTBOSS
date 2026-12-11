@@ -949,6 +949,10 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       mrp: form.mrp || form.price || '',
       quantity: 0,
       is_active: true,
+      is_default: (form.variants || []).length === 0,
+      sort_order: (form.variants || []).length,
+      image_url: '',
+      attributes: {},
     };
     setForm((prev) => ({ ...prev, variants: [...(prev.variants || []), nextVar], has_variants: true }));
   };
@@ -958,6 +962,26 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       const list = [...(prev.variants || [])];
       list[index] = { ...list[index], [field]: value };
       return { ...prev, variants: list };
+    });
+  };
+
+  const updateVariantAttribute = (index, field, value) => {
+    setForm((prev) => {
+      const list = [...(prev.variants || [])];
+      list[index] = { ...list[index], attributes: { ...(list[index].attributes || {}), [field]: value } };
+      return { ...prev, variants: list };
+    });
+  };
+
+  const markDefaultVariant = (index) => {
+    setForm((prev) => ({ ...prev, variants: (prev.variants || []).map((variant, i) => ({ ...variant, is_default: i === index })) }));
+  };
+
+  const duplicateVariantRow = (index) => {
+    setForm((prev) => {
+      const source = prev.variants[index];
+      const copy = { ...source, id: `temp_${Date.now()}`, variant_code: '', sku: `${source.sku || prev.sku || 'VAR'}-COPY`, is_default: false, sort_order: prev.variants.length, attributes: { ...(source.attributes || {}) } };
+      return { ...prev, variants: [...prev.variants, copy], has_variants: true };
     });
   };
 
@@ -2402,19 +2426,29 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                     <table className="shop-variant-table">
                       <thead>
                         <tr>
+                          <th>Default</th>
                           <th>Variant Name</th>
                           <th>SKU</th>
-                          <th>Barcode</th>
+                          <th>Thickness</th>
                           <th>Size</th>
+                          <th>Pack</th>
+                          <th>Grade</th>
+                          <th>Material</th>
                           <th>Color</th>
+                          <th>Finish</th>
+                          <th>Type</th>
+                          <th>MRP (₹)</th>
                           <th>Selling Price (₹)</th>
                           <th>Stock Qty</th>
-                          <th style={{ width: 50 }}>Action</th>
+                          <th>Status</th>
+                          <th>Image URL</th>
+                          <th style={{ width: 90 }}>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {form.variants.map((v, vIdx) => (
                           <tr key={v.id || vIdx}>
+                            <td><input type="radio" name="default-variant" checked={v.is_default === true} onChange={() => markDefaultVariant(vIdx)} aria-label={`Make ${v.name || `variant ${vIdx + 1}`} default`} /></td>
                             <td>
                               <input
                                 value={v.name}
@@ -2429,13 +2463,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                                 placeholder="Variant SKU"
                               />
                             </td>
-                            <td>
-                              <input
-                                value={v.barcode}
-                                onChange={(e) => updateVariantRow(vIdx, 'barcode', e.target.value)}
-                                placeholder="Barcode"
-                              />
-                            </td>
+                            <td><input value={v.attributes?.thickness || ''} onChange={(e) => updateVariantAttribute(vIdx, 'thickness', e.target.value)} placeholder="0.5 mm" /></td>
                             <td>
                               <input
                                 value={v.size}
@@ -2443,6 +2471,9 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                                 placeholder="Size"
                               />
                             </td>
+                            <td><input value={v.attributes?.pack_size || ''} onChange={(e) => updateVariantAttribute(vIdx, 'pack_size', e.target.value)} placeholder="50 kg" /></td>
+                            <td><input value={v.attributes?.grade || ''} onChange={(e) => updateVariantAttribute(vIdx, 'grade', e.target.value)} placeholder="304 / OPC 53" /></td>
+                            <td><input value={v.material || ''} onChange={(e) => updateVariantRow(vIdx, 'material', e.target.value)} placeholder="Material" /></td>
                             <td>
                               <input
                                 value={v.color}
@@ -2450,6 +2481,9 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                                 placeholder="Color"
                               />
                             </td>
+                            <td><input value={v.attributes?.finish || ''} onChange={(e) => updateVariantAttribute(vIdx, 'finish', e.target.value)} placeholder="Finish" /></td>
+                            <td><input value={v.attributes?.type || ''} onChange={(e) => updateVariantAttribute(vIdx, 'type', e.target.value)} placeholder="Type" /></td>
+                            <td><input type="number" step="0.01" min="0.01" value={v.mrp} onChange={(e) => updateVariantRow(vIdx, 'mrp', e.target.value)} placeholder="MRP" /></td>
                             <td>
                               <input
                                 type="number"
@@ -2471,6 +2505,11 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                               />
                             </td>
                             <td>
+                              <input type="checkbox" checked={v.is_active !== false} onChange={(e) => updateVariantRow(vIdx, 'is_active', e.target.checked)} aria-label={`Activate ${v.name || `variant ${vIdx + 1}`}`} />
+                            </td>
+                            <td><input value={v.image_url || ''} onChange={(e) => updateVariantRow(vIdx, 'image_url', e.target.value)} placeholder="https://…" /></td>
+                            <td style={{ display: 'flex', gap: 4 }}>
+                              <button type="button" onClick={() => duplicateVariantRow(vIdx)} className="shop-action-btn-sm" title="Duplicate Variant">⧉</button>
                               <button
                                 type="button"
                                 onClick={() => removeVariantRow(vIdx)}

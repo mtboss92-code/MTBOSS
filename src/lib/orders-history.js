@@ -710,11 +710,27 @@ export async function updateAdminOrderStatus({
         await releaseWalletRedeem(recordId, client);
 
         // Restore inventory if order was active and intent was 'buy'
-        if (oldData.product_id && oldData.order_intent === 'buy' && !['cancelled', 'returned'].includes(String(oldData.status || '').toLowerCase())) {
+        if (oldData.product_id && ['buy', 'cart'].includes(oldData.order_intent) && !['cancelled', 'returned'].includes(String(oldData.status || '').toLowerCase())) {
           try {
             const returnQty = Math.max(1, Math.round(Number.parseFloat(String(oldData.quantity_text || '1')) || 1));
-            const pRes = await client.query('SELECT id, quantity, low_stock_threshold FROM supplier_materials WHERE id = $1 FOR UPDATE', [oldData.product_id]);
-            if (pRes.rows.length > 0) {
+            if (oldData.variant_id) {
+              const vRes = await client.query('SELECT id, quantity FROM product_variants WHERE id=$1 AND product_id=$2 FOR UPDATE', [oldData.variant_id, oldData.product_id]);
+              if (vRes.rows.length) {
+                const currentStock = Number(vRes.rows[0].quantity) || 0;
+                const newStock = currentStock + returnQty;
+                const newStatus = newStock <= 5 ? 'low_stock' : 'in_stock';
+                await client.query('UPDATE product_variants SET quantity=$1, stock_status=$2, updated_at=NOW() WHERE id=$3', [newStock, newStatus, oldData.variant_id]);
+                await recordStockMovement({
+                  clientOrPool: client, productId: oldData.product_id, variantId: oldData.variant_id,
+                  changeType: 'order_return', quantityChange: returnQty,
+                  quantityBefore: currentStock, quantityAfter: newStock,
+                  reason: `Order #${oldData.order_reference || recordId} marked as ${normalizedStatus}`,
+                  userId: adminUser.id || null, userRole: 'admin', userName: adminIdentifier,
+                });
+              }
+            } else {
+              const pRes = await client.query('SELECT id, quantity, low_stock_threshold FROM supplier_materials WHERE id = $1 FOR UPDATE', [oldData.product_id]);
+              if (pRes.rows.length > 0) {
               const currentStock = Number(pRes.rows[0].quantity) || 0;
               const newStock = currentStock + returnQty;
               const threshold = Number(pRes.rows[0].low_stock_threshold) || 10;
@@ -732,6 +748,7 @@ export async function updateAdminOrderStatus({
                 userRole: 'admin',
                 userName: adminIdentifier,
               });
+              }
             }
           } catch (rErr) {
             console.warn('Could not restore stock for cancelled order:', rErr.message);
@@ -741,6 +758,7 @@ export async function updateAdminOrderStatus({
     }
 
         await client.query('COMMIT');
+        if (globalThis.__shopProductCache) globalThis.__shopProductCache.clear();
         return {
             orderId: recordId,
             oldStatus: oldData.status,

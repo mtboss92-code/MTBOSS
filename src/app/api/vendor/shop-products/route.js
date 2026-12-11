@@ -14,6 +14,8 @@ import {
 } from '@/lib/product-identifiers';
 import { recordStockMovement } from '@/lib/stock-movements';
 import { validateShopCategoryPlacement } from '@/lib/shop-category-placement';
+import { validateVariantInputs } from '@/lib/shop-variants';
+import { ensureProductVariantSchema, syncProductVariants } from '@/lib/product-variant-service';
 
 const ensureTable = createInitializationGuard(async () => {
   await pool.query(`CREATE SEQUENCE IF NOT EXISTS shop_product_code_seq START WITH 1;`);
@@ -24,6 +26,7 @@ const ensureTable = createInitializationGuard(async () => {
     assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), assigned_by INTEGER,
     PRIMARY KEY (product_id, vendor_id)
   )`);
+  await ensureProductVariantSchema(pool);
 });
 
 const unauthorized = () => NextResponse.json({ success: false, error: 'Vendor access required' }, { status: 401 });
@@ -103,6 +106,8 @@ async function validProduct(body) {
   const bulkPricing = Array.isArray(body.bulk_pricing) ? body.bulk_pricing : [];
   const availableCities = Array.isArray(body.available_cities) ? body.available_cities : [];
   const variants = Array.isArray(body.variants) ? body.variants : [];
+  const variantValidation = validateVariantInputs(variants, { name, low_stock_threshold: body.low_stock_threshold });
+  if (variantValidation.error) return { error: variantValidation.error };
 
   if (images.length > 15 || images.some((url) => typeof url !== 'string' || url.length > 1000)) return { error: 'Add up to 15 image URLs' };
   if (Object.keys(specifications).length > 100) return { error: 'Add up to 100 specifications' };
@@ -163,7 +168,7 @@ async function validProduct(body) {
       available_cities: [...new Set(availableCities.map((city) => String(city).trim()).filter(Boolean))],
       quality_tier: qualityTier,
       has_variants: Boolean(body.has_variants) || variants.length > 0,
-      variants,
+      variants: variantValidation.variants,
       faqs,
       returns_policy: returnsPolicy,
       highlights,
@@ -199,7 +204,7 @@ export async function GET(req) {
       if (!one.rows.length) return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
       const product = one.rows[0];
 
-      const variants = await pool.query('SELECT * FROM product_variants WHERE product_id = $1 ORDER BY id ASC', [id]);
+      const variants = await pool.query('SELECT * FROM product_variants WHERE product_id = $1 AND archived_at IS NULL ORDER BY sort_order ASC, id ASC', [id]);
       product.variants = variants.rows;
 
       return NextResponse.json({ success: true, data: product });
@@ -297,26 +302,7 @@ export async function POST(req) {
       const productId = newProduct.id;
 
       // Variants
-      if (p.has_variants && Array.isArray(p.variants) && p.variants.length > 0) {
-        for (let i = 0; i < p.variants.length; i++) {
-          const v = p.variants[i];
-          const vCode = `MTB-VAR-${String(productId).padStart(4, '0')}-${String(i + 1).padStart(2, '0')}`;
-          const vSku = v.sku || `${sku}-V${i + 1}`;
-          await client.query(`
-            INSERT INTO product_variants (
-              product_id, variant_code, name, sku, barcode, mpn, size, color, material,
-              attributes, image_url, mrp, price, quantity, stock_status, weight, is_active
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15, $16, $17)
-          `, [
-            productId, vCode, v.name || `${p.name} - ${v.size || v.color || `V${i + 1}`}`,
-            vSku, v.barcode || null, v.mpn || null, v.size || null, v.color || null, v.material || null,
-            JSON.stringify(v.attributes || {}), v.image_url || null, Number(v.mrp) || p.mrp,
-            Number(v.price) || p.price, Number(v.quantity) || 0,
-            computeStockStatus(v.quantity || 0, p.low_stock_threshold),
-            Number(v.weight) || null, v.is_active !== false,
-          ]);
-        }
-      }
+      if (p.has_variants) await syncProductVariants(client, productId, p.variants, p);
 
       // Record Initial Stock
       if (p.quantity > 0) {
@@ -450,27 +436,7 @@ export async function PUT(req) {
       const result = await client.query(updateSql, values);
 
       // Sync Variants
-      if (p.has_variants && Array.isArray(p.variants)) {
-        await client.query('DELETE FROM product_variants WHERE product_id = $1', [id]);
-        for (let i = 0; i < p.variants.length; i++) {
-          const v = p.variants[i];
-          const vCode = v.variant_code || `MTB-VAR-${String(id).padStart(4, '0')}-${String(i + 1).padStart(2, '0')}`;
-          const vSku = v.sku || `${p.sku || oldProduct.sku}-V${i + 1}`;
-          await client.query(`
-            INSERT INTO product_variants (
-              product_id, variant_code, name, sku, barcode, mpn, size, color, material,
-              attributes, image_url, mrp, price, quantity, stock_status, weight, is_active
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15, $16, $17)
-          `, [
-            id, vCode, v.name || `${p.name} - ${v.size || v.color || `V${i + 1}`}`,
-            vSku, v.barcode || null, v.mpn || null, v.size || null, v.color || null, v.material || null,
-            JSON.stringify(v.attributes || {}), v.image_url || null, Number(v.mrp) || p.mrp,
-            Number(v.price) || p.price, Number(v.quantity) || 0,
-            computeStockStatus(v.quantity || 0, p.low_stock_threshold),
-            Number(v.weight) || null, v.is_active !== false,
-          ]);
-        }
-      }
+      await syncProductVariants(client, id, p.has_variants ? p.variants : [], p);
 
       await client.query('COMMIT');
       if (globalThis.__shopProductCache) globalThis.__shopProductCache.clear();

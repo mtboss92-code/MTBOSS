@@ -10,6 +10,11 @@ export const SHOP_LIST_MAX_IDS = 48;
 export const SHOP_LIST_CACHE_TTL_MS = 20_000;
 
 export const SHOP_SELLING_PRICE_SQL = `COALESCE(m.price, m.mrp, m.compare_at_price, 0)`;
+export const SHOP_SORT_PRICE_SQL = `COALESCE((
+  SELECT MIN(pv.price) FROM product_variants pv
+  WHERE pv.product_id=m.id AND pv.is_active=TRUE AND pv.archived_at IS NULL
+    AND COALESCE(pv.quantity,0)>0 AND COALESCE(pv.stock_status,'in_stock')<>'out_of_stock'
+), ${SHOP_SELLING_PRICE_SQL})`;
 
 /** Visibility rules shared by list + detail queries. */
 export const SHOP_PUBLIC_VISIBILITY_SQL = `
@@ -82,6 +87,7 @@ export function buildShopListFilters(searchParams, options = {}) {
   const sizes = parseCsvParam(searchParams.get('size') || searchParams.get('sizes'));
   const colors = parseCsvParam(searchParams.get('color') || searchParams.get('colors'));
   const materials = parseCsvParam(searchParams.get('material') || searchParams.get('materials'));
+  const finishes = parseCsvParam(searchParams.get('finish') || searchParams.get('finishes'));
   const grades = parseCsvParam(searchParams.get('grade') || searchParams.get('grades'));
   const packSizes = parseCsvParam(searchParams.get('pack_size') || searchParams.get('packSizes'));
   const availability = String(searchParams.get('availability') || searchParams.get('stock') || '').trim().toLowerCase();
@@ -171,34 +177,54 @@ export function buildShopListFilters(searchParams, options = {}) {
     where.push(`LOWER(TRIM(COALESCE(m.brand, ''))) = ANY(${brandParam}::text[])`);
   }
 
-  const attributeClause = (excludeKey, keys, values) => {
+  const variantFilterGroups = [];
+  const attributeClause = (excludeKey, keys, values, directColumn = null) => {
     if (exclude.has(excludeKey) || !values.length) return;
     const normalized = values.map((v) => v.toLowerCase());
     const valueParam = add(normalized);
-    const keyChecks = keys.map((key) => {
+    const baseKeyChecks = [];
+    const variantKeyChecks = [];
+    keys.forEach((key) => {
       const keyParam = add(key);
-      return `LOWER(TRIM(COALESCE(m.specifications->>${keyParam}, ''))) = ANY(${valueParam}::text[])`;
+      baseKeyChecks.push(`LOWER(TRIM(COALESCE(m.specifications->>${keyParam}, ''))) = ANY(${valueParam}::text[])`);
+      variantKeyChecks.push(`LOWER(TRIM(COALESCE(pv.attributes->>${keyParam}, ''))) = ANY(${valueParam}::text[])`);
     });
     const nameChecks = values.map((value) => {
       const like = add(`%${value.toLowerCase()}%`);
       return `(LOWER(m.name) LIKE ${like} OR LOWER(COALESCE(m.subcategory, '')) LIKE ${like})`;
     });
-    where.push(`(${[...keyChecks, ...nameChecks].join(' OR ')})`);
+    if (directColumn) variantKeyChecks.push(`LOWER(TRIM(COALESCE(pv.${directColumn}, ''))) = ANY(${valueParam}::text[])`);
+    variantFilterGroups.push({
+      base: `(${[...baseKeyChecks, ...nameChecks].join(' OR ')})`,
+      variant: `(${variantKeyChecks.join(' OR ')})`,
+    });
   };
 
   attributeClause('types', ['type', 'Type', 'finish', 'Finish'], types);
   attributeClause('thicknesses', ['thickness', 'Thickness', 'mm', 'gauge'], thicknesses);
-  attributeClause('sizes', ['size', 'Size', 'dimension', 'dimensions'], sizes);
-  attributeClause('colors', ['color', 'Color', 'shade', 'Shade'], colors);
-  attributeClause('materials', ['material', 'Material', 'composition'], materials);
+  attributeClause('sizes', ['size', 'Size', 'dimension', 'dimensions'], sizes, 'size');
+  attributeClause('colors', ['color', 'Color', 'shade', 'Shade'], colors, 'color');
+  attributeClause('materials', ['material', 'Material', 'composition'], materials, 'material');
+  attributeClause('finishes', ['finish', 'Finish'], finishes);
   attributeClause('grades', ['grade', 'Grade', 'quality_grade'], grades);
   attributeClause('packSizes', ['pack_size', 'packSize', 'Pack Size', 'pack', 'Pack'], packSizes);
 
   if (!exclude.has('availability')) {
     if (availability === 'in_stock' || availability === 'available') {
-      where.push(`COALESCE(m.quantity, 0) > 0 AND COALESCE(m.stock_status, 'in_stock') <> 'out_of_stock'`);
+      where.push(`(
+        (NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=m.id AND pv.is_active=TRUE AND pv.archived_at IS NULL)
+          AND COALESCE(m.quantity,0)>0 AND COALESCE(m.stock_status,'in_stock')<>'out_of_stock')
+        OR EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=m.id AND pv.is_active=TRUE AND pv.archived_at IS NULL
+          AND COALESCE(pv.quantity,0)>0 AND COALESCE(pv.stock_status,'in_stock')<>'out_of_stock')
+      )`);
     } else if (availability === 'out_of_stock') {
-      where.push(`(COALESCE(m.quantity, 0) <= 0 OR COALESCE(m.stock_status, '') = 'out_of_stock')`);
+      where.push(`(
+        (NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=m.id AND pv.is_active=TRUE AND pv.archived_at IS NULL)
+          AND (COALESCE(m.quantity,0)<=0 OR COALESCE(m.stock_status,'')='out_of_stock'))
+        OR (EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=m.id AND pv.is_active=TRUE AND pv.archived_at IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id=m.id AND pv.is_active=TRUE AND pv.archived_at IS NULL
+            AND COALESCE(pv.quantity,0)>0 AND COALESCE(pv.stock_status,'in_stock')<>'out_of_stock'))
+      )`);
     }
   }
 
@@ -211,27 +237,47 @@ export function buildShopListFilters(searchParams, options = {}) {
 
   if (!exclude.has('price')) {
     if (Number.isFinite(minPrice)) {
-      where.push(`${SHOP_SELLING_PRICE_SQL} >= ${add(minPrice)}`);
+      const placeholder = add(minPrice);
+      variantFilterGroups.push({ base: `${SHOP_SELLING_PRICE_SQL} >= ${placeholder}`, variant: `pv.price >= ${placeholder}` });
     }
     if (Number.isFinite(maxPrice)) {
-      where.push(`${SHOP_SELLING_PRICE_SQL} <= ${add(maxPrice)}`);
+      const placeholder = add(maxPrice);
+      variantFilterGroups.push({ base: `${SHOP_SELLING_PRICE_SQL} <= ${placeholder}`, variant: `pv.price <= ${placeholder}` });
     }
     if (priceRanges.length) {
-      const rangeSql = priceRanges.map((range) => {
-        const parts = [];
-        if (range.min != null) parts.push(`${SHOP_SELLING_PRICE_SQL} >= ${add(range.min)}`);
-        if (range.max != null) parts.push(`${SHOP_SELLING_PRICE_SQL} <= ${add(range.max)}`);
-        return `(${parts.join(' AND ')})`;
+      const ranges = priceRanges.map((range) => {
+        const minPlaceholder = range.min == null ? null : add(range.min);
+        const maxPlaceholder = range.max == null ? null : add(range.max);
+        return { minPlaceholder, maxPlaceholder };
       });
-      where.push(`(${rangeSql.join(' OR ')})`);
+      const buildRanges = (priceSql) => ranges.map(({ minPlaceholder, maxPlaceholder }) => {
+        const parts = [];
+        if (minPlaceholder) parts.push(`${priceSql} >= ${minPlaceholder}`);
+        if (maxPlaceholder) parts.push(`${priceSql} <= ${maxPlaceholder}`);
+        return `(${parts.join(' AND ')})`;
+      }).join(' OR ');
+      variantFilterGroups.push({ base: `(${buildRanges(SHOP_SELLING_PRICE_SQL)})`, variant: `(${buildRanges('pv.price')})` });
     }
+  }
+
+  if (variantFilterGroups.length) {
+    const activeVariantSql = `pv.product_id=m.id AND pv.is_active=TRUE AND pv.archived_at IS NULL`;
+    where.push(`(
+      (NOT EXISTS (SELECT 1 FROM product_variants pv WHERE ${activeVariantSql})
+        AND ${variantFilterGroups.map((group) => group.base).join(' AND ')})
+      OR EXISTS (
+        SELECT 1 FROM product_variants pv
+        WHERE ${activeVariantSql}
+          AND ${variantFilterGroups.map((group) => group.variant).join(' AND ')}
+      )
+    )`);
   }
 
   let orderBy = `m.name ASC, m.id ASC`;
   if (sort === 'price-asc' || sort === 'price_asc' || sort === 'price-low') {
-    orderBy = `${SHOP_SELLING_PRICE_SQL} ASC NULLS LAST, m.id ASC`;
+    orderBy = `${SHOP_SORT_PRICE_SQL} ASC NULLS LAST, m.id ASC`;
   } else if (sort === 'price-desc' || sort === 'price_desc' || sort === 'price-high') {
-    orderBy = `${SHOP_SELLING_PRICE_SQL} DESC NULLS LAST, m.id ASC`;
+    orderBy = `${SHOP_SORT_PRICE_SQL} DESC NULLS LAST, m.id ASC`;
   } else if (sort === 'newest' || sort === 'arrivals' || section === 'arrivals') {
     orderBy = `m.created_at DESC NULLS LAST, m.id DESC`;
   } else if (sort === 'name') {
@@ -272,7 +318,7 @@ export function buildShopListCacheKey(searchParams) {
   const keys = [
     'page', 'limit', 'category', 'category_id', 'categoryId', 'subcategory', 'filter_subcategory', 'parent', 'parent_category_id', 'parentCategoryId', 'children',
     'q', 'search', 'brand', 'brands', 'type', 'types',
-    'thickness', 'thicknesses', 'size', 'sizes', 'color', 'colors',
+    'thickness', 'thicknesses', 'size', 'sizes', 'color', 'colors', 'finish', 'finishes',
     'material', 'materials', 'grade', 'grades', 'pack_size', 'packSizes',
     'availability', 'stock', 'section', 'sort',
     'minPrice', 'maxPrice', 'priceRange', 'priceRanges', 'ids', 'facets',
@@ -311,12 +357,28 @@ export function mapShopListProduct(row) {
   const resolvedImageUrl = row.image_url || fallbackImage || firstImageUrl || '';
   const cardImages = resolvedImageUrl ? [resolvedImageUrl] : [];
 
-  const effectiveMrp = row.mrp !== null && row.mrp !== undefined
+  const variantCount = Number(row.variant_count) || 0;
+  const defaultVariant = row.default_variant && typeof row.default_variant === 'object'
+    ? {
+        ...row.default_variant,
+        price: Number(row.default_variant.price) || 0,
+        mrp: row.default_variant.mrp == null ? null : Number(row.default_variant.mrp),
+        quantity: Number(row.default_variant.quantity) || 0,
+      }
+    : null;
+  const effectiveMrp = variantCount > 0 && defaultVariant?.mrp != null
+    ? defaultVariant.mrp
+    : row.mrp !== null && row.mrp !== undefined
     ? Number(row.mrp)
     : (row.compare_at_price !== null && row.compare_at_price !== undefined ? Number(row.compare_at_price) : null);
-  const effectiveSellingPrice = row.price !== null && row.price !== undefined
+  const effectiveSellingPrice = variantCount > 0 && row.min_variant_price != null
+    ? Number(row.min_variant_price)
+    : row.price !== null && row.price !== undefined
     ? Number(row.price)
     : (effectiveMrp || 0);
+  const effectiveQuantity = variantCount > 0
+    ? Number(defaultVariant?.quantity || 0)
+    : Number(row.quantity || 0);
 
   return {
     id: row.id,
@@ -340,9 +402,16 @@ export function mapShopListProduct(row) {
     gst_percent: row.gst_percent !== null && row.gst_percent !== undefined ? Number(row.gst_percent) : 18,
     is_tax_inclusive: row.is_tax_inclusive !== false,
     unit: row.unit || '',
-    quantity: row.quantity,
-    stock_status: row.stock_status || (Number(row.quantity) > 0 ? 'in_stock' : 'out_of_stock'),
-    has_variants: row.has_variants === true,
+    quantity: effectiveQuantity,
+    stock_status: variantCount > 0
+      ? (Number(row.purchasable_variant_count) > 0 ? 'in_stock' : 'out_of_stock')
+      : (row.stock_status || (Number(row.quantity) > 0 ? 'in_stock' : 'out_of_stock')),
+    has_variants: variantCount > 0 || row.has_variants === true,
+    variant_count: variantCount,
+    purchasable_variant_count: Number(row.purchasable_variant_count) || 0,
+    min_price: row.min_variant_price == null ? effectiveSellingPrice : Number(row.min_variant_price),
+    max_price: row.max_variant_price == null ? effectiveSellingPrice : Number(row.max_variant_price),
+    default_variant: defaultVariant,
     image_url: resolvedImageUrl,
     category_image: fallbackImage,
     category: row.category || '',
@@ -402,6 +471,11 @@ export function toStorefrontProduct(product, categories = []) {
     quantity: product.quantity,
     stock_status: product.stock_status,
     has_variants: product.has_variants === true,
+    variant_count: Number(product.variant_count) || 0,
+    purchasable_variant_count: Number(product.purchasable_variant_count) || 0,
+    min_price: Number(product.min_price ?? product.price) || 0,
+    max_price: Number(product.max_price ?? product.price) || 0,
+    default_variant: product.default_variant || null,
     supplier_id: product.supplier_id,
     available_cities: product.available_cities,
     created_at: product.created_at,
