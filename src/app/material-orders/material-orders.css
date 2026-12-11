@@ -206,6 +206,133 @@
   color: var(--mo-text);
 }
 
+.material-orders-panel .material-orders-return-btn,
+.material-orders-panel .material-orders-return-btn:hover,
+.material-orders-panel .material-orders-return-btn:active {
+  background: #fff7ed !important;
+  background-image: none !important;
+  border-color: #fdba74 !important;
+  color: #c2410c !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.material-orders-panel .material-orders-return-btn:hover {
+  background: #ffedd5 !important;
+  border-color: #fb923c !important;
+}
+
+.material-orders-panel .material-orders-cancel-btn,
+.material-orders-panel .material-orders-cancel-btn:hover,
+.material-orders-panel .material-orders-cancel-btn:active {
+  background: #fff1f2 !important;
+  background-image: none !important;
+  border-color: #fecdd3 !important;
+  color: #be123c !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.material-orders-panel .material-orders-cancel-btn:hover {
+  background: #ffe4e6 !important;
+  border-color: #fda4af !important;
+}
+
+.material-return-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.material-return-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  text-align: center;
+  opacity: 0.45;
+}
+
+.material-return-step.is-done,
+.material-return-step.is-current {
+  opacity: 1;
+}
+
+.material-return-step-dot {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.material-return-step.is-done .material-return-step-dot,
+.material-return-step.is-current .material-return-step-dot {
+  background: #ea580c;
+  color: #fff;
+}
+
+.material-return-step-label {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mo-text-muted);
+}
+
+@media (max-width: 640px) {
+  .material-return-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.material-orders-panel .material-orders-return-reject,
+.material-orders-panel .material-orders-return-reject:hover {
+  background: #b91c1c !important;
+  border-color: #b91c1c !important;
+  color: #ffffff !important;
+}
+
+.material-return-panel {
+  background: #fffaf5;
+  border-color: #fed7aa !important;
+}
+
+.material-return-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.material-return-modal {
+  width: min(560px, 100%);
+  max-height: min(90vh, 760px);
+  overflow: auto;
+  border-radius: 1rem;
+  border: 1px solid var(--mo-border);
+  background: var(--mo-surface);
+  padding: 1.25rem;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+}
+
+.dark-mode .material-return-panel {
+  background: rgba(154, 52, 18, 0.16);
+  border-color: #9a3412 !important;
+}
+
 @media (max-width: 640px) {
   .material-orders-page {
     padding-top: 1.5rem;

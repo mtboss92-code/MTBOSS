@@ -2,13 +2,43 @@ import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import {
+  BUYER_CANCELABLE_STATUSES,
   MATERIAL_ORDER_STATUSES,
   addMaterialOrderEvent,
   ensureMaterialOrderSchema,
   materialOrderStatusLabel,
 } from '@/lib/material-orders';
-import { creditDeliveredCashback, reverseOrderCashback } from '@/lib/cashback/service';
+import { creditDeliveredCashback, ensureCashbackSchema, ensureWallet, reverseOrderCashback } from '@/lib/cashback/service';
 import { releaseWalletRedeem } from '@/lib/wallet/redeem';
+
+function ownsOrder(order, actor) {
+  if (!actor || actor.role !== 'user') return false;
+  if (order.user_id && Number(order.user_id) === Number(actor.id)) return true;
+  return String(order.user_email || '').toLowerCase() === String(actor.email || '').toLowerCase();
+}
+
+async function creditCancelRefundToWallet(client, order) {
+  const userId = order.user_id;
+  if (!userId) return 0;
+  const walletUsed = Number(order.wallet_used) || 0;
+  const grand = Number(order.grand_total) || 0;
+  const paidOnline = order.payment_status === 'PAID' ? grand : 0;
+  // Wallet portion is restored by releaseWalletRedeem; credit only the gateway/COD-paid remainder when already paid.
+  const amount = Math.max(0, Math.round(paidOnline * 100) / 100);
+  if (amount <= 0) return 0;
+  await ensureWallet(userId, client);
+  await client.query(
+    `UPDATE wallets SET balance = balance + $1, updated_at = NOW() WHERE user_id = $2`,
+    [amount, userId]
+  );
+  await client.query(
+    `INSERT INTO wallet_transactions
+      (user_id, order_id, type, source, status, amount, remaining_amount, available_at, note, created_at)
+     VALUES ($1, $2, 'CREDIT', 'REFUND', 'AVAILABLE', $3, $3, NOW(), $4, NOW())`,
+    [userId, order.id, amount, `Refund for cancelled order ${order.order_reference || `#${order.id}`}`]
+  );
+  return amount + walletUsed;
+}
 
 function resolveActor(req) {
   for (const role of ['admin', 'user', 'supplier', 'vendor', 'franchise']) {
@@ -176,6 +206,7 @@ export async function PATCH(req) {
     }
 
     await client.query('BEGIN');
+    await ensureCashbackSchema();
     const locked = await client.query(
       `SELECT * FROM material_enquiries WHERE id = $1 FOR UPDATE`,
       [orderId]
@@ -184,6 +215,56 @@ export async function PATCH(req) {
     if (!order) {
       await client.query('ROLLBACK');
       return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
+    }
+
+    // Buyer cancel before dispatch (Shop Now policy Section 3)
+    if (body.action === 'cancel') {
+      if (!ownsOrder(order, actor)) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'You can only cancel your own orders' }, { status: 403 });
+      }
+      if (!BUYER_CANCELABLE_STATUSES.includes(order.status)) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({
+          success: false,
+          error: 'This order can no longer be cancelled. After dispatch, use Return / Report an Issue after delivery.',
+        }, { status: 400 });
+      }
+      if (['cancelled', 'returned'].includes(order.status)) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'Order is already cancelled or returned' }, { status: 409 });
+      }
+
+      const cancelNote = String(body.note || '').trim() || 'Cancelled by customer before dispatch';
+      await client.query(
+        `UPDATE material_enquiries
+            SET status = 'cancelled',
+                status_note = $1,
+                updated_at = NOW()
+          WHERE id = $2`,
+        [cancelNote, orderId]
+      );
+      await reverseOrderCashback({ orderId, reason: 'Order cancelled by customer', client });
+      await releaseWalletRedeem(orderId, client);
+      const refunded = await creditCancelRefundToWallet(client, order);
+      await addMaterialOrderEvent(client, {
+        orderId,
+        status: 'cancelled',
+        title: 'Order Cancelled by Customer',
+        note: refunded > 0
+          ? `${cancelNote}. Refund of ₹${refunded.toLocaleString('en-IN')} credited to MTBOSS Wallet where applicable.`
+          : cancelNote,
+        actorRole: 'user',
+        actorId: actor.id,
+        actorName: actorName(actor),
+      });
+      await client.query('COMMIT');
+      const scope = orderScope(actor, 2);
+      const updated = await pool.query(
+        `${ORDER_SELECT} WHERE me.id = $1 AND (${scope.sql})`,
+        [orderId, ...scope.params]
+      );
+      return NextResponse.json({ success: true, data: updated.rows[0] || null });
     }
 
     if (body.action === 'assign') {

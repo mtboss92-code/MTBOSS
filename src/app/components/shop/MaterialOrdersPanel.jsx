@@ -22,7 +22,27 @@ const STATUS_LABELS = {
   delivered: 'Delivered',
   fulfilled: 'Delivered',
   cancelled: 'Cancelled',
+  returned: 'Returned',
 };
+
+const RETURN_STATUS_LABELS = {
+  NONE: 'No return',
+  REQUESTED: 'Return requested',
+  APPROVED: 'Return approved',
+  PICKED_UP: 'Picked up',
+  COMPLETED: 'Return completed',
+  REJECTED: 'Return rejected',
+};
+
+const RETURN_REASONS = [
+  'Damaged or broken material',
+  'Wrong item / wrong specification delivered',
+  'Shortage / quantity mismatch',
+  'Defective or poor quality',
+  'Packaging damaged in transit',
+  'Change of mind (unused, sealed)',
+  'Other',
+];
 
 const UPDATE_STATUSES = [
   'accepted',
@@ -35,6 +55,37 @@ const UPDATE_STATUSES = [
   'cancelled',
 ];
 
+const RETURN_NEXT_ACTIONS = {
+  REQUESTED: [
+    { status: 'APPROVED', label: 'Approve return' },
+    { status: 'REJECTED', label: 'Reject return' },
+  ],
+  APPROVED: [
+    { status: 'PICKED_UP', label: 'Mark picked up' },
+    { status: 'REJECTED', label: 'Reject return' },
+  ],
+  PICKED_UP: [
+    { status: 'COMPLETED', label: 'Mark completed' },
+  ],
+};
+
+const RETURN_FLOW_STEPS = [
+  { key: 'REQUESTED', label: 'Requested' },
+  { key: 'APPROVED', label: 'Approved' },
+  { key: 'PICKED_UP', label: 'Picked up' },
+  { key: 'COMPLETED', label: 'Completed' },
+];
+
+const BUYER_CANCELABLE_STATUSES = [
+  'open',
+  'accepted',
+  'confirmed',
+  'processing',
+  'packed',
+];
+
+const RETURN_WINDOW_DAYS = 7;
+
 function formatDate(value, withTime = false) {
   if (!value) return '—';
   return new Date(value).toLocaleString('en-IN', withTime
@@ -45,8 +96,53 @@ function formatDate(value, withTime = false) {
 function statusTone(status) {
   if (['delivered', 'fulfilled'].includes(status)) return '#15803d';
   if (status === 'cancelled') return '#b91c1c';
+  if (status === 'returned') return '#c2410c';
   if (['dispatched', 'out_for_delivery'].includes(status)) return '#6d28d9';
   return '#1d4ed8';
+}
+
+function returnTone(status) {
+  if (status === 'COMPLETED') return '#15803d';
+  if (status === 'REJECTED') return '#b91c1c';
+  if (status === 'APPROVED' || status === 'PICKED_UP') return '#1d4ed8';
+  if (status === 'REQUESTED') return '#c2410c';
+  return '#64748b';
+}
+
+function canCustomerRequestReturn(order) {
+  if (!['delivered', 'fulfilled'].includes(order.status)) return false;
+  const rs = order.return_status || 'NONE';
+  if (['REQUESTED', 'APPROVED', 'PICKED_UP', 'COMPLETED'].includes(rs)) return false;
+  const deliveredAt = order.fulfilled_at || order.updated_at || order.created_at;
+  if (!deliveredAt) return true;
+  const ageMs = Date.now() - new Date(deliveredAt).getTime();
+  if (Number.isNaN(ageMs)) return true;
+  return ageMs <= RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+}
+
+function canCustomerCancel(order) {
+  return BUYER_CANCELABLE_STATUSES.includes(order.status);
+}
+
+function parseReturnDetails(order) {
+  const details = order.return_details;
+  if (!details) return {};
+  try {
+    return typeof details === 'string' ? JSON.parse(details) : details;
+  } catch {
+    return {};
+  }
+}
+
+function parseProofImages(order) {
+  const images = parseReturnDetails(order)?.proof_images;
+  return Array.isArray(images) ? images : [];
+}
+
+function returnStepIndex(status) {
+  if (status === 'REJECTED') return -1;
+  const idx = RETURN_FLOW_STEPS.findIndex((step) => step.key === status);
+  return idx;
 }
 
 export default function MaterialOrdersPanel({ role = 'user', embedded = false }) {
@@ -58,6 +154,21 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
   const focusedOrder = useRef(false);
   const [drafts, setDrafts] = useState({});
   const [saving, setSaving] = useState(null);
+
+  const [returnModalOrder, setReturnModalOrder] = useState(null);
+  const [returnReason, setReturnReason] = useState(RETURN_REASONS[0]);
+  const [returnDescription, setReturnDescription] = useState('');
+  const [returnActionType, setReturnActionType] = useState('REPLACEMENT');
+  const [returnRefundPref, setReturnRefundPref] = useState('WALLET');
+  const [returnUpiId, setReturnUpiId] = useState('');
+  const [returnProofImages, setReturnProofImages] = useState([]);
+  const [returnUploading, setReturnUploading] = useState(false);
+  const [returnSubmitting, setReturnSubmitting] = useState(false);
+  const [returnError, setReturnError] = useState('');
+  const [returnSuccess, setReturnSuccess] = useState('');
+  const [adminReturnNotes, setAdminReturnNotes] = useState({});
+  const [adminPickupDates, setAdminPickupDates] = useState({});
+  const [cancellingId, setCancellingId] = useState(null);
 
   const getToken = useCallback(() => (
     typeof window === 'undefined' ? '' : localStorage.getItem(TOKEN_KEYS[role]) || ''
@@ -106,7 +217,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
 
   const handleOpenReturnModal = (order) => {
     setReturnModalOrder(order);
-    setReturnReason('Damaged or broken material');
+    setReturnReason(RETURN_REASONS[0]);
     setReturnDescription('');
     setReturnActionType('REPLACEMENT');
     setReturnRefundPref('WALLET');
@@ -119,6 +230,10 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
   const handleProofUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (returnProofImages.length >= 6) {
+      setReturnError('You can upload up to 6 proof images.');
+      return;
+    }
     setReturnUploading(true);
     setReturnError('');
     try {
@@ -143,6 +258,14 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
   const handleReturnSubmit = async (e) => {
     e.preventDefault();
     if (!returnModalOrder) return;
+    const needsProof = ![
+      'Change of mind (unused, sealed)',
+      'Other',
+    ].includes(returnReason);
+    if (needsProof && returnProofImages.length === 0) {
+      setReturnError('Please upload at least one proof photo for damaged, wrong, short or defective items.');
+      return;
+    }
     setReturnSubmitting(true);
     setReturnError('');
     try {
@@ -164,12 +287,12 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Return request failed');
-      setReturnSuccess('Return request submitted successfully! Our team will review it shortly.');
+      setReturnSuccess('Return request submitted successfully. Our team will review it shortly.');
       setTimeout(() => {
         setReturnModalOrder(null);
         setReturnSuccess('');
         loadOrders(true);
-      }, 1500);
+      }, 1200);
     } catch (err) {
       setReturnError(err.message);
     } finally {
@@ -182,13 +305,18 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
     setError('');
     try {
       const notes = adminReturnNotes[orderId] || '';
+      const pickupDate = adminPickupDates[orderId] || null;
       const res = await fetch(`/api/material-orders/${orderId}/return`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${getToken()}`,
         },
-        body: JSON.stringify({ status: newStatus, admin_notes: notes }),
+        body: JSON.stringify({
+          status: newStatus,
+          admin_notes: notes,
+          pickup_date: pickupDate || undefined,
+        }),
       });
       const d = await res.json();
       if (!res.ok || !d.success) throw new Error(d.error || 'Failed to update return');
@@ -197,6 +325,58 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
       setError(err.message);
     } finally {
       setSaving(null);
+    }
+  };
+
+  const handleMarkRefundProcessed = async (orderId) => {
+    setSaving(orderId);
+    setError('');
+    try {
+      const notes = adminReturnNotes[orderId] || 'Manual UPI/bank refund confirmed';
+      const res = await fetch(`/api/material-orders/${orderId}/return`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({ action: 'mark_refund_processed', admin_notes: notes }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.success) throw new Error(d.error || 'Failed to mark refund processed');
+      await loadOrders(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const handleCancelOrder = async (order) => {
+    if (!window.confirm(`Cancel order ${order.order_reference || `#${order.id}`}? Paid amount will be refunded to your MTBOSS Wallet where applicable.`)) {
+      return;
+    }
+    setCancellingId(order.id);
+    setError('');
+    try {
+      const res = await fetch('/api/material-orders', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          id: order.id,
+          action: 'cancel',
+          note: 'Cancelled by customer before dispatch',
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.success) throw new Error(d.error || 'Could not cancel order');
+      await loadOrders(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -252,7 +432,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
           </h1>
           <p className="material-orders-subtitle mt-1 text-sm">
             {role === 'user'
-              ? 'Follow every update from order placement through delivery.'
+              ? 'Follow every update from order placement through delivery and returns.'
               : 'Only orders assigned to this account are shown here.'}
           </p>
         </div>
@@ -279,6 +459,12 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
             const availableStatuses = role === 'supplier'
               ? UPDATE_STATUSES.filter((status) => !['delivered'].includes(status))
               : UPDATE_STATUSES;
+            const returnStatus = order.return_status || 'NONE';
+            const returnActions = RETURN_NEXT_ACTIONS[returnStatus] || [];
+            const returnDetails = parseReturnDetails(order);
+            const proofImages = parseProofImages(order);
+            const activeStep = returnStepIndex(returnStatus);
+            const refundStatus = returnDetails.refund_status || null;
             return (
               <article
                 key={order.id}
@@ -308,12 +494,22 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                         </div>
                       )}
                     </div>
-                    <span
-                      className="material-order-status rounded-full px-3 py-1 text-xs font-black uppercase"
-                      style={{ backgroundColor: statusTone(order.status) }}
-                    >
-                      {STATUS_LABELS[order.status] || order.status}
-                    </span>
+                    <div className="flex flex-col items-end gap-2">
+                      <span
+                        className="material-order-status rounded-full px-3 py-1 text-xs font-black uppercase"
+                        style={{ backgroundColor: statusTone(order.status) }}
+                      >
+                        {STATUS_LABELS[order.status] || order.status}
+                      </span>
+                      {returnStatus !== 'NONE' && (
+                        <span
+                          className="rounded-full px-3 py-1 text-[10px] font-black uppercase text-white"
+                          style={{ backgroundColor: returnTone(returnStatus) }}
+                        >
+                          {RETURN_STATUS_LABELS[returnStatus] || returnStatus}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="material-order-meta-grid mt-5 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -323,18 +519,41 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                     <div><span className="material-order-meta-label block text-[10px] font-bold uppercase">Estimated Delivery</span>{formatDate(order.estimated_delivery_date)}</div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setExpanded(isExpanded ? null : order.id);
-                    }}
-                    className="material-orders-toggle mt-4 text-xs font-black uppercase tracking-wider"
-                    aria-expanded={isExpanded}
-                    aria-controls={`material-order-details-${order.id}`}
-                  >
-                    {isExpanded ? 'Hide details' : 'View tracking history'}
-                  </button>
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setExpanded(isExpanded ? null : order.id);
+                      }}
+                      className="material-orders-toggle text-xs font-black uppercase tracking-wider"
+                      aria-expanded={isExpanded}
+                      aria-controls={`material-order-details-${order.id}`}
+                    >
+                      {isExpanded ? 'Hide details' : 'View tracking history'}
+                    </button>
+
+                    {role === 'user' && canCustomerCancel(order) && (
+                      <button
+                        type="button"
+                        disabled={cancellingId === order.id}
+                        onClick={() => handleCancelOrder(order)}
+                        className="material-orders-cancel-btn rounded-lg border px-3 py-1.5 text-xs font-black uppercase tracking-wide disabled:opacity-50"
+                      >
+                        {cancellingId === order.id ? 'Cancelling…' : 'Cancel order'}
+                      </button>
+                    )}
+
+                    {role === 'user' && canCustomerRequestReturn(order) && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenReturnModal(order)}
+                        className="material-orders-return-btn rounded-lg border px-3 py-1.5 text-xs font-black uppercase tracking-wide"
+                      >
+                        Request return / replacement
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {isExpanded && (
@@ -365,6 +584,128 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                       <div><span className="block text-[9px] font-black uppercase text-zinc-400">Contact</span>{order.user_phone || '—'}</div>
                       {order.message && <div className="sm:col-span-2 lg:col-span-3"><span className="block text-[9px] font-black uppercase text-zinc-400">Order Requirements</span>{order.message}</div>}
                     </div>
+
+                    {returnStatus !== 'NONE' && (
+                      <div className="material-return-panel mb-6 rounded-lg border p-4">
+                        <p className="mb-2 text-xs font-black uppercase tracking-wider text-zinc-700">Return / replacement</p>
+
+                        {returnStatus !== 'REJECTED' ? (
+                          <ol className="material-return-steps mb-4">
+                            {RETURN_FLOW_STEPS.map((step, index) => {
+                              const done = activeStep >= index;
+                              const current = activeStep === index;
+                              return (
+                                <li
+                                  key={step.key}
+                                  className={`material-return-step ${done ? 'is-done' : ''} ${current ? 'is-current' : ''}`}
+                                >
+                                  <span className="material-return-step-dot">{index + 1}</span>
+                                  <span className="material-return-step-label">{step.label}</span>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        ) : (
+                          <p className="mb-3 text-sm font-semibold text-red-700">Return request was rejected.</p>
+                        )}
+
+                        <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                          <div><span className="block text-[9px] font-black uppercase text-zinc-400">Status</span>{RETURN_STATUS_LABELS[returnStatus] || returnStatus}</div>
+                          <div><span className="block text-[9px] font-black uppercase text-zinc-400">Reason</span>{order.return_reason || '—'}</div>
+                          <div><span className="block text-[9px] font-black uppercase text-zinc-400">Action</span>{order.return_action || returnDetails.action_type || '—'}</div>
+                          <div><span className="block text-[9px] font-black uppercase text-zinc-400">Requested</span>{formatDate(order.return_requested_at, true)}</div>
+                          {returnDetails.pickup_date && (
+                            <div><span className="block text-[9px] font-black uppercase text-zinc-400">Pickup date</span>{formatDate(returnDetails.pickup_date)}</div>
+                          )}
+                          {returnDetails.refund_preference && (
+                            <div><span className="block text-[9px] font-black uppercase text-zinc-400">Refund preference</span>{returnDetails.refund_preference}{returnDetails.upi_id ? ` · ${returnDetails.upi_id}` : ''}</div>
+                          )}
+                          {refundStatus && refundStatus !== 'NONE' && (
+                            <div><span className="block text-[9px] font-black uppercase text-zinc-400">Refund status</span>{refundStatus}</div>
+                          )}
+                          {Number(returnDetails.refund_amount) > 0 && (
+                            <div><span className="block text-[9px] font-black uppercase text-zinc-400">Refund amount</span>₹{Number(returnDetails.refund_amount).toLocaleString('en-IN')}</div>
+                          )}
+                          {proofImages.length > 0 && (
+                            <div className="sm:col-span-2 lg:col-span-3">
+                              <span className="block text-[9px] font-black uppercase text-zinc-400 mb-2">Proof images</span>
+                              <div className="flex flex-wrap gap-2">
+                                {proofImages.map((url) => (
+                                  <a key={url} href={url} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded border border-zinc-200">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={url} alt="Return proof" className="h-full w-full object-cover" />
+                                  </a>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {['admin', 'supplier'].includes(role) && (returnActions.length > 0 || (role === 'admin' && refundStatus === 'PENDING_MANUAL')) && (
+                          <div className="mt-4 border-t border-zinc-200 pt-4">
+                            <label className="mb-2 block text-[10px] font-black uppercase tracking-wider text-zinc-500" htmlFor={`return-notes-${order.id}`}>
+                              Admin / supplier notes
+                            </label>
+                            <textarea
+                              id={`return-notes-${order.id}`}
+                              value={adminReturnNotes[order.id] || ''}
+                              onChange={(event) => setAdminReturnNotes((current) => ({
+                                ...current,
+                                [order.id]: event.target.value,
+                              }))}
+                              rows={2}
+                              placeholder="Optional notes for the customer"
+                              className="mb-3 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                            />
+                            {['REQUESTED', 'APPROVED'].includes(returnStatus) && (
+                              <div className="mb-3">
+                                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-zinc-500" htmlFor={`return-pickup-${order.id}`}>
+                                  Pickup date
+                                </label>
+                                <input
+                                  id={`return-pickup-${order.id}`}
+                                  type="date"
+                                  value={adminPickupDates[order.id] || ''}
+                                  onChange={(event) => setAdminPickupDates((current) => ({
+                                    ...current,
+                                    [order.id]: event.target.value,
+                                  }))}
+                                  className="rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                                />
+                              </div>
+                            )}
+                            <div className="flex flex-wrap gap-2">
+                              {returnActions.map((action) => (
+                                <button
+                                  key={action.status}
+                                  type="button"
+                                  disabled={saving === order.id}
+                                  onClick={() => handleUpdateReturnStatus(order.id, action.status)}
+                                  className={`rounded-lg px-4 py-2 text-xs font-black uppercase disabled:opacity-50 ${
+                                    action.status === 'REJECTED'
+                                      ? 'material-orders-return-reject'
+                                      : 'material-orders-update'
+                                  }`}
+                                >
+                                  {saving === order.id ? 'Saving…' : action.label}
+                                </button>
+                              ))}
+                              {role === 'admin' && refundStatus === 'PENDING_MANUAL' && (
+                                <button
+                                  type="button"
+                                  disabled={saving === order.id}
+                                  onClick={() => handleMarkRefundProcessed(order.id)}
+                                  className="material-orders-update rounded-lg px-4 py-2 text-xs font-black uppercase disabled:opacity-50"
+                                >
+                                  {saving === order.id ? 'Saving…' : 'Mark UPI refund paid'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="space-y-0">
                       {(order.history || []).map((event, index) => (
                         <div key={event.id || `${event.status}-${index}`} className="relative flex gap-3 pb-5 last:pb-0">
@@ -392,7 +733,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                       </a>
                     </div>
 
-                    {role !== 'user' && !['delivered', 'fulfilled', 'cancelled'].includes(order.status) && (
+                    {role !== 'user' && !['delivered', 'fulfilled', 'cancelled', 'returned'].includes(order.status) && (
                       <div className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
                         <p className="mb-3 text-xs font-black uppercase tracking-wider text-zinc-700">Post order update</p>
                         <div className="grid gap-3 md:grid-cols-3">
@@ -459,6 +800,186 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
               </article>
             );
           })}
+        </div>
+      )}
+
+      {returnModalOrder && (
+        <div className="material-return-modal-backdrop" role="presentation" onClick={() => !returnSubmitting && setReturnModalOrder(null)}>
+          <div
+            className="material-return-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="return-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-700">Return request</p>
+                <h2 id="return-modal-title" className="mt-1 text-lg font-black text-zinc-900">
+                  {returnModalOrder.order_reference || `Order #${returnModalOrder.id}`}
+                </h2>
+                <p className="mt-1 text-sm text-zinc-600">
+                  {[returnModalOrder.material_type, returnModalOrder.category_name].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="rounded-lg border border-zinc-200 px-2 py-1 text-xs font-bold text-zinc-600"
+                onClick={() => !returnSubmitting && setReturnModalOrder(null)}
+              >
+                Close
+              </button>
+            </div>
+
+            <form onSubmit={handleReturnSubmit} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-zinc-500" htmlFor="return-reason">
+                  Reason
+                </label>
+                <select
+                  id="return-reason"
+                  value={returnReason}
+                  onChange={(event) => setReturnReason(event.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                  required
+                >
+                  {RETURN_REASONS.map((reason) => (
+                    <option key={reason} value={reason}>{reason}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-zinc-500" htmlFor="return-description">
+                  Description
+                </label>
+                <textarea
+                  id="return-description"
+                  value={returnDescription}
+                  onChange={(event) => setReturnDescription(event.target.value)}
+                  rows={3}
+                  placeholder="Describe the issue (damage, mismatch, shortage…)"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-zinc-500">Resolution</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className={`rounded-lg border px-3 py-2 text-sm ${returnActionType === 'REPLACEMENT' ? 'border-sky-500 bg-sky-50' : 'border-zinc-200'}`}>
+                    <input
+                      type="radio"
+                      name="return-action"
+                      className="mr-2"
+                      checked={returnActionType === 'REPLACEMENT'}
+                      onChange={() => setReturnActionType('REPLACEMENT')}
+                    />
+                    Replacement
+                  </label>
+                  <label className={`rounded-lg border px-3 py-2 text-sm ${returnActionType === 'REFUND' ? 'border-sky-500 bg-sky-50' : 'border-zinc-200'}`}>
+                    <input
+                      type="radio"
+                      name="return-action"
+                      className="mr-2"
+                      checked={returnActionType === 'REFUND'}
+                      onChange={() => setReturnActionType('REFUND')}
+                    />
+                    Refund
+                  </label>
+                </div>
+              </div>
+
+              {returnActionType === 'REFUND' && (
+                <div className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Refund preference</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className={`rounded-lg border bg-white px-3 py-2 text-sm ${returnRefundPref === 'WALLET' ? 'border-emerald-500' : 'border-zinc-200'}`}>
+                      <input
+                        type="radio"
+                        name="refund-pref"
+                        className="mr-2"
+                        checked={returnRefundPref === 'WALLET'}
+                        onChange={() => setReturnRefundPref('WALLET')}
+                      />
+                      MTBOSS Wallet
+                    </label>
+                    <label className={`rounded-lg border bg-white px-3 py-2 text-sm ${returnRefundPref === 'UPI' ? 'border-emerald-500' : 'border-zinc-200'}`}>
+                      <input
+                        type="radio"
+                        name="refund-pref"
+                        className="mr-2"
+                        checked={returnRefundPref === 'UPI'}
+                        onChange={() => setReturnRefundPref('UPI')}
+                      />
+                      UPI (manual)
+                    </label>
+                  </div>
+                  {returnRefundPref === 'UPI' && (
+                    <input
+                      value={returnUpiId}
+                      onChange={(event) => setReturnUpiId(event.target.value)}
+                      placeholder="yourname@upi"
+                      required
+                      className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    />
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-[10px] font-black uppercase tracking-wider text-zinc-500" htmlFor="return-proof">
+                  Proof photos (required for damage / wrong / shortage · max 6)
+                </label>
+                <input
+                  id="return-proof"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleProofUpload}
+                  disabled={returnUploading || returnProofImages.length >= 6}
+                  className="block w-full text-sm"
+                />
+                {returnUploading && <p className="mt-1 text-xs text-zinc-500">Uploading…</p>}
+                {returnProofImages.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {returnProofImages.map((url) => (
+                      <div key={url} className="relative h-16 w-16 overflow-hidden rounded border border-zinc-200">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt="Proof" className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          className="absolute right-0 top-0 bg-black/70 px-1 text-[10px] text-white"
+                          onClick={() => setReturnProofImages((prev) => prev.filter((item) => item !== url))}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {returnError && <div className="material-orders-error rounded-lg border p-3 text-sm">{returnError}</div>}
+              {returnSuccess && <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{returnSuccess}</div>}
+
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={returnSubmitting}
+                  onClick={() => setReturnModalOrder(null)}
+                  className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-bold uppercase"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={returnSubmitting}
+                  className="material-orders-update rounded-lg px-5 py-2 text-xs font-black uppercase disabled:opacity-50"
+                >
+                  {returnSubmitting ? 'Submitting…' : 'Submit return request'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </section>

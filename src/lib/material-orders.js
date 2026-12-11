@@ -12,6 +12,7 @@ export const MATERIAL_ORDER_STATUSES = [
     'delivered',
     'fulfilled',
     'cancelled',
+    'returned',
 ];
 
 export const MATERIAL_ORDER_STATUS_LABELS = {
@@ -25,7 +26,46 @@ export const MATERIAL_ORDER_STATUS_LABELS = {
     delivered: 'Delivered',
     fulfilled: 'Delivered',
     cancelled: 'Cancelled',
+    returned: 'Returned',
 };
+
+export const MATERIAL_RETURN_STATUSES = [
+    'NONE',
+    'REQUESTED',
+    'APPROVED',
+    'PICKED_UP',
+    'COMPLETED',
+    'REJECTED',
+];
+
+export const MATERIAL_RETURN_REASONS = [
+    'Damaged or broken material',
+    'Wrong item / wrong specification delivered',
+    'Shortage / quantity mismatch',
+    'Defective or poor quality',
+    'Packaging damaged in transit',
+    'Change of mind (unused, sealed)',
+    'Other',
+];
+
+/** Max days after delivery to request a return (policy default window). */
+export const MATERIAL_RETURN_WINDOW_DAYS = 7;
+
+/** Buyer may cancel freely before dispatch (policy Section 3). */
+export const BUYER_CANCELABLE_STATUSES = [
+    'open',
+    'accepted',
+    'confirmed',
+    'processing',
+    'packed',
+];
+
+export const RETURN_FLOW_STEPS = [
+    { key: 'REQUESTED', label: 'Requested' },
+    { key: 'APPROVED', label: 'Approved' },
+    { key: 'PICKED_UP', label: 'Picked up' },
+    { key: 'COMPLETED', label: 'Completed' },
+];
 
 export const ensureMaterialOrderSchema = createInitializationGuard(async() => {
     await pool.query(`
@@ -132,6 +172,37 @@ export const ensureMaterialOrderSchema = createInitializationGuard(async() => {
     ON material_order_events (order_id, created_at ASC, id ASC)
   `);
     await pool.query(`
+    CREATE TABLE IF NOT EXISTS product_returns (
+      id BIGSERIAL PRIMARY KEY,
+      order_id INTEGER NOT NULL REFERENCES material_enquiries(id) ON DELETE CASCADE,
+      order_reference VARCHAR(40),
+      user_id INTEGER,
+      customer_name VARCHAR(255),
+      customer_phone VARCHAR(40),
+      reason VARCHAR(160) NOT NULL,
+      description TEXT,
+      proof_images JSONB NOT NULL DEFAULT '[]'::jsonb,
+      action_type VARCHAR(30) NOT NULL DEFAULT 'REPLACEMENT',
+      refund_preference VARCHAR(30) DEFAULT 'WALLET',
+      upi_id VARCHAR(120),
+      status VARCHAR(40) NOT NULL DEFAULT 'REQUESTED',
+      refund_amount NUMERIC(12,2) DEFAULT 0,
+      refund_status VARCHAR(40) DEFAULT 'NONE',
+      admin_notes TEXT,
+      pickup_date DATE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+    await pool.query(`
+    CREATE INDEX IF NOT EXISTS product_returns_order_idx
+    ON product_returns (order_id, created_at DESC)
+  `);
+    await pool.query(`
+    CREATE INDEX IF NOT EXISTS product_returns_status_idx
+    ON product_returns (status, created_at DESC)
+  `);
+    await pool.query(`
     INSERT INTO material_order_events
       (order_id, status, title, note, actor_role, actor_name, created_at)
     SELECT me.id, me.status,
@@ -139,6 +210,7 @@ export const ensureMaterialOrderSchema = createInitializationGuard(async() => {
              WHEN 'fulfilled' THEN 'Delivered'
              WHEN 'accepted' THEN 'Accepted'
              WHEN 'cancelled' THEN 'Cancelled'
+             WHEN 'returned' THEN 'Returned'
              ELSE 'Order placed'
            END,
            me.status_note, 'system', 'MTBOSS', COALESCE(me.created_at, NOW())
