@@ -16,6 +16,7 @@ import {
   normalizeFacetRows,
   parseShopIds,
 } from '@/lib/shop-catalogue';
+import { mapPublicVariant } from '@/lib/shop-variants';
 
 const productCache = (globalThis.__shopProductCache = globalThis.__shopProductCache || new Map());
 
@@ -80,6 +81,10 @@ const LIST_SELECT = `
     m.mrp, m.discount_percent, m.gst_percent, m.is_tax_inclusive, m.unit, m.quantity,
     m.stock_status, m.has_variants, m.image_url, m.category, m.subcategory,
     m.brand, m.compare_at_price, m.is_featured_deal, m.is_featured,
+    COALESCE(vs.variant_count, 0)::int AS variant_count,
+    COALESCE(vs.purchasable_variant_count, 0)::int AS purchasable_variant_count,
+    vs.min_variant_price, vs.max_variant_price,
+    dv.default_variant,
     CASE
       WHEN jsonb_typeof(m.images) = 'array' AND jsonb_array_length(m.images) > 0
         THEN jsonb_build_array(m.images->0)
@@ -98,6 +103,27 @@ const LIST_SELECT = `
   LEFT JOIN suppliers s ON s.id = m.supplier_id
   LEFT JOIN vendors v ON v.id = m.vendor_id
   LEFT JOIN shop_categories c ON LOWER(TRIM(c.name)) = LOWER(TRIM(m.category))
+  LEFT JOIN LATERAL (
+    SELECT COUNT(*)::int AS variant_count,
+           COUNT(*) FILTER (WHERE COALESCE(pv.quantity, 0) > 0 AND COALESCE(pv.stock_status, 'in_stock') <> 'out_of_stock')::int AS purchasable_variant_count,
+           MIN(pv.price) FILTER (WHERE COALESCE(pv.quantity, 0) > 0 AND COALESCE(pv.stock_status, 'in_stock') <> 'out_of_stock') AS min_variant_price,
+           MAX(pv.price) FILTER (WHERE COALESCE(pv.quantity, 0) > 0 AND COALESCE(pv.stock_status, 'in_stock') <> 'out_of_stock') AS max_variant_price
+      FROM product_variants pv
+     WHERE pv.product_id = m.id AND pv.is_active = TRUE AND pv.archived_at IS NULL
+  ) vs ON TRUE
+  LEFT JOIN LATERAL (
+    SELECT jsonb_build_object(
+      'id', pv.id, 'product_id', pv.product_id, 'variant_code', pv.variant_code,
+      'name', pv.name, 'sku', pv.sku, 'size', pv.size, 'color', pv.color,
+      'material', pv.material, 'attributes', pv.attributes, 'image_url', pv.image_url,
+      'mrp', pv.mrp, 'price', pv.price, 'quantity', pv.quantity,
+      'stock_status', pv.stock_status, 'is_default', pv.is_default, 'sort_order', pv.sort_order
+    ) AS default_variant
+      FROM product_variants pv
+     WHERE pv.product_id = m.id AND pv.is_active = TRUE AND pv.archived_at IS NULL
+     ORDER BY pv.is_default DESC, (COALESCE(pv.quantity, 0) > 0) DESC, pv.sort_order ASC, pv.price ASC, pv.id ASC
+     LIMIT 1
+  ) dv ON TRUE
 `;
 
 async function handleProductDetail(searchParams) {
@@ -201,14 +227,14 @@ async function handleProductDetail(searchParams) {
   let variants = [];
   try {
     const varRes = await pool.query(
-      `SELECT id, variant_code, sku, barcode, size, color, material, style,
-              mrp, selling_price, stock_quantity, stock_status, image_url, attributes, is_active
+      `SELECT id, product_id, variant_code, name, sku, size, color, material,
+              mrp, price, quantity, stock_status, image_url, attributes, is_default, sort_order
        FROM product_variants
-       WHERE product_id = $1 AND is_active = TRUE
-       ORDER BY id ASC`,
+       WHERE product_id = $1 AND is_active = TRUE AND archived_at IS NULL
+       ORDER BY is_default DESC, sort_order ASC, (quantity > 0) DESC, price ASC, id ASC`,
       [row.id],
     );
-    variants = varRes.rows || [];
+    variants = (varRes.rows || []).map((variant) => mapPublicVariant(variant, row.image_url || row.category_image || ''));
   } catch (err) {
     console.warn('Could not load product variants for', row.id, err.message);
   }

@@ -14,6 +14,7 @@ import { defaultShopStorefront } from "@/lib/shop-storefront-defaults";
 import { calculateCoupon } from "@/lib/coupon-calculations";
 import { getCartStep } from "@/lib/cart-step";
 import { triggerFlyToCart } from "./flyToCart";
+import { getCartLineKey } from "@/lib/shop-variants";
 // Dark-mode watcher
 function useDarkMode() {
   const [dark, setDark] = useState(false);
@@ -121,13 +122,13 @@ export default function ShopPage() {
       if (Array.isArray(saved)) {
         const merged = new Map();
         for (const item of saved) {
-          const id = item?.product?.id;
-          if (id && Number.isInteger(item.quantity) && item.quantity > 0) {
-            if (merged.has(id)) {
-              const existing = merged.get(id);
+          const key = getCartLineKey(item?.product);
+          if (item?.product?.id && Number.isInteger(item.quantity) && item.quantity > 0) {
+            if (merged.has(key)) {
+              const existing = merged.get(key);
               existing.quantity = Math.min(10000, existing.quantity + item.quantity);
             } else {
-              merged.set(id, { ...item });
+              merged.set(key, { ...item });
             }
           }
         }
@@ -417,12 +418,13 @@ export default function ShopPage() {
       triggerFlyToCart(event, product);
     }
     setCart((previous) => {
-      const existing = previous.find((item) => item.product.id === product.id);
+      const key = getCartLineKey(product);
+      const existing = previous.find((item) => getCartLineKey(item.product) === key);
       const step = getCartStep(product);
       const limit = product.fromSupplier ? Math.max(0, Number(product.quantity) || 0) : 10000;
       if (limit === 0) return previous;
       if (existing) return previous.map((item) =>
-        item.product.id === product.id
+        getCartLineKey(item.product) === key
           ? { ...item, quantity: Math.min(item.quantity + step, limit, 10000) }
           : item
       );
@@ -431,9 +433,9 @@ export default function ShopPage() {
     });
   };
 
-  const changeCartQuantity = (id, delta) => setCart((previous) => previous
+  const changeCartQuantity = (product, delta) => setCart((previous) => previous
     .map((item) => {
-      if (item.product.id !== id) return item;
+      if (getCartLineKey(item.product) !== getCartLineKey(product)) return item;
       const step = getCartStep(item.product);
       const limit = item.product.fromSupplier ? Math.max(0, Number(item.product.quantity) || 0) : 10000;
       const newQty = Math.max(0, Math.min(limit, 10000, item.quantity + delta * step));

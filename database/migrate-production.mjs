@@ -9,6 +9,7 @@ const MIGRATIONS = [
   ['20261204_blog_seo_content_import', './migrations/20261204_blog_seo_content_import.sql'],
   ['20261204_seo_landing_pages', './migrations/20261204_seo_landing_pages.sql'],
   ['20261209_private_registration_coupons', './migrations/20261209_private_registration_coupons.sql'],
+  ['20261211_product_variant_options', './migrations/20261211_product_variant_options.sql'],
 ];
 
 const REQUIRED_TABLES = [
@@ -44,6 +45,9 @@ const REQUIRED_COLUMNS = [
   ['seo_landing_pages', 'faqs_json'],
   ['seo_landing_pages', 'schema_json'],
   ['seo_landing_pages', 'enabled_default_sections_json'],
+  ['product_variants', 'is_default'],
+  ['product_variants', 'combination_key'],
+  ['material_enquiries', 'variant_snapshot'],
 ];
 
 function checksum(sql) {

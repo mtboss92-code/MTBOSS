@@ -12,6 +12,7 @@ import {
 } from '@/lib/product-identifiers';
 import { recordStockMovement } from '@/lib/stock-movements';
 import { validateShopCategoryPlacement } from '@/lib/shop-category-placement';
+import { ensureProductVariantSchema, syncProductVariants } from '@/lib/product-variant-service';
 
 export const MAX_IMPORT_ROWS = 500;
 
@@ -60,6 +61,7 @@ export const ensureImportTables = createInitializationGuard(async () => {
   await pool.query(`ALTER TABLE supplier_materials
     ADD COLUMN IF NOT EXISTS stock_status VARCHAR(30) DEFAULT 'in_stock'`);
   await pool.query(QUALITY_TIER_COLUMN_SQL);
+  await ensureProductVariantSchema(pool);
 });
 
 export const text = (value, max = 1000) => String(value ?? '').trim().slice(0, max);
@@ -109,6 +111,20 @@ export function parseVariantsList(value) {
     const qty = Math.max(0, Math.floor(number(parts[2]) || 0));
     return { name, price, quantity: qty };
   });
+}
+
+function prepareImportedVariants(variants, baseSku, fallbackPrice, fallbackMrp) {
+  return variants.map((variant, index) => ({
+    ...variant,
+    sku: text(variant.sku || `${baseSku}-V${index + 1}`, 100),
+    price: number(variant.price ?? variant.selling_price) || fallbackPrice,
+    mrp: number(variant.mrp) || fallbackMrp || fallbackPrice,
+    quantity: Math.max(0, Math.floor(number(variant.quantity ?? variant.stock) || 0)),
+    attributes: variant.attributes && typeof variant.attributes === 'object' ? variant.attributes : {},
+    is_active: variant.is_active !== false,
+    is_default: variant.is_default === true || variant.isDefault === true,
+    sort_order: Number.isInteger(Number(variant.sort_order)) ? Number(variant.sort_order) : index,
+  }));
 }
 
 export function resolveCatalogPlacement(rawCategory, rawSubcategory, productName) {
@@ -237,6 +253,7 @@ export async function executeBulkProductImport({
     const barcode = text(row['Barcode'] || row.barcode, 100);
     const mpn = text(row['MPN'] || row.mpn, 100);
     const variantId = text(row['Variant ID'] || row.variant_id, 50);
+    const importedVariants = parseVariantsList(row['Product Variants'] || row.variants);
 
     // Media
     const mainImg = text(row['Product Image URL'] || row.image_url, 1000);
@@ -310,6 +327,12 @@ export async function executeBulkProductImport({
         httpStatus, stockStatus, isAvailable, existingProd.id,
       ]);
 
+      if (importedVariants.length) {
+        const prepared = prepareImportedVariants(importedVariants, sku || existingProd.sku || `PRODUCT-${existingProd.id}`, price, mrp);
+        await syncProductVariants(client, existingProd.id, prepared, { name, low_stock_threshold: 5 });
+        await client.query('UPDATE supplier_materials SET has_variants=TRUE WHERE id=$1', [existingProd.id]);
+      }
+
       if (oldQty !== quantity) {
         await recordStockMovement({
           clientOrPool: client,
@@ -364,6 +387,12 @@ export async function executeBulkProductImport({
       ]);
 
       const newId = newInsert.rows[0].id;
+
+      if (importedVariants.length) {
+        const prepared = prepareImportedVariants(importedVariants, sku, price, mrp);
+        await syncProductVariants(client, newId, prepared, { name, low_stock_threshold: 5 });
+        await client.query('UPDATE supplier_materials SET has_variants=TRUE WHERE id=$1', [newId]);
+      }
 
       if (quantity > 0) {
         await recordStockMovement({

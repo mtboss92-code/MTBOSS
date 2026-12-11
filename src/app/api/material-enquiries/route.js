@@ -16,6 +16,7 @@ import { computeRedeemLimit, reserveWalletRedeem } from '@/lib/wallet/redeem';
 import { createPayURequest } from '@/lib/payu';
 import { createPayUIntent, getPayUCallbackUrl, newPayUTxnId } from '@/lib/payu-intents';
 import { recordStockMovement } from '@/lib/stock-movements';
+import { getVariantLabel, variantSpecifications } from '@/lib/shop-variants';
 
 async function runOptionalCheckoutStep(client, label, operation, fallback = null) {
   // Catching a PostgreSQL query error is not enough: the surrounding
@@ -99,6 +100,10 @@ const ensureTable = createInitializationGuard(async () => {
     `ALTER TABLE material_enquiries ADD COLUMN IF NOT EXISTS is_free_tier_order BOOLEAN DEFAULT FALSE`,
     `ALTER TABLE material_enquiries ADD COLUMN IF NOT EXISTS free_tier_vendor_id INTEGER`,
     `ALTER TABLE material_enquiries ADD COLUMN IF NOT EXISTS supplier_id INTEGER`,
+    `ALTER TABLE material_enquiries ADD COLUMN IF NOT EXISTS variant_id INTEGER REFERENCES product_variants(id) ON DELETE SET NULL`,
+    `ALTER TABLE material_enquiries ADD COLUMN IF NOT EXISTS variant_label TEXT`,
+    `ALTER TABLE material_enquiries ADD COLUMN IF NOT EXISTS variant_sku VARCHAR(100)`,
+    `ALTER TABLE material_enquiries ADD COLUMN IF NOT EXISTS variant_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb`,
     `CREATE INDEX IF NOT EXISTS idx_me_status_created ON material_enquiries (status, created_at DESC)`,
     `CREATE INDEX IF NOT EXISTS idx_me_created_at ON material_enquiries (created_at DESC)`,
     `CREATE INDEX IF NOT EXISTS idx_me_user_id ON material_enquiries (user_id)`,
@@ -158,7 +163,8 @@ export async function POST(req) {
       return NextResponse.json({ success: false, error: 'Cart must contain 1 to 20 materials' }, { status: 400 });
     }
     const orderItems = isCart ? body.items : [{
-      product_id: body.product_id, category_name, category_emoji, material_type, subcategory_name,
+      product_id: body.product_id, variant_id: body.variant_id, sku: body.sku,
+      category_name, category_emoji, material_type, subcategory_name,
       brand_company, quantity_text, order_unit,
     }];
     const cleanName = cleanText(user_name);
@@ -293,6 +299,7 @@ export async function POST(req) {
         let productTotal = 0;
         let sourceCity = '';
         let product = null;
+        let selectedVariant = null;
         let isFreeTierSupplier = false;
         if (!item.product_id) {
           const coverage = await client.query(`SELECT 1 WHERE EXISTS (
@@ -335,6 +342,31 @@ export async function POST(req) {
             [item.product_id]
           );
           product = productResult.rows[0];
+          const activeVariantCount = await client.query(
+            `SELECT COUNT(*)::int AS count FROM product_variants
+              WHERE product_id=$1 AND is_active=TRUE AND archived_at IS NULL`,
+            [item.product_id],
+          );
+          if (item.variant_id) {
+            const variantResult = await client.query(
+              `SELECT id, product_id, variant_code, name, sku, size, color, material, attributes,
+                      image_url, mrp, price, quantity, stock_status, is_default, sort_order
+                 FROM product_variants
+                WHERE id=$1 AND product_id=$2 AND is_active=TRUE AND archived_at IS NULL
+                FOR UPDATE`,
+              [Number(item.variant_id), item.product_id],
+            );
+            selectedVariant = variantResult.rows[0] || null;
+            if (!selectedVariant) {
+              const failure = new Error('Invalid or unavailable product variant. Refresh Shop Now and try again.');
+              failure.status = 400;
+              throw failure;
+            }
+          } else if (Number(activeVariantCount.rows[0]?.count) > 0 && orderIntent !== 'quote') {
+            const failure = new Error(`Select an option for ${product?.name || 'this product'} before ordering.`);
+            failure.status = 400;
+            throw failure;
+          }
           isFreeTierSupplier = Boolean(product?.supplier_id > 0 && (
             Number(product?.supplier_package_price || 0) <= 0 ||
             product?.supplier_package_id === 'pkg_free_1m'
@@ -348,7 +380,6 @@ export async function POST(req) {
             throw failure;
           }
           if (!product || !product.is_available || !product.supplier_available
-            || product.name.trim().toLowerCase() !== cleanText(item.material_type)?.trim().toLowerCase()
             || (product.category && product.category.trim().toLowerCase() !== cleanText(item.category_name)?.trim().toLowerCase())) {
             const failure = new Error('A product in your order has changed or is unavailable. Refresh Shop Now and try again.');
             failure.status = 409;
@@ -359,12 +390,15 @@ export async function POST(req) {
             failure.status = 409;
             throw failure;
           }
-          if (orderIntent !== 'quote' && Number.isInteger(requestedQuantity) && requestedQuantity > product.quantity) {
-            const failure = new Error(`${product.name} has only ${product.quantity} ${product.unit || 'units'} available. Update your cart quantity.`);
+          const availableStock = selectedVariant ? Number(selectedVariant.quantity) : Number(product.quantity);
+          if (orderIntent !== 'quote' && Number.isInteger(requestedQuantity) && requestedQuantity > availableStock) {
+            const failure = new Error(`${product.name}${selectedVariant ? ` (${getVariantLabel(selectedVariant)})` : ''} has only ${availableStock} ${product.unit || 'units'} available. Update your cart quantity.`);
             failure.status = 409;
             throw failure;
           }
-          if (product.price != null) {
+          if (selectedVariant) {
+            indicativeUnitPrice = Number(selectedVariant.price);
+          } else if (product.price != null) {
             const tier = (Array.isArray(product.bulk_pricing) ? product.bulk_pricing : [])
               .filter((entry) => Number.isInteger(requestedQuantity) && requestedQuantity >= Number(entry.min_quantity))
               .sort((a, b) => Number(b.min_quantity) - Number(a.min_quantity))[0];
@@ -466,22 +500,23 @@ export async function POST(req) {
         const result = await client.query(
         `INSERT INTO material_enquiries
            (user_id, order_reference, order_intent, user_name, user_phone, user_email,
-            category_name, category_emoji, product_id, indicative_unit_price,
+            category_name, category_emoji, product_id, variant_id, variant_label, variant_sku, variant_snapshot, indicative_unit_price,
             material_type, subcategory_name, brand_company,
             quantity_text, order_unit, delivery_date,
             delivery_address, latitude, longitude, message, selected_city, product_total, shipping_cost, grand_total, shipping_breakdown, coupon_code, coupon_discount,
             wallet_used, wallet_redeem_status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25::jsonb,$26,$27,$28,$29)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29::jsonb,$30,$31,$32,$33)
          RETURNING id, order_reference, order_intent, status, created_at, wallet_used, wallet_redeem_status`,
         [
           user.id, orderReference, orderIntent, cleanName, cleanPhone, cleanEmail || user.email || null,
-          cleanText(item.category_name), item.category_emoji || '', item.product_id || null, indicativeUnitPrice,
-          cleanText(item.material_type) || null, cleanText(item.subcategory_name) || null, cleanText(item.brand_company) || null,
-          itemQuantity || null, cleanText(item.order_unit) || null, delivery_date || null,
-          delivery_address || null, lat, lng,
-          message || null, canonicalCity, productTotal, shippingCost ?? 0, grandTotal, JSON.stringify(shippingRow ? [shippingRow] : []),
-          couponCode, appliedCouponDiscount,
-          itemWalletUsed, itemWalletStatus,
+          cleanText(item.category_name), item.category_emoji || '', item.product_id || null,
+          selectedVariant?.id || null, selectedVariant ? getVariantLabel(selectedVariant) : null,
+          selectedVariant?.sku || null,
+          JSON.stringify(selectedVariant ? { id: selectedVariant.id, sku: selectedVariant.sku, label: getVariantLabel(selectedVariant), specifications: variantSpecifications(selectedVariant), unit_price: indicativeUnitPrice, mrp: selectedVariant.mrp, image: selectedVariant.image_url || null } : {}),
+          indicativeUnitPrice, cleanText(item.material_type) || null, cleanText(item.subcategory_name) || null, cleanText(item.brand_company) || null,
+          itemQuantity || null, cleanText(item.order_unit) || null, delivery_date || null, delivery_address || null, lat, lng,
+          message || null, canonicalCity, productTotal, shippingCost ?? 0, grandTotal,
+          JSON.stringify(shippingRow ? [shippingRow] : []), couponCode, appliedCouponDiscount, itemWalletUsed, itemWalletStatus,
         ]
       );
         // These columns are guaranteed by ensureMaterialOrderSchema(). Do not
@@ -526,30 +561,23 @@ export async function POST(req) {
         });
 
         // Deduct inventory and record stock movement on order placement
-        if (item.product_id && orderIntent === 'buy') {
+        if (item.product_id && ['buy', 'cart'].includes(orderIntent)) {
           await runOptionalCheckoutStep(client, 'Inventory deduction skipped', async () => {
             const orderQty = Math.max(1, Math.round(Number(item.quantity) || Number.parseFloat(String(quantity_text || '')) || 1));
-            const prodRow = await client.query(
-              `SELECT id, quantity, low_stock_threshold, stock_status FROM supplier_materials WHERE id = $1 FOR UPDATE`,
-              [item.product_id]
-            );
-            if (prodRow.rows.length > 0) {
-              const currentStock = Number(prodRow.rows[0].quantity) || 0;
+            if (selectedVariant) {
+              const currentStock = Number(selectedVariant.quantity) || 0;
               const newStock = Math.max(0, currentStock - orderQty);
-              const threshold = Number(prodRow.rows[0].low_stock_threshold) || 10;
-              const newStatus = newStock <= 0 ? 'out_of_stock' : (newStock <= threshold ? 'low_stock' : 'in_stock');
-
+              const newStatus = newStock <= 0 ? 'out_of_stock' : (newStock <= 5 ? 'low_stock' : 'in_stock');
               await client.query(
-                `UPDATE supplier_materials
+                `UPDATE product_variants
                  SET quantity = $1, stock_status = $2, updated_at = NOW()
                  WHERE id = $3`,
-                [newStock, newStatus, item.product_id]
+                [newStock, newStatus, selectedVariant.id]
               );
-
               await recordStockMovement({
                 clientOrPool: client,
                 productId: item.product_id,
-                variantId: item.variant_id ? Number(item.variant_id) : null,
+                variantId: selectedVariant.id,
                 changeType: 'order_deduction',
                 quantityChange: -orderQty,
                 quantityBefore: currentStock,
@@ -559,24 +587,24 @@ export async function POST(req) {
                 userRole: 'customer',
                 userName: cleanName,
               });
-
-              // Deduct from variant if variant_id was specified
-              if (item.variant_id) {
-                const varRow = await client.query(
-                  `SELECT id, stock_quantity, stock_status FROM product_variants WHERE id = $1 FOR UPDATE`,
-                  [Number(item.variant_id)]
-                );
-                if (varRow.rows.length > 0) {
-                  const varCurrent = Number(varRow.rows[0].stock_quantity) || 0;
-                  const varNew = Math.max(0, varCurrent - orderQty);
-                  const varStatus = varNew <= 0 ? 'out_of_stock' : (varNew <= 5 ? 'low_stock' : 'in_stock');
-                  await client.query(
-                    `UPDATE product_variants
-                     SET stock_quantity = $1, stock_status = $2, updated_at = NOW()
-                     WHERE id = $3`,
-                    [varNew, varStatus, Number(item.variant_id)]
-                  );
-                }
+            } else {
+              const prodRow = await client.query(
+                `SELECT id, quantity, low_stock_threshold FROM supplier_materials WHERE id = $1 FOR UPDATE`,
+                [item.product_id]
+              );
+              if (prodRow.rows.length) {
+                const currentStock = Number(prodRow.rows[0].quantity) || 0;
+                const newStock = Math.max(0, currentStock - orderQty);
+                const threshold = Number(prodRow.rows[0].low_stock_threshold) || 10;
+                const newStatus = newStock <= 0 ? 'out_of_stock' : (newStock <= threshold ? 'low_stock' : 'in_stock');
+                await client.query('UPDATE supplier_materials SET quantity=$1, stock_status=$2, updated_at=NOW() WHERE id=$3', [newStock, newStatus, item.product_id]);
+                await recordStockMovement({
+                  clientOrPool: client, productId: item.product_id, variantId: null,
+                  changeType: 'order_deduction', quantityChange: -orderQty,
+                  quantityBefore: currentStock, quantityAfter: newStock,
+                  reason: `Order #${result.rows[0].order_reference || result.rows[0].id} placed`,
+                  userId: user.id || null, userRole: 'customer', userName: cleanName,
+                });
               }
             }
           });
@@ -732,6 +760,7 @@ export async function POST(req) {
         }
       }
       await client.query('COMMIT');
+      if (globalThis.__shopProductCache) globalThis.__shopProductCache.clear();
       const totals = orders.reduce((summary, order) => ({
         productTotal: summary.productTotal + Number(order.product_total || 0),
         couponDiscount: summary.couponDiscount + Number(order.coupon_discount || 0),

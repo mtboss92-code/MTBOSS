@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useShopCatalogue, useShopSections } from "@/hooks/useShopCatalogue";
 import { SHOP_LIST_DEFAULT_LIMIT } from "@/lib/shop-catalogue";
+import { applyVariantToProduct, getCartLineKey } from "@/lib/shop-variants";
 import {
   ArrowLeft,
   ArrowRight,
@@ -202,6 +203,7 @@ export default function MobileStorefront({
   cart = [],
   onAdd,
   onChangeQty,
+  onOptions,
   onQuote,
   onBuy,
   onCheckout,
@@ -870,7 +872,8 @@ export default function MobileStorefront({
                       {mobileProductsRefreshing ? 'Updating results…' : mobileLoadingMore ? 'Loading more products…' : ''}
                     </div>
                     {searchResults.map((product, index) => {
-                      const cartItem = cart.find((item) => item.product.id === product.id);
+                      const cartProduct = Number(product.variant_count) === 1 && product.default_variant ? applyVariantToProduct(product, product.default_variant) : product;
+                      const cartItem = cart.find((item) => getCartLineKey(item.product) === getCartLineKey(cartProduct));
                       const quantity = cartItem?.quantity || 0;
                       return (
                         <MobileProductCard
@@ -879,6 +882,7 @@ export default function MobileStorefront({
                           quantity={quantity}
                           onAdd={onAdd}
                           onChangeQty={onChangeQty}
+                          onOptions={onOptions}
                           onQuote={onQuote}
                           onBuy={onBuy}
                           onDetails={onDetails}
@@ -1038,7 +1042,8 @@ export default function MobileStorefront({
 
                   <div className="mobile-product-feed">
                     {homeFeedProducts.slice(0, 5).map((product, index) => {
-                      const cartItem = cart.find((item) => item.product.id === product.id);
+                      const cartProduct = Number(product.variant_count) === 1 && product.default_variant ? applyVariantToProduct(product, product.default_variant) : product;
+                      const cartItem = cart.find((item) => getCartLineKey(item.product) === getCartLineKey(cartProduct));
                       const quantity = cartItem?.quantity || 0;
                       return (
                         <MobileProductCard
@@ -1047,6 +1052,7 @@ export default function MobileStorefront({
                           quantity={quantity}
                           onAdd={onAdd}
                           onChangeQty={onChangeQty}
+                          onOptions={onOptions}
                           onQuote={onQuote}
                           onBuy={onBuy}
                           onDetails={onDetails}
@@ -1224,7 +1230,8 @@ export default function MobileStorefront({
               ) : (
                 <div className={`mobile-feed-cards${mobileProductsRefreshing ? ' is-refreshing' : ''}`} aria-busy={mobileProductsRefreshing || mobileLoadingMore}>
                   {categoryProducts.map((product, index) => {
-                    const cartItem = cart.find((item) => item.product.id === product.id);
+                    const cartProduct = Number(product.variant_count) === 1 && product.default_variant ? applyVariantToProduct(product, product.default_variant) : product;
+                    const cartItem = cart.find((item) => getCartLineKey(item.product) === getCartLineKey(cartProduct));
                     const quantity = cartItem?.quantity || 0;
                     return (
                       <MobileProductCard
@@ -1233,6 +1240,7 @@ export default function MobileStorefront({
                         quantity={quantity}
                         onAdd={onAdd}
                         onChangeQty={onChangeQty}
+                        onOptions={onOptions}
                         onQuote={onQuote}
                         onBuy={onBuy}
                         onDetails={onDetails}
@@ -1699,7 +1707,7 @@ export default function MobileStorefront({
                         <div className="mobile-cart-stepper">
                           <button
                             type="button"
-                            onClick={() => onChangeQty(item.product.id, -1)}
+                            onClick={() => onChangeQty(item.product, -1)}
                             aria-label="Decrease"
                           >
                             <Minus size={13} />
@@ -1707,7 +1715,7 @@ export default function MobileStorefront({
                           <span>{item.quantity}</span>
                           <button
                             type="button"
-                            onClick={() => onChangeQty(item.product.id, 1)}
+                            onClick={() => onChangeQty(item.product, 1)}
                             aria-label="Increase"
                           >
                             <Plus size={13} />
@@ -2261,6 +2269,7 @@ const MobileProductCard = memo(function MobileProductCard({
   quantity = 0,
   onAdd,
   onChangeQty,
+  onOptions,
   onQuote,
   onBuy,
   onDetails,
@@ -2291,7 +2300,10 @@ const MobileProductCard = memo(function MobileProductCard({
     product.available_cities.length > 0 &&
     !product.available_cities.some((c) => c && c.trim().toLowerCase() === normalizedCity)
   );
-  const outOfStock = Boolean(product.fromSupplier && Number(product.quantity) <= 0);
+  const variantCount = Number(product.variant_count) || 0;
+  const purchasableVariantCount = Number(product.purchasable_variant_count) || 0;
+  const cartProduct = variantCount === 1 && product.default_variant ? applyVariantToProduct(product, product.default_variant) : product;
+  const outOfStock = product.has_variants ? purchasableVariantCount === 0 : Boolean(product.fromSupplier && Number(product.quantity) <= 0);
   const canOrder = !cityUnavailable && !outOfStock;
   const isAvailable = canOrder;
   const detailId = product.product_id || (String(product.id).startsWith('supplier-') ? product.id.replace('supplier-', '') : product.id);
@@ -2384,7 +2396,7 @@ const MobileProductCard = memo(function MobileProductCard({
                 <del className="mobile-card-mrp">₹{mrp.toLocaleString("en-IN")}</del>
               )}
               <strong className="mobile-card-price">
-                ₹{price.toLocaleString("en-IN")}
+                {variantCount > 1 && Number(product.max_price) > price ? 'From ' : ''}₹{price.toLocaleString("en-IN")}
               </strong>
             </div>
           )}
@@ -2406,7 +2418,7 @@ const MobileProductCard = memo(function MobileProductCard({
               type="button"
               className={`mobile-buy-btn ${!isAvailable ? 'opacity-50 cursor-not-allowed' : ''}`}
               disabled={!isAvailable}
-              onClick={() => onBuy(product)}
+              onClick={() => variantCount > 1 ? onOptions(product) : onBuy(cartProduct)}
             >
               Buy Now
             </button>
@@ -2414,7 +2426,7 @@ const MobileProductCard = memo(function MobileProductCard({
               <div className="mobile-stepper" aria-label={`${product.name} quantity in cart`}>
                 <button
                   type="button"
-                  onClick={() => onChangeQty(product.id, -1)}
+                  onClick={() => onChangeQty(cartProduct, -1)}
                   aria-label="Decrease quantity"
                 >
                   <Minus size={14} />
@@ -2422,7 +2434,7 @@ const MobileProductCard = memo(function MobileProductCard({
                 <span className="mobile-stepper-count">{quantity}</span>
                 <button
                   type="button"
-                  onClick={() => onChangeQty(product.id, 1)}
+                  onClick={() => onChangeQty(cartProduct, 1)}
                   aria-label="Increase quantity"
                 >
                   <Plus size={14} />
@@ -2433,9 +2445,9 @@ const MobileProductCard = memo(function MobileProductCard({
                 type="button"
                 className={`mobile-add-btn ${!isAvailable ? 'opacity-50 cursor-not-allowed' : ''}`}
                 disabled={!isAvailable}
-                onClick={(e) => onAdd(product, e)}
+                onClick={(e) => variantCount > 1 ? onOptions(product, e) : onAdd(cartProduct, e)}
               >
-                {!isAvailable ? "Out of Stock" : "Add"}
+                {!isAvailable ? "Out of Stock" : variantCount > 1 ? `${variantCount} Options` : "Add"}
               </button>
             )}
           </div>

@@ -238,7 +238,8 @@ export default function ProductDetailPage({ params }) {
 
         setProduct(prod);
         if (Array.isArray(prod.variants) && prod.variants.length > 0) {
-          setSelectedVariant(prod.variants[0]);
+          const requestedVariant = new URLSearchParams(window.location.search).get('variant');
+          setSelectedVariant(prod.variants.find((variant) => String(variant.id) === requestedVariant) || prod.variants[0]);
         }
         setSelectedQuantity(getCartStep(prod) || 1);
 
@@ -272,7 +273,7 @@ export default function ProductDetailPage({ params }) {
   // Derived product pricing and discount (variant-aware)
   const activeVariant = selectedVariant;
   const basePrice = activeVariant
-    ? (Number(activeVariant.selling_price) || Number(activeVariant.price) || Number(product?.price) || 0)
+    ? (Number(activeVariant.price) || Number(product?.price) || 0)
     : (Number(product?.price) || 0);
   const compareAtPrice = activeVariant
     ? (Number(activeVariant.mrp) || Number(product?.compare_at_price) || 0)
@@ -283,7 +284,7 @@ export default function ProductDetailPage({ params }) {
       : (product?.discount_percent ? Number(product.discount_percent) : 0);
 
   const currentStock = activeVariant
-    ? Number(activeVariant.stock_quantity ?? 0)
+    ? Number(activeVariant.quantity ?? 0)
     : Number(product?.quantity ?? 0);
   const isAvailable = currentStock > 0 && (activeVariant ? activeVariant.stock_status !== 'out_of_stock' : product?.stock_status !== 'out_of_stock');
   const isLowStock = currentStock > 0 && currentStock <= (product?.low_stock_threshold || 10);
@@ -322,7 +323,7 @@ export default function ProductDetailPage({ params }) {
         updatedCart[existingIndex].quantity = curQty + qty;
       } else {
         const vTitle = activeVariant
-          ? [activeVariant.size, activeVariant.color, activeVariant.material, activeVariant.style].filter(Boolean).join(" / ") || activeVariant.variant_code || `Variant #${activeVariant.id}`
+          ? activeVariant.label || [activeVariant.size, activeVariant.color, activeVariant.material].filter(Boolean).join(" / ") || activeVariant.variant_code || `Variant #${activeVariant.id}`
           : null;
         updatedCart.push({
           product: {
@@ -518,14 +519,19 @@ export default function ProductDetailPage({ params }) {
                 <div className="flex flex-wrap gap-2">
                   {product.variants.map((v) => {
                     const isSelected = activeVariant?.id === v.id;
-                    const vLabel = [v.size, v.color, v.material, v.style].filter(Boolean).join(" / ") || v.variant_code || `Option #${v.id}`;
-                    const vStock = Number(v.stock_quantity ?? 0);
+                    const vLabel = v.label || [v.size, v.color, v.material].filter(Boolean).join(" / ") || v.variant_code || `Option #${v.id}`;
+                    const vStock = Number(v.quantity ?? 0);
                     const vDisabled = vStock <= 0;
                     return (
                       <button
                         key={v.id}
                         type="button"
-                        onClick={() => setSelectedVariant(v)}
+                        onClick={() => {
+                          setSelectedVariant(v);
+                          const nextUrl = new URL(window.location.href);
+                          nextUrl.searchParams.set('variant', v.id);
+                          window.history.replaceState(window.history.state, '', nextUrl);
+                        }}
                         disabled={vDisabled}
                         className={`px-3 py-1.5 rounded-md text-xs font-semibold border transition-all cursor-pointer ${
                           isSelected
@@ -535,7 +541,7 @@ export default function ProductDetailPage({ params }) {
                             : "border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-slate-400 text-slate-700 dark:text-zinc-300"
                         }`}
                       >
-                        {vLabel} {v.selling_price ? `(₹${Number(v.selling_price).toLocaleString("en-IN")})` : ""}
+                        {vLabel} {v.price ? `(₹${Number(v.price).toLocaleString("en-IN")})` : ""}
                       </button>
                     );
                   })}
