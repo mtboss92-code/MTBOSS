@@ -2521,12 +2521,31 @@
   left: 0;
   z-index: 9201;
   min-width: 220px;
+  max-height: calc(100vh - var(--site-navbar-height, 65px) - var(--shop-header-height, 82px) - var(--shop-category-height, 48px) - 12px);
+  max-height: calc(100dvh - var(--site-navbar-height, 65px) - var(--shop-header-height, 82px) - var(--shop-category-height, 48px) - 12px);
   padding: 8px 0;
   background: #fff;
   border: 1px solid #dce8f3;
   border-radius: 12px;
   box-shadow: 0 14px 36px #1e322325;
-  white-space: normal
+  white-space: normal;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b8cce0 transparent
+}
+
+.store-category-dropdown::-webkit-scrollbar {
+  width: 6px
+}
+
+.store-category-dropdown::-webkit-scrollbar-thumb {
+  background: #b8cce0;
+  border-radius: 999px
+}
+
+.store-category-dropdown::-webkit-scrollbar-track {
+  background: transparent
 }
 
 .store-category-dropdown[hidden] {
