@@ -194,13 +194,14 @@ export function productMatchesLeaf(product, leafLabel, parentLabel) {
 export function resolveDirectNavItem(label, categories = [], products = []) {
   const exactCategory = findCategoryByLabel(label, categories);
   if (exactCategory) {
+    if (exactCategory.show_in_navbar === false || (exactCategory.shop_visibility && exactCategory.shop_visibility !== 'navbar')) return null;
     return { label, categoryId: exactCategory.id, search: '', disabled: false };
   }
 
   const matchingProducts = products.filter((product) => productMatchesLeaf(product, label, label));
   if (matchingProducts.length) {
     const fromProduct = findCategoryByLabel(matchingProducts[0].category, categories);
-    if (fromProduct) {
+    if (fromProduct && fromProduct.show_in_navbar !== false && (!fromProduct.shop_visibility || fromProduct.shop_visibility === 'navbar')) {
       return { label, categoryId: fromProduct.id, search: '', disabled: false };
     }
   }
@@ -538,7 +539,7 @@ export function getSubcategoriesForParent(parentDefOrLabel, categories = [], pro
     parent = MAIN_NAV_DEFINITIONS.find((d) => d.id === parentDefOrLabel || namesMatch(d.label, parentDefOrLabel))
       || CATEGORY_NAV_TREE.find((t) => t.id === parentDefOrLabel || namesMatch(t.label, parentDefOrLabel));
   } else {
-    parent = parentDefOrLabel;
+    parent = { ...parentDefOrLabel, label: parentDefOrLabel.nav_label || parentDefOrLabel.name || parentDefOrLabel.label };
   }
   if (!parent) return [];
 

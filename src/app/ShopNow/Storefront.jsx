@@ -1492,7 +1492,7 @@ export default function Storefront({ categories, products, offers = [], content,
   };
 
   const handleExploreParentCategory = (parent, { noScroll = false, fromAllCategories = false } = {}) => {
-    const pLabel = typeof parent === 'object' ? parent.label || parent.name : parent;
+    const pLabel = typeof parent === 'object' ? parent.nav_label || parent.name || parent.label : parent;
     const parentDef = mainCategories.find((m) => namesMatch(m.label, pLabel) || m.id === parent?.id);
     const initialSubcategory = fromAllCategories
       ? getSubcategoriesForParent(parentDef || (typeof parent === 'object' ? parent : pLabel), categories, catalog)[0]

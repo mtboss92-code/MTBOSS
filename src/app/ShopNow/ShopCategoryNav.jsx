@@ -27,7 +27,7 @@ export default function ShopCategoryNav({
     [categories, products],
   );
   const directButtons = useMemo(
-    () => DIRECT_NAV_BUTTONS.map((label) => resolveDirectNavItem(label, categories, products)),
+    () => DIRECT_NAV_BUTTONS.map((label) => resolveDirectNavItem(label, categories, products)).filter(Boolean),
     [categories, products],
   );
   const recentArrivals = useMemo(() => {
