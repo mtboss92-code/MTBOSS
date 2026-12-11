@@ -1813,6 +1813,7 @@ export default function Storefront({ categories, products, offers = [], content,
 
         <ShopCategoryNav
           categories={categories}
+          mainCategories={mainCategories}
           products={homepageMode ? arrivals : catalog}
           activeCategory={activeCategory}
           activeSearch={search}

@@ -891,7 +891,7 @@ const COLOR_OPTIONS = [
   { value: 'gray',   label: 'Gray',    dot: '#6b7280' },
 ];
 
-const EMPTY = { name: '', emoji: '🛒', label: '', label_color: 'yellow', price_range: '', unit: '', shipping_charge: 0 };
+const EMPTY = { name: '', nav_label: '', shop_visibility: 'navbar', show_in_navbar: true, emoji: '🛒', label: '', label_color: 'yellow', price_range: '', unit: '', shipping_charge: 0 };
 
 /* ══════════════════════════════════════════════════════════════════════════
    MAIN COMPONENT
@@ -1109,7 +1109,7 @@ export default function ShopCategoriesManager({ isDarkMode }) {
   function openEdit(cat) {
     setEditCat(cat);
     setForm({
-      name: cat.name || '', emoji: cat.emoji || '🛒',
+      name: cat.name || '', nav_label: cat.nav_label || '', shop_visibility: cat.shop_visibility || (cat.show_in_navbar === false ? 'all_categories' : 'navbar'), show_in_navbar: cat.show_in_navbar !== false, emoji: cat.emoji || '🛒',
       label: cat.label || '', label_color: cat.label_color || 'yellow',
       price_range: cat.price_range || '', unit: cat.unit || '',
       shipping_charge: cat.shipping_charge || 0,
@@ -1339,6 +1339,24 @@ export default function ShopCategoriesManager({ isDarkMode }) {
                     onImageChange={setEmojiImage}
                     t={t}
                   />
+                </div>
+
+                {/* Badge Label & Colour */}
+                <div>
+                  <label style={lbl}>Shop Now Display Name</label>
+                  <input className="sc-inp" style={inp} value={form.nav_label}
+                    onChange={e => setForm(f => ({ ...f, nav_label: e.target.value }))} placeholder="Leave empty to use category name" />
+                  <small style={{ fontSize: '10px', color: t.muted, marginTop: '4px', display: 'block' }}>Example: Building Materials → Civil &amp; Interiors</small>
+                </div>
+                <div>
+                  <label style={lbl}>Show Category On</label>
+                  <select className="sc-inp" style={inp} value={form.shop_visibility}
+                    onChange={e => setForm(f => ({ ...f, shop_visibility: e.target.value, show_in_navbar: e.target.value === 'navbar' }))}>
+                    <option value="navbar">Navbar</option>
+                    <option value="all_categories">All Categories only</option>
+                    <option value="hidden">Hidden</option>
+                  </select>
+                  <small style={{ fontSize: '10px', color: t.muted, marginTop: '4px', display: 'block' }}>A category appears in only one place.</small>
                 </div>
 
                 {/* Badge Label & Colour */}
@@ -1686,6 +1704,9 @@ export default function ShopCategoriesManager({ isDarkMode }) {
                       <td style={{ padding: '10px 14px' }}>
                         <div style={{ fontWeight: 700, color: t.text }}>{cat.name}</div>
                         <div style={{ color: t.muted, fontSize: '11px', marginTop: '2px' }}>{cat.unit}</div>
+                        <div style={{ color: t.accent, fontSize: '10px', marginTop: '4px', fontWeight: 700 }}>
+                          {cat.shop_visibility === 'all_categories' ? 'All Categories' : cat.shop_visibility === 'hidden' ? 'Hidden' : 'Navbar'}
+                        </div>
                       </td>
 
                       {/* subcategories count & list */}

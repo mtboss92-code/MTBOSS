@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Menu, Search, X } from "lucide-react";
 import {
   CATEGORY_NAV_TREE,
   DIRECT_NAV_BUTTONS,
@@ -14,6 +14,7 @@ import {
 
 export default function ShopCategoryNav({
   categories = [],
+  mainCategories = [],
   products = [],
   activeCategory,
   activeSearch = "",
@@ -50,6 +51,8 @@ export default function ShopCategoryNav({
   }, [products]);
 
   const [openId, setOpenId] = useState(null);
+  const [allOpen, setAllOpen] = useState(false);
+  const [allSearch, setAllSearch] = useState('');
   const navRef = useRef(null);
   const closeTimer = useRef(null);
 
@@ -64,6 +67,52 @@ export default function ShopCategoryNav({
     clearCloseTimer();
     setOpenId(null);
   }, [clearCloseTimer]);
+
+  const allCategories = useMemo(() => {
+    const seen = new Set();
+    // The navbar can still resolve its configured/static categories while the
+    // lightweight category API response is loading. Keep the drawer useful in
+    // that state too instead of showing an empty result.
+    const fallbackCategories = parents.map((parent) => {
+      const mainCategory = mainCategories.find((item) => item.id === parent.id || normalizeName(item.label) === normalizeName(parent.label));
+      return {
+        id: parent.id,
+        name: parent.label,
+        nav_label: parent.label,
+        image: mainCategory?.image || mainCategory?.coverImage || '',
+        images: mainCategory?.images || [],
+        emoji: '•',
+        is_active: true,
+        shop_visibility: 'navbar',
+        sort_order: 0,
+      };
+    });
+    const hasCivilCategory = [...categories, ...fallbackCategories].some((category) =>
+      normalizeName(category.nav_label || category.name) === 'civil&interiors'
+    );
+    const sourceCategories = categories.length ? categories : fallbackCategories;
+    return sourceCategories
+      .filter((category) => category?.is_active !== false && category?.name)
+      .filter((category) => category.shop_visibility === 'all_categories')
+      .filter((category) => !(
+        hasCivilCategory
+        && ['building materials', 'building material'].includes(normalizeName(category.name))
+      ))
+      .map((category) => {
+        const mainCategory = mainCategories.find((item) => item.id === category.id || normalizeName(item.label) === normalizeName(category.name));
+        return {
+          ...category,
+          image: category.image || mainCategory?.image || mainCategory?.coverImage || category.images?.[0] || '',
+        };
+      })
+      .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0))
+      .filter((category) => {
+        const key = normalizeName(category.name);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return !allSearch.trim() || key.includes(normalizeName(allSearch));
+      });
+  }, [categories, mainCategories, parents, allSearch]);
 
   const openMenu = useCallback((id) => {
     clearCloseTimer();
@@ -184,11 +233,41 @@ export default function ShopCategoryNav({
           className={`store-category-all-btn${String(activeCategory) === "all" ? " is-active" : ""}`}
           onClick={() => {
             closeMenu();
-            onSelectCategory?.("all");
+            setAllOpen((value) => !value);
           }}
         >
-          Home
+          <Menu size={17} aria-hidden="true" />
+          <span>All Categories</span>
         </button>
+        {allOpen && (
+          <>
+            <button type="button" className="store-category-all-backdrop" aria-label="Close all categories" onClick={() => setAllOpen(false)} />
+            <aside className="store-all-categories-drawer" aria-label="All categories">
+              <div className="store-all-categories-header">
+                <h2>All Categories</h2>
+                <button type="button" onClick={() => setAllOpen(false)} aria-label="Close"><X size={24} /></button>
+              </div>
+              <label className="store-all-categories-search">
+                <Search size={18} aria-hidden="true" />
+                <input value={allSearch} onChange={(event) => setAllSearch(event.target.value)} placeholder="Search category" autoFocus />
+              </label>
+              <div className="store-all-categories-list">
+                {allCategories.map((category) => (
+                  <button key={category.id} type="button" onClick={() => {
+                    setAllOpen(false);
+                    setAllSearch('');
+                    onSelectCategory?.('all', { parentCategory: category.nav_label || category.name, subcategory: null, search: '', exploreParent: true });
+                  }}>
+                    {category.image ? <img src={category.image} alt="" /> : <span className="store-all-category-icon">{category.emoji || '•'}</span>}
+                    <span>{category.nav_label || category.name}</span>
+                    <ChevronDown size={16} className="store-all-category-arrow" aria-hidden="true" />
+                  </button>
+                ))}
+                {!allCategories.length && <p className="store-all-categories-empty">No categories found.</p>}
+              </div>
+            </aside>
+          </>
+        )}
         {parents.map((parent) => {
           const isOpen = openId === parent.id;
           const hasActiveChild = parent.children.some((child) => leafIsActive(child));

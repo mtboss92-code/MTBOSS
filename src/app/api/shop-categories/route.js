@@ -60,11 +60,15 @@ const ensureTable = createInitializationGuard(async () => {
     // Shop Now presentation only. It never changes the original admin
     // category/subcategory hierarchy or product assignments.
     await pool.query(`ALTER TABLE shop_categories ADD COLUMN IF NOT EXISTS shop_display_groups JSONB DEFAULT '[]'::jsonb`);
+    // Controls whether this category appears as a top-level Shop Now navbar item.
+    await pool.query(`ALTER TABLE shop_categories ADD COLUMN IF NOT EXISTS show_in_navbar BOOLEAN DEFAULT TRUE`);
+    await pool.query(`ALTER TABLE shop_categories ADD COLUMN IF NOT EXISTS nav_label VARCHAR(200) DEFAULT ''`);
+    await pool.query(`ALTER TABLE shop_categories ADD COLUMN IF NOT EXISTS shop_visibility VARCHAR(30) DEFAULT 'navbar'`);
   } catch (error) {
     console.error('ensureTable error:', error.message);
     throw error;
   }
-});
+}, 24 * 60 * 60 * 1000, 'shop-categories-schema-v2');
 
 
 const NAVBAR_PRESET_CATEGORIES = [
@@ -345,7 +349,7 @@ export async function GET(req) {
     const fields = searchParams.get('fields');
     const slim = fields === 'list' || fields === 'lite';
     const selectSql = slim
-      ? `SELECT id, name, image, emoji, emoji_image, label, label_color, price_range, unit, sort_order, is_active, shipping_charge, subcategories, shop_display_groups, types`
+      ? `SELECT id, name, image, emoji, emoji_image, label, nav_label, show_in_navbar, shop_visibility, label_color, price_range, unit, sort_order, is_active, shipping_charge, subcategories, shop_display_groups, types`
       : `SELECT *`;
 
     const result = isAdmin
@@ -392,7 +396,7 @@ export async function POST(req) {
 
     if (!requireRole(req, 'admin')) return unauthorized();
 
-    const { name, image, images, emoji, emoji_image, label, label_color, price_range, unit, types, subcategories, shop_display_groups, city_prices, shipping_charge } = body;
+    const { name, image, images, emoji, emoji_image, label, nav_label, show_in_navbar, shop_visibility, label_color, price_range, unit, types, subcategories, shop_display_groups, city_prices, shipping_charge } = body;
     if (!name) return NextResponse.json({ error: 'Name is required' }, { status: 400 });
     const normalizedCityPrices = await canonicalCityPrices(city_prices);
     if (!normalizedCityPrices) return NextResponse.json({ error: 'City prices must use active managed cities' }, { status: 400 });
@@ -407,12 +411,15 @@ export async function POST(req) {
     const result = await pool.query(
       `INSERT INTO shop_categories
          (name, image, emoji, emoji_image, label, label_color, price_range, unit, sort_order,
-          is_active, types, subcategories, shop_display_groups, city_prices, shipping_charge, images, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,TRUE,$10::jsonb,$11::jsonb,$12::jsonb,$13::jsonb,$14,$15::jsonb,NOW(),NOW())
+          is_active, show_in_navbar, nav_label, shop_visibility, types, subcategories, shop_display_groups, city_prices, shipping_charge, images, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,TRUE,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16,$17,$18::jsonb,NOW(),NOW())
        RETURNING *`,
       [
         name, coverImage, emoji || '🛒', emoji_image || null, label || '', label_color || 'yellow',
         price_range || '', unit || '', parseInt(max) + 1,
+        show_in_navbar ?? true,
+        nav_label || '',
+        shop_visibility || (show_in_navbar === false ? 'all_categories' : 'navbar'),
         JSON.stringify(Array.isArray(types) ? types : []),
         JSON.stringify(Array.isArray(subcategories) ? subcategories : []),
         JSON.stringify(Array.isArray(shop_display_groups) ? shop_display_groups : []),
@@ -437,7 +444,7 @@ export async function PUT(req) {
 
     const {
       id, name, image, images, emoji, emoji_image, label, label_color,
-      price_range, unit, is_active, types, subcategories, shop_display_groups, city_prices, shipping_charge,
+      price_range, unit, is_active, show_in_navbar, nav_label, shop_visibility, types, subcategories, shop_display_groups, city_prices, shipping_charge,
     } = await req.json();
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
     const normalizedCityPrices = await canonicalCityPrices(city_prices);
@@ -451,13 +458,15 @@ export async function PUT(req) {
     const result = await pool.query(
       `UPDATE shop_categories
        SET name=$1, image=$2, emoji=$3, emoji_image=$4, label=$5, label_color=$6,
-           price_range=$7, unit=$8, is_active=$9,
-           types=$10::jsonb, subcategories=$11::jsonb, shop_display_groups=$12::jsonb,
-           city_prices=$13::jsonb, shipping_charge=$14, images=$15::jsonb, updated_at=NOW()
-       WHERE id=$16 RETURNING *`,
+           price_range=$7, unit=$8, is_active=$9, show_in_navbar=$10, nav_label=$11, shop_visibility=$12,
+           types=$13::jsonb, subcategories=$14::jsonb, shop_display_groups=$15::jsonb,
+           city_prices=$16::jsonb, shipping_charge=$17, images=$18::jsonb, updated_at=NOW()
+       WHERE id=$19 RETURNING *`,
       [
         name, coverImage, emoji || '🛒', emoji_image || null, label || '', label_color || 'yellow',
         price_range || '', unit || '', is_active ?? true,
+        show_in_navbar ?? true, nav_label || '',
+        shop_visibility || (show_in_navbar === false ? 'all_categories' : 'navbar'),
         JSON.stringify(Array.isArray(types) ? types : []),
         JSON.stringify(Array.isArray(subcategories) ? subcategories : []),
         JSON.stringify(Array.isArray(shop_display_groups) ? shop_display_groups : []),

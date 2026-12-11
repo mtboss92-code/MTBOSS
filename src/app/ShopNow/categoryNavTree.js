@@ -15,7 +15,7 @@ export const CATEGORY_NAV_TREE = [
   },
   {
     id: 'building-materials',
-    label: 'Building Materials',
+    label: 'Civil & Interiors',
     children: [
       'Cement',
       'Iron',
@@ -74,6 +74,7 @@ export const CATEGORY_NAV_TREE = [
 
 /** Map nav leaf labels → alternate live shop_categories.name values. */
 export const CATEGORY_NAV_ALIASES = {
+  'civil & interiors': ['civil & interiors', 'civil and interiors', 'building materials', 'building material', 'civil', 'interiors'],
   'new launches': ['new launches', 'new launch', 'new arrivals', 'new arrival', 'new ariable', 'new', 'arrivals'],
   'new arrivals': ['new arrivals', 'new arrival', 'new launches', 'new launch', 'new ariable'],
   'cabinet hardware': ['cabinet hardware', 'cabinet', 'cabinets'],
@@ -216,26 +217,45 @@ export const DIRECT_NAV_BUTTONS = ['Paints'];
  * under the parent category (e.g. plumbing product named "CPVC pipes").
  */
 export function resolveCategoryNav(tree = CATEGORY_NAV_TREE, categories = [], products = []) {
-  return tree.map((parent) => {
+  const hasLiveCategories = Array.isArray(categories) && categories.length > 0;
+  const hasCivilCategory = categories.some((category) => {
+    const value = normalizeName(category?.nav_label || category?.name);
+    return value === 'civil&interiors' || value === 'civilandinteriors';
+  });
+  const resolved = tree.map((parent) => {
     const parentCategory = findCategoryByLabel(parent.label, categories);
+    // Once admin data is available, only configured/live categories may create
+    // navbar parents. The hard-coded tree is fallback data for API failures.
+    if (hasLiveCategories && !parentCategory) return null;
+    if (parentCategory?.show_in_navbar === false || (parentCategory?.shop_visibility && parentCategory.shop_visibility !== 'navbar')) return null;
+    if (hasCivilCategory && normalizeName(parentCategory?.name) === 'building materials') return null;
+    const parentAliases = CATEGORY_NAV_ALIASES[normalizeName(parent.label)] || [];
+    const relatedParentCategories = categories.filter((category) =>
+      namesMatch(category?.name, parent.label)
+      || parentAliases.some((alias) => namesMatch(category?.name, alias))
+    );
     // Parent navbar labels are fixed, but their dropdown entries are never
     // hard-coded: Admin is the sole source of subcategories and groups.
     let childrenLabels = [];
     let configuredGroups = [];
     if (parentCategory) {
-      let rawSubs = parentCategory.subcategories;
-      if (typeof rawSubs === 'string') {
-        try { rawSubs = JSON.parse(rawSubs); } catch {}
-      }
-      const hasSavedSubcategories = Array.isArray(rawSubs) && rawSubs.length > 0;
-      if (hasSavedSubcategories) {
-        rawSubs.forEach((entry) => {
-          const name = typeof entry === 'object' && entry !== null ? entry.name : entry;
-          if (name && typeof name === 'string' && !childrenLabels.some((l) => namesMatch(l, name))) {
-            childrenLabels.push(name.trim());
-          }
-        });
-      }
+      let rawSubs = [];
+      relatedParentCategories.forEach((category) => {
+        let savedSubs = category.subcategories;
+        if (typeof savedSubs === 'string') {
+          try { savedSubs = JSON.parse(savedSubs); } catch { savedSubs = []; }
+        }
+        if (Array.isArray(savedSubs)) {
+          savedSubs.forEach((entry) => {
+            const name = typeof entry === 'object' && entry !== null ? entry.name : entry;
+            if (name && typeof name === 'string' && !childrenLabels.some((l) => namesMatch(l, name))) {
+              childrenLabels.push(name.trim());
+              rawSubs.push(entry);
+            }
+          });
+        }
+      });
+      const hasSavedSubcategories = rawSubs.length > 0;
       let rawTypes = parentCategory.types;
       if (typeof rawTypes === 'string') {
         try { rawTypes = JSON.parse(rawTypes); } catch {}
@@ -284,7 +304,7 @@ export function resolveCategoryNav(tree = CATEGORY_NAV_TREE, categories = [], pr
 
     return {
       id: parent.id,
-      label: parent.label,
+      label: parentCategory?.nav_label?.trim() || parent.label,
       children: childrenLabels.map((label) => {
         const group = configuredGroups.find((entry) => namesMatch(entry.label, label));
         if (group) {
@@ -352,7 +372,40 @@ export function resolveCategoryNav(tree = CATEGORY_NAV_TREE, categories = [], pr
         };
       }),
     };
-  });
+  }).filter(Boolean);
+
+  // Categories created by admin can become first-class navbar items without
+  // requiring a code change. Existing preset parents keep their curated order.
+  const known = tree.flatMap((item) => [
+    normalizeName(item.label),
+    normalizeName(findCategoryByLabel(item.label, categories)?.name),
+    ...(CATEGORY_NAV_ALIASES[normalizeName(item.label)] || []).map(normalizeName),
+  ]);
+  const directNames = DIRECT_NAV_BUTTONS.map(normalizeName);
+  categories
+    .filter((category) => category?.is_active !== false && category?.show_in_navbar !== false && (!category.shop_visibility || category.shop_visibility === 'navbar'))
+    .filter((category) => !(hasCivilCategory && normalizeName(category.name) === 'building materials'))
+    .filter((category) => !known.some((label) => namesMatch(label, category.name)))
+    .filter((category) => !directNames.some((label) => namesMatch(label, category.name)))
+    .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0))
+    .forEach((category) => {
+      let subcategories = category.subcategories;
+      if (typeof subcategories === 'string') {
+        try { subcategories = JSON.parse(subcategories); } catch { subcategories = []; }
+      }
+      const children = Array.isArray(subcategories)
+        ? subcategories.map((entry) => typeof entry === 'object' && entry !== null ? entry.name : entry).filter(Boolean)
+        : [];
+      resolved.push({
+        id: `admin-${category.id}`,
+        label: category.nav_label?.trim() || category.name,
+        children: children.map((label) => ({
+          label: String(label), categoryId: category.id, search: '', disabled: false,
+        })),
+      });
+    });
+
+  return resolved;
 }
 
 export const MAIN_NAV_DEFINITIONS = [
@@ -366,8 +419,8 @@ export const MAIN_NAV_DEFINITIONS = [
   },
   {
     id: 'building-materials',
-    name: 'Building Materials',
-    label: 'Building Materials',
+    name: 'Civil & Interiors',
+    label: 'Civil & Interiors',
     description: 'Cement, TMT Steel, Bricks, Sand, Blocks, Tiles, Waterproofing',
     coverImage: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&q=80',
     tone: 'sand',
@@ -424,7 +477,10 @@ export const MAIN_NAV_DEFINITIONS = [
 ];
 
 export function getMainCategories(categories = [], products = []) {
-  return MAIN_NAV_DEFINITIONS.map((def) => {
+  return MAIN_NAV_DEFINITIONS.filter((def) => {
+    const dbCat = findCategoryByLabel(def.label, categories);
+    return !dbCat || (dbCat.show_in_navbar !== false && (!dbCat.shop_visibility || dbCat.shop_visibility === 'navbar'));
+  }).map((def) => {
     const parentInTree = CATEGORY_NAV_TREE.find((t) => t.id === def.id || namesMatch(t.label, def.label));
     const dbCat = findCategoryByLabel(def.label, categories);
 
@@ -464,8 +520,10 @@ export function getMainCategories(categories = [], products = []) {
       }
     }
 
+    const displayLabel = dbCat?.nav_label?.trim() || def.label;
     return {
       ...def,
+      label: displayLabel,
       dbId: dbCat?.id ?? null,
       children,
       image: images[0] || def.coverImage,
@@ -485,23 +543,32 @@ export function getSubcategoriesForParent(parentDefOrLabel, categories = [], pro
   if (!parent) return [];
 
   const parentDb = findCategoryByLabel(parent.label, categories);
+  const parentAliases = CATEGORY_NAV_ALIASES[normalizeName(parent.label)] || [];
+  const relatedParentCategories = categories.filter((category) =>
+    namesMatch(category?.name, parent.label)
+    || parentAliases.some((alias) => namesMatch(category?.name, alias))
+  );
 
   let groupMembers = new Map();
   // Admin is the sole source of subcategory cards as well.
   let labels = [];
   if (parentDb) {
-    let rawSubs = parentDb.subcategories;
-    if (typeof rawSubs === 'string') {
-      try { rawSubs = JSON.parse(rawSubs); } catch {}
-    }
-    if (Array.isArray(rawSubs)) {
-      rawSubs.forEach((entry) => {
-        const name = typeof entry === 'object' && entry !== null ? entry.name : entry;
-        if (name && typeof name === 'string' && !labels.some((l) => namesMatch(l, name))) {
-          labels.push(name.trim());
-        }
-      });
-    }
+    let rawSubs = [];
+    relatedParentCategories.forEach((category) => {
+      let savedSubs = category.subcategories;
+      if (typeof savedSubs === 'string') {
+        try { savedSubs = JSON.parse(savedSubs); } catch { savedSubs = []; }
+      }
+      if (Array.isArray(savedSubs)) {
+        savedSubs.forEach((entry) => {
+          const name = typeof entry === 'object' && entry !== null ? entry.name : entry;
+          if (name && typeof name === 'string' && !labels.some((l) => namesMatch(l, name))) {
+            labels.push(name.trim());
+            rawSubs.push(entry);
+          }
+        });
+      }
+    });
 
     let rawGroups = parentDb.shop_display_groups;
     if (typeof rawGroups === 'string') {
