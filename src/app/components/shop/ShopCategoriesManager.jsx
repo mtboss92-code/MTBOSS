@@ -1330,6 +1330,28 @@ export default function ShopCategoriesManager({ isDarkMode }) {
                     onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Cement & Concrete" />
                 </div>
 
+                {/* ShopNow placement — intentionally near the category name so it is always visible */}
+                <div style={{ gridColumn: 'span 2', border: `1px solid ${t.border}`, borderRadius: '6px', padding: '14px 16px', background: t.tagBg }}>
+                  <label style={{ ...lbl, display: 'block', marginBottom: '8px', color: t.text }}>ShopNow Placement</label>
+                  <div style={{ display: 'flex', gap: '18px', flexWrap: 'wrap' }}>
+                    {[
+                      ['navbar', 'Navbar'],
+                      ['all_categories', 'All Categories'],
+                      ['hidden', 'Hidden'],
+                    ].map(([value, text]) => (
+                      <label key={value} style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: t.text, fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                        <input type="radio" name="shop-category-placement" value={value}
+                          checked={form.shop_visibility === value}
+                          onChange={() => setForm(f => ({ ...f, shop_visibility: value, show_in_navbar: value === 'navbar' }))} />
+                        {text}
+                      </label>
+                    ))}
+                  </div>
+                  <small style={{ display: 'block', marginTop: '8px', color: t.muted, fontSize: '10px' }}>
+                    Category sirf selected ShopNow location par show hogi.
+                  </small>
+                </div>
+
                 {/* Emoji */}
                 <div style={{ gridColumn: 'span 2' }}>
                   <EmojiUpload 
@@ -1348,16 +1370,7 @@ export default function ShopCategoriesManager({ isDarkMode }) {
                     onChange={e => setForm(f => ({ ...f, nav_label: e.target.value }))} placeholder="Leave empty to use category name" />
                   <small style={{ fontSize: '10px', color: t.muted, marginTop: '4px', display: 'block' }}>Example: Building Materials → Civil &amp; Interiors</small>
                 </div>
-                <div>
-                  <label style={lbl}>Show Category On</label>
-                  <select className="sc-inp" style={inp} value={form.shop_visibility}
-                    onChange={e => setForm(f => ({ ...f, shop_visibility: e.target.value, show_in_navbar: e.target.value === 'navbar' }))}>
-                    <option value="navbar">Navbar</option>
-                    <option value="all_categories">All Categories only</option>
-                    <option value="hidden">Hidden</option>
-                  </select>
-                  <small style={{ fontSize: '10px', color: t.muted, marginTop: '4px', display: 'block' }}>A category appears in only one place.</small>
-                </div>
+                <div />
 
                 {/* Badge Label & Colour */}
                 <div>
