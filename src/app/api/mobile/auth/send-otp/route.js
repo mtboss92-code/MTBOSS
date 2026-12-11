@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import {
   parseIndianPhone,
   getClientIp,
-  assertAndRecordOtpSend,
+  assertOtpSendAllowed,
+  releaseOtpSendReservation,
   sendOtp,
   isOtpDevMode,
   OTP_VALID_MINUTES,
@@ -38,19 +39,21 @@ export async function POST(req) {
     }
 
     const androidAppHash = sanitizeAndroidAppHash(
-      body?.android_app_hash ?? body?.androidAppHash ?? null,
+      body?.androidAppHash ?? body?.android_app_hash ?? null,
     );
 
     const ip = getClientIp(req);
-    const rate = await assertAndRecordOtpSend({ mobileDigits: parsed.digits, ip });
+    const rate = await assertOtpSendAllowed({ mobileDigits: parsed.digits, ip });
     if (!rate.ok) {
       return NextResponse.json({ success: false, error: rate.error }, { status: rate.status });
     }
 
+    let sendResult;
     try {
-      await sendOtp(parsed.e164, { ip, androidAppHash });
+      sendResult = await sendOtp(parsed.e164, { ip, androidAppHash });
     } catch (smsErr) {
-      console.error('[send-otp] SMS delivery failed:', smsErr.message);
+      await releaseOtpSendReservation(rate.reservationId);
+      console.error('[send-otp] provider reject (reservation released):', smsErr.message);
       return NextResponse.json(
         { success: false, error: 'Failed to send OTP. Please try again.' },
         { status: smsErr.status || 502 },
@@ -60,10 +63,13 @@ export async function POST(req) {
     const isDev = isOtpDevMode();
     return NextResponse.json({
       success: true,
-      message: isDev ? 'Development OTP delivery bypass is active.' : 'OTP sent successfully',
+      message: isDev ? 'Development OTP delivery bypass is active.' : 'OTP request accepted by provider.',
       phone: parsed.e164,
       resend_after_seconds: RESEND_COOLDOWN_SECONDS,
       valid_for_minutes: OTP_VALID_MINUTES,
+      acceptanceStatus: sendResult?.acceptanceStatus || 'REQUEST_ACCEPTED',
+      deliveryStatus: sendResult?.deliveryStatus || 'DELIVERY_PENDING',
+      requestId: sendResult?.requestId || null,
       ...(isDev ? { dev: true } : {}),
     });
   } catch (error) {

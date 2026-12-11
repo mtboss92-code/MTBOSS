@@ -50,10 +50,16 @@ describe('MSG91 OTP client', () => {
       text: async () => JSON.stringify({ type: 'success', request_id: 'abc123' }),
     }));
 
-    const { msg91SendOtp } = await loadClient();
-    const result = await msg91SendOtp('+919876543210', { otpLength: 6, otpExpiryMinutes: 5 });
+    const { msg91SendOtp, OTP_DELIVERY_STATUS } = await loadClient();
+    const result = await msg91SendOtp('+919876543210', {
+      otpLength: 6,
+      otpExpiryMinutes: 5,
+      fetchDeliveryReport: false,
+    });
     assert.equal(result.status, 'sent');
     assert.equal(result.requestId, 'abc123');
+    assert.equal(result.acceptanceStatus, OTP_DELIVERY_STATUS.REQUEST_ACCEPTED);
+    assert.equal(result.deliveryStatus, OTP_DELIVERY_STATUS.DELIVERY_PENDING);
 
     const [url, init] = globalThis.fetch.mock.calls[0].arguments;
     assert.match(String(url), /\/api\/v5\/otp\?/);
@@ -77,7 +83,112 @@ describe('MSG91 OTP client', () => {
     }));
 
     const { msg91SendOtp } = await loadClient();
-    await assert.rejects(() => msg91SendOtp('+919876543210'), /template/i);
+    await assert.rejects(
+      () => msg91SendOtp('+919876543210', { fetchDeliveryReport: false }),
+      /template/i,
+    );
+  });
+
+  it('masks mobiles and maps delivery statuses without exposing full numbers', async () => {
+    const {
+      maskMobile,
+      mapMsg91DeliveryStatus,
+      classifyDeliveryFailure,
+      OTP_DELIVERY_STATUS,
+    } = await loadClient();
+    assert.match(maskMobile('919876543210'), /\*+/);
+    assert.ok(!maskMobile('919876543210').includes('987654'));
+    assert.equal(mapMsg91DeliveryStatus('Delivered'), OTP_DELIVERY_STATUS.DELIVERED);
+    assert.equal(mapMsg91DeliveryStatus('2', 'Absent Subscriber'), OTP_DELIVERY_STATUS.DELIVERY_FAILED);
+    assert.equal(classifyDeliveryFailure('Absent Subscriber'), 'absent_subscriber');
+    assert.equal(classifyDeliveryFailure('Destination Flooding'), 'destination_flooding');
+  });
+
+  it('fetches OTP delivery report by requestId', async () => {
+    globalThis.fetch = mock.fn(async (url) => {
+      assert.match(String(url), /\/api\/v5\/report\/logs\/p\/otp/);
+      assert.match(String(url), /requestId=req-1/);
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            data: [
+              {
+                requestId: 'req-1',
+                status: 'Failed',
+                failureReason: 'Absent Subscriber',
+                statusCode: 'UNDELIV',
+                telNum: '919876543210',
+                templateID: 'test-template-id',
+                deliveryDate: '2026-04-10',
+                deliveryTime: '12:00:00',
+              },
+            ],
+          }),
+      };
+    });
+
+    const { msg91GetOtpDeliveryReport, OTP_DELIVERY_STATUS } = await loadClient();
+    const result = await msg91GetOtpDeliveryReport({ requestId: 'req-1' });
+    assert.equal(result.deliveryStatus, OTP_DELIVERY_STATUS.DELIVERY_FAILED);
+    assert.equal(result.report.failureReason, 'Absent Subscriber');
+    assert.equal(result.report.failureClass, 'absent_subscriber');
+    assert.ok(result.report.mobileMasked.includes('*'));
+    assert.ok(!String(JSON.stringify(result.report)).includes('9876543210'));
+  });
+
+  it('parses MSG91 webhook payloads into delivery reports', async () => {
+    const { parseMsg91OtpWebhookPayload, OTP_DELIVERY_STATUS } = await loadClient();
+    const parsed = parseMsg91OtpWebhookPayload({
+      requestId: 'wh-1',
+      telNum: '916397036898',
+      status: '2',
+      failureReason: 'Absent Subscriber',
+      flowID: 'tmpl',
+      deliveryTime: '2026-04-10T12:00:00.000Z',
+    });
+    assert.equal(parsed.requestId, 'wh-1');
+    assert.equal(parsed.status, OTP_DELIVERY_STATUS.DELIVERY_FAILED);
+    assert.equal(parsed.failureClass, 'absent_subscriber');
+    assert.ok(parsed.mobileMasked.includes('*'));
+  });
+
+  it('polls delivery report after send acceptance', async () => {
+    let call = 0;
+    globalThis.fetch = mock.fn(async (url) => {
+      call += 1;
+      if (String(url).includes('/api/v5/otp?')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ type: 'success', request_id: 'poll-1' }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            data: [
+              {
+                requestId: 'poll-1',
+                status: 'Delivered',
+                telNum: '919876543210',
+                templateID: 'test-template-id',
+              },
+            ],
+          }),
+      };
+    });
+
+    process.env.MSG91_REPORT_WAIT_MS = '0';
+    process.env.MSG91_REPORT_POLL_ATTEMPTS = '1';
+    const { msg91SendOtp, OTP_DELIVERY_STATUS } = await loadClient();
+    const result = await msg91SendOtp('+919876543210', { fetchDeliveryReport: true });
+    assert.equal(result.acceptanceStatus, OTP_DELIVERY_STATUS.REQUEST_ACCEPTED);
+    assert.equal(result.deliveryStatus, OTP_DELIVERY_STATUS.DELIVERED);
+    assert.ok(call >= 2);
   });
 
   it('maps invalid OTP verify responses without exposing credentials', async () => {
@@ -139,6 +250,7 @@ describe('MSG91 OTP client', () => {
       otpLength: 6,
       otpExpiryMinutes: 5,
       androidAppHash: 'AB12cd3Efgh',
+      fetchDeliveryReport: false,
     });
 
     const [, init] = globalThis.fetch.mock.calls[0].arguments;

@@ -27,7 +27,35 @@ Mobile   → POST /api/mobile/auth/send-otp | verify-otp
 | `MSG91_TEMPLATE_VARS` | No | JSON object of extra template variables if your template needs them |
 | `MSG91_ANDROID_HASH_VAR` | No | Template variable name for Android SMS Retriever hash (default `HASH`) |
 | `MSG91_RESEND_MODE` | No | `send` (default, new OTP) or `retry` (same OTP) |
+| `MSG91_REPORT_WAIT_MS` | No | Delay before polling delivery report (default `2500`) |
+| `MSG91_REPORT_POLL_ATTEMPTS` | No | Poll attempts after SendOTP accept (default `2`) |
+| `MSG91_WEBHOOK_SECRET` | No | Shared secret for OTP delivery webhook header |
 | `OTP_DEV_MODE` | No | `true` skips MSG91 and accepts fixed OTP `123456` |
+
+## Delivery tracking (API accept ≠ handset delivery)
+
+After MSG91 accepts SendOTP (`REQUEST_ACCEPTED`), the backend:
+
+1. Logs a masked mobile + `requestId` + template id (never OTP / AuthKey / full MSISDN).
+2. Polls `GET /api/v5/report/logs/p/otp?requestId=...` for `status` / `failureReason`.
+3. Stores the result in `mobile_otp_delivery_reports`.
+4. Returns `acceptanceStatus` + `deliveryStatus` on send-otp (verification is unchanged even if the report is still pending).
+
+Statuses: `REQUEST_ACCEPTED`, `DELIVERED`, `DELIVERY_FAILED`, `DELIVERY_PENDING`, `DELIVERY_UNKNOWN`.
+
+### Optional webhook
+
+MSG91 supports OTP “On Report Received” webhooks. Point them to:
+
+`POST /api/webhooks/msg91/otp-delivery`
+
+Add custom header `x-mtboss-webhook-secret: <MSG91_WEBHOOK_SECRET>` in the MSG91 webhook UI.
+
+### Diagnose recent reports (read-only)
+
+```bash
+node scripts/diagnose-msg91-otp-delivery.mjs --a 91XXXXXXXXXX --b 91YYYYYYYYYY
+```
 
 ## MSG91 dashboard checklist
 

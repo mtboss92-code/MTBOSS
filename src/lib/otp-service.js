@@ -6,7 +6,16 @@
 
 import pool from '@/lib/db';
 import { createInitializationGuard } from '@/lib/api-utils';
-import { msg91SendOtp, msg91VerifyOtp, msg91RetryOtp, sanitizeAndroidAppHash } from '@/lib/msg91-client';
+import {
+  msg91SendOtp,
+  msg91VerifyOtp,
+  msg91RetryOtp,
+  sanitizeAndroidAppHash,
+  maskMobile,
+  OTP_DELIVERY_STATUS,
+  logMsg91OtpEvent,
+} from '@/lib/msg91-client';
+import { upsertOtpDeliveryReport } from '@/lib/otp-delivery-store';
 
 /** Fixed OTP for local/dev flow testing when OTP_DEV_MODE skips MSG91. */
 export const DEV_FIXED_OTP = '123456';
@@ -99,10 +108,12 @@ export const ensureOtpRateLimitSchema = createInitializationGuard(async () => {
 }, 24 * 60 * 60 * 1000, 'otp_service_rate_schema');
 
 /**
- * Phone + IP rate limits for send/resend. Does not store OTP codes.
- * @returns {Promise<{ ok: true } | { ok: false, status: number, error: string }>}
+ * Check limits under advisory lock and insert a reservation row.
+ * On MSG91 provider failure, call releaseOtpSendReservation(reservationId)
+ * so failed sends do not permanently consume hourly quota.
+ * @returns {Promise<{ ok: true, reservationId: number | null } | { ok: false, status: number, error: string }>}
  */
-export async function assertAndRecordOtpSend({ mobileDigits, ip }) {
+export async function assertOtpSendAllowed({ mobileDigits, ip }) {
   await ensureOtpRateLimitSchema();
 
   const client = await pool.connect();
@@ -162,23 +173,44 @@ export async function assertAndRecordOtpSend({ mobileDigits, ip }) {
       }
     }
 
-    await client.query(`INSERT INTO mobile_otp_rate_limits (mobile, ip) VALUES ($1, $2)`, [
-      mobileDigits,
-      ip || null,
-    ]);
+    // Reserve immediately to block concurrent duplicate clicks for the same number.
+    const inserted = await client.query(
+      `INSERT INTO mobile_otp_rate_limits (mobile, ip) VALUES ($1, $2) RETURNING id`,
+      [mobileDigits, ip || null],
+    );
     await client.query('COMMIT');
 
     pool
       .query(`DELETE FROM mobile_otp_rate_limits WHERE requested_at < NOW() - INTERVAL '2 hours'`)
       .catch(() => {});
 
-    return { ok: true };
+    return { ok: true, reservationId: inserted.rows[0]?.id ?? null };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
   }
+}
+
+/**
+ * Undo a reservation when MSG91 rejects / fails the send.
+ */
+export async function releaseOtpSendReservation(reservationId) {
+  if (!reservationId) return;
+  await pool.query(`DELETE FROM mobile_otp_rate_limits WHERE id = $1`, [reservationId]).catch(() => {});
+}
+
+/**
+ * Back-compat helper used by older call sites.
+ */
+export async function assertAndRecordOtpSend({ mobileDigits, ip }) {
+  return assertOtpSendAllowed({ mobileDigits, ip });
+}
+
+/** @deprecated Prefer reservation via assertOtpSendAllowed (already inserts). */
+export async function recordOtpSend() {
+  // no-op: reservation is created in assertOtpSendAllowed
 }
 
 /**
@@ -232,29 +264,63 @@ export async function assertAndRecordOtpVerifyAttempt({ mobileDigits, ip }) {
   return { ok: true };
 }
 
+async function persistSendDelivery(result) {
+  if (!result?.requestId) return;
+  try {
+    await upsertOtpDeliveryReport({
+      requestId: result.requestId,
+      mobileMasked: maskMobile(result.to),
+      templateId: result.templateId || null,
+      acceptanceStatus: result.acceptanceStatus || OTP_DELIVERY_STATUS.REQUEST_ACCEPTED,
+      deliveryStatus: result.deliveryStatus || OTP_DELIVERY_STATUS.DELIVERY_PENDING,
+      failureReason: result.failureReason || result.report?.failureReason || null,
+      failureClass: result.report?.failureClass || null,
+      statusCode: result.report?.statusCode || null,
+      rawStatus: result.report?.rawStatus || null,
+      deliveredAt: result.report?.deliveredAt || null,
+      source: 'poll',
+    });
+  } catch (err) {
+    logMsg91OtpEvent('delivery_persist_error', {
+      requestId: result.requestId,
+      message: err?.message || 'persist failed',
+    });
+  }
+}
+
 /**
  * Send OTP via MSG91 (or fixed OTP in dev mode).
  * @param {string} e164Phone - e.g. +919876543210
- * @param {{ ip?: string | null, androidAppHash?: string | null }} [options]
+ * @param {{ ip?: string | null, androidAppHash?: string | null, fetchDeliveryReport?: boolean }} [options]
  */
 export async function sendOtp(e164Phone, options = {}) {
   if (isOtpDevMode()) {
     console.info('[otp-service] Development delivery bypass is active; no code was logged.');
-    return { requestId: null, status: 'dev', to: e164Phone };
+    return {
+      requestId: null,
+      status: 'dev',
+      acceptanceStatus: OTP_DELIVERY_STATUS.REQUEST_ACCEPTED,
+      deliveryStatus: OTP_DELIVERY_STATUS.DELIVERED,
+      to: e164Phone,
+    };
   }
 
   try {
-    return await msg91SendOtp(e164Phone, {
+    const result = await msg91SendOtp(e164Phone, {
       otpLength: OTP_LENGTH,
       otpExpiryMinutes: OTP_VALID_MINUTES,
       userIp: options.ip || null,
       androidAppHash: sanitizeAndroidAppHash(options.androidAppHash),
+      fetchDeliveryReport: options.fetchDeliveryReport,
     });
+    await persistSendDelivery(result);
+    return result;
   } catch (err) {
     console.error('[otp-service] send failed:', {
       message: err?.message,
       code: err?.code,
       status: err?.status,
+      mobile: maskMobile(e164Phone),
     });
     const wrapped = new Error(err?.message || 'Failed to send OTP. Please try again.');
     wrapped.status = err?.status || 502;
@@ -267,30 +333,40 @@ export async function sendOtp(e164Phone, options = {}) {
  * Resend OTP. Default: request a new OTP via SendOTP (same as previous provider resend behavior).
  * Set MSG91_RESEND_MODE=retry to reuse MSG91 Retry API (same OTP code).
  * @param {string} e164Phone
- * @param {{ ip?: string | null, androidAppHash?: string | null }} [options]
+ * @param {{ ip?: string | null, androidAppHash?: string | null, fetchDeliveryReport?: boolean }} [options]
  */
 export async function resendOtp(e164Phone, options = {}) {
   if (isOtpDevMode()) {
     console.info('[otp-service] Development delivery bypass is active; no code was logged.');
-    return { requestId: null, status: 'dev', to: e164Phone };
+    return {
+      requestId: null,
+      status: 'dev',
+      acceptanceStatus: OTP_DELIVERY_STATUS.REQUEST_ACCEPTED,
+      deliveryStatus: OTP_DELIVERY_STATUS.DELIVERED,
+      to: e164Phone,
+    };
   }
 
   const mode = String(process.env.MSG91_RESEND_MODE || 'send').trim().toLowerCase();
   try {
-    if (mode === 'retry') {
-      return await msg91RetryOtp(e164Phone);
-    }
-    return await msg91SendOtp(e164Phone, {
-      otpLength: OTP_LENGTH,
-      otpExpiryMinutes: OTP_VALID_MINUTES,
-      userIp: options.ip || null,
-      androidAppHash: sanitizeAndroidAppHash(options.androidAppHash),
-    });
+    const result =
+      mode === 'retry'
+        ? await msg91RetryOtp(e164Phone, { fetchDeliveryReport: options.fetchDeliveryReport })
+        : await msg91SendOtp(e164Phone, {
+            otpLength: OTP_LENGTH,
+            otpExpiryMinutes: OTP_VALID_MINUTES,
+            userIp: options.ip || null,
+            androidAppHash: sanitizeAndroidAppHash(options.androidAppHash),
+            fetchDeliveryReport: options.fetchDeliveryReport,
+          });
+    await persistSendDelivery(result);
+    return result;
   } catch (err) {
     console.error('[otp-service] resend failed:', {
       message: err?.message,
       code: err?.code,
       status: err?.status,
+      mobile: maskMobile(e164Phone),
     });
     const wrapped = new Error(err?.message || 'Failed to resend OTP. Please try again.');
     wrapped.status = err?.status || 502;
@@ -301,6 +377,7 @@ export async function resendOtp(e164Phone, options = {}) {
 
 /**
  * Verify OTP exclusively via MSG91 (or fixed code in dev).
+ * Delivery-report unavailability must never block verification.
  * @returns {Promise<{ ok: true } | { ok: false, status: number, error: string }>}
  */
 export async function verifyOtp(e164Phone, code) {
