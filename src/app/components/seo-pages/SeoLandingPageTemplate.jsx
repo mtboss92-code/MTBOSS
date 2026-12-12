@@ -137,7 +137,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
 const CSS = `
 .sp-root{container-type:inline-size;background:#fff;color:#0b1629;font-family:inherit;line-height:1.6}
 .sp-root *{box-sizing:border-box}
-.sp-wrap{max-width:1600px;margin:0 auto;padding:0 22px}
+.sp-wrap{max-width:none;width:100%;margin:0 auto;padding:0 24px}
 .sp-narrow{max-width:860px}
 .sp-crumbs{background:#f3f7ff;border-bottom:1px solid #dbe6fb;padding:10px 0;font-size:14px}
 .sp-crumbs a{color:#1677ff;text-decoration:none}.sp-crumbs span{margin:0 8px;color:#7b8aa5}.sp-crumbs strong{color:#0b1629;font-weight:600}
