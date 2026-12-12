@@ -61,7 +61,12 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
           {(hero.description || p.shortDescription) && <p className="sp-banner-description">{hero.description || p.shortDescription}</p>}
           <div className="sp-banner-actions">
             <a className="sp-banner-btn primary" href="#enquiry">Book an Appointment</a>
-            <a className="sp-banner-btn secondary" href="tel:+919458410866" aria-label="Call MTBOSS at +91 94584 10866"><span aria-hidden="true">☎</span> +91 94584 10866</a>
+            <a className="sp-banner-btn secondary" href="tel:+919458410866" aria-label="Call MTBOSS at +91 94584 10866">
+              <svg className="sp-banner-phone-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 3.09 5.18 2 2 0 0 1 5.08 3h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.68 2.79a2 2 0 0 1-.45 2.11L9.04 10.9a16 16 0 0 0 4.06 4.06l1.28-1.27a2 2 0 0 1 2.11-.45c.89.33 1.83.56 2.79.68A2 2 0 0 1 22 16.92z" />
+              </svg>
+              <span>+91 94584 10866</span>
+            </a>
           </div>
         </div>
       </div>
@@ -163,8 +168,8 @@ const CSS = `
 .sp-banner-description{max-width:820px;margin:0 0 22px;color:#dce9f8;font-size:clamp(14px,1.35vw,19px);line-height:1.55;text-shadow:0 1px 6px rgba(0,0,0,.3)}
 .sp-banner-badge{display:inline-flex;align-items:center;padding:7px 16px;border:1px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(15,23,42,.35);font-weight:700;color:#fff}
 .sp-banner-actions{display:flex;flex-wrap:wrap;gap:12px}.sp-banner-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 24px;border-radius:10px;font-weight:800;text-decoration:none;transition:.18s ease}
-.sp-banner-btn.primary{background:#fff;color:#0b1629;border:1px solid #fff}.sp-banner-btn.primary:hover,.sp-banner-btn.primary:focus-visible{background:#1677ff;border-color:#1677ff;color:#fff}
-.sp-banner-btn.secondary{background:#fff;border:1px solid #fff;color:#0b1629}.sp-banner-btn.secondary:hover,.sp-banner-btn.secondary:focus-visible{background:#1677ff;border-color:#1677ff;color:#fff}
+.sp-banner-btn.primary{background:#fff;color:#0b1629;border:1px solid #fff}.sp-banner-btn.primary:hover,.sp-banner-btn.primary:focus-visible,.sp-banner-btn.primary:active{background:#1677ff;border-color:#1677ff;color:#fff}
+.sp-banner-btn.secondary{background:#fff;border:1px solid #fff;color:#0b1629;gap:7px}.sp-banner-btn.secondary:hover,.sp-banner-btn.secondary:focus-visible,.sp-banner-btn.secondary:active{background:#1677ff;border-color:#1677ff;color:#fff}
 .sp-intro{background:#fff;padding:38px 0 28px;border-bottom:1px solid #e6edf9}
 .sp-intro h1{font-size:clamp(30px,4vw,48px);line-height:1.15;margin:0 0 12px;color:#0b1629;font-weight:800}
 .sp-intro .sp-badge{background:#eef5ff;border-color:#b9d3ff;color:#1677ff}
