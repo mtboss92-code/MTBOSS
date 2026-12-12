@@ -142,7 +142,7 @@ export default function SeoBlogsPage() {
   const authors = [...new Set(rows.map((r) => r.author_name || r.author).filter(Boolean))];
   const thumb = (row) => <ContentThumbnail src={row.cover_image || row.featured_image_url} alt={row.featured_image_alt || row.title || ''} />;
   const actions = (row) => <div className="content-actions" aria-label={`Actions for ${row.title}`}>
-    <a className="content-action content-action-icon content-view-action" title="View published blog" aria-label="View published blog" href={`/blog/${row.slug}`} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" /></a>
+    <a className="content-action content-action-icon content-view-action" title={row.status === 'PUBLISHED' ? 'View published blog' : 'Preview blog draft'} aria-label={row.status === 'PUBLISHED' ? 'View published blog' : 'Preview blog draft'} href={row.status === 'PUBLISHED' ? `/blog/${row.slug}` : `/seo-blog-preview/${encodeURIComponent(row.id)}`} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" /></a>
     <button className="content-action content-action-icon content-edit-action" title="Edit blog" aria-label="Edit blog" type="button" onClick={() => openBlog(row.id)}><Pencil aria-hidden="true" /></button>
     <button className="content-action content-action-icon content-copy-action" title="Duplicate blog" aria-label="Duplicate blog" type="button" onClick={() => duplicateBlog(row.id)}><Copy aria-hidden="true" /></button>
     {row.status === 'DRAFT' && <button className="content-action content-action-icon content-delete-action" title="Delete draft" aria-label="Delete draft" type="button" onClick={() => deleteDraft(row)}><Trash2 aria-hidden="true" /></button>}
