@@ -25,7 +25,7 @@ export function slugify(value = '') {
 }
 
 export function emptyHero() {
-  return { badge: '', h1: '', subtitle: '', description: '', imageUrl: DEFAULT_SEO_IMAGE, imageAlt: '', primaryCtaText: 'Get Free Quote', primaryCtaHref: '/contact', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] };
+  return { badge: '', h1: '', subtitle: '', description: '', imageUrl: DEFAULT_SEO_IMAGE, imageAlt: '', backgroundColor: '#0b1629', primaryCtaText: 'Get Free Quote', primaryCtaHref: '/contact', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] };
 }
 
 export function emptySection() {

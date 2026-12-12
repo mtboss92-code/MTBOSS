@@ -17,6 +17,17 @@ function CharCount({ value, max }) {
   return <span className="import-char-count">{String(value || '').length}/{max} chars</span>;
 }
 
+async function uploadSeoImage(file) {
+  const cloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+  if (!cloud || !preset) throw new Error('Image upload is not configured. Paste an image URL instead.');
+  const body = new FormData(); body.append('file', file); body.append('upload_preset', preset);
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: 'POST', body });
+  const data = await response.json();
+  if (!response.ok || !data.secure_url) throw new Error(data.error?.message || 'Image upload failed.');
+  return data.secure_url;
+}
+
 export default function ImportSeoPageModal({ onClose, onOpenEditor, onSaved }) {
   const [tab, setTab] = useState('upload');
   const [reviewTab, setReviewTab] = useState(0);
@@ -135,6 +146,7 @@ export default function ImportSeoPageModal({ onClose, onOpenEditor, onSaved }) {
             <label>Hero Subtitle<textarea className="seo-textarea" value={mapped.hero.subtitle || ''} onChange={(event) => setHero('subtitle', event.target.value)} /></label>
             <label>Hero Description<textarea className="seo-textarea" value={mapped.hero.description || ''} onChange={(event) => setHero('description', event.target.value)} /></label>
             <div className="seo-row"><label>Hero Image URL<input className="seo-input" value={mapped.hero.imageUrl || ''} onChange={(event) => setHero('imageUrl', event.target.value)} /></label><label>Image Alt Text<input className="seo-input" value={mapped.hero.imageAlt || ''} onChange={(event) => setHero('imageAlt', event.target.value)} /></label></div>
+            <div className="seo-row"><label>Upload Hero Image<input className="seo-input" type="file" accept="image/*" onChange={async (event) => { const image = event.target.files?.[0]; if (!image) return; try { setHero('imageUrl', await uploadSeoImage(image)); } catch (uploadError) { setError(uploadError.message); } finally { event.target.value = ''; } }} /></label><label>Hero Background Color<div className="seo-color-field"><input type="color" value={mapped.hero.backgroundColor || '#0b1629'} onChange={(event) => setHero('backgroundColor', event.target.value)} /><input className="seo-input" value={mapped.hero.backgroundColor || '#0b1629'} onChange={(event) => setHero('backgroundColor', event.target.value)} /></div></label></div>
           </>}
           {reviewTab === 2 && <div className="document-section-list">{mapped.contentSections.map((section, index) => <section key={section.id || index}><div className="document-section-title"><b>#{index + 1}</b><strong>{section.heading || 'Untitled Section'}</strong></div><div className="seo-row"><label>Section Heading<input className="seo-input" value={section.heading || ''} onChange={(event) => setField('contentSections', mapped.contentSections.map((item, itemIndex) => itemIndex === index ? { ...item, heading: event.target.value, anchorId: slugify(event.target.value) } : item))} /></label><label>Heading Level<select className="seo-select" value={section.headingLevel || 2} onChange={(event) => setField('contentSections', mapped.contentSections.map((item, itemIndex) => itemIndex === index ? { ...item, headingLevel: event.target.value } : item))}><option value="2">H2</option><option value="3">H3</option><option value="4">H4</option></select></label></div><label>Content<textarea className="seo-textarea" value={section.html || ''} onChange={(event) => setField('contentSections', mapped.contentSections.map((item, itemIndex) => itemIndex === index ? { ...item, html: event.target.value } : item))} /></label></section>)}</div>}
           {reviewTab === 3 && <div className="document-section-list">{faqs.length ? faqs.map((faq, index) => <section key={faq.id || index}><div className="document-section-title"><b>Q{index + 1}</b><strong>{faq.question || 'Untitled FAQ'}</strong></div><label>Question<input className="seo-input" value={faq.question || ''} onChange={(event) => setField('faqs', faqs.map((item, itemIndex) => itemIndex === index ? { ...item, question: event.target.value } : item))} /></label><label>Answer<textarea className="seo-textarea" value={faq.answerHtml || ''} onChange={(event) => setField('faqs', faqs.map((item, itemIndex) => itemIndex === index ? { ...item, answerHtml: event.target.value } : item))} /></label></section>) : <div className="cms-empty">No FAQ pairs were found in the document.</div>}</div>}

@@ -22,6 +22,18 @@ const TAB_ICONS = [FileSearch, ImageIcon, FileText, Wrench, Link2, Braces];
 
 const DRAFT_KEY = (id) => `mtboss-seo-page-draft-${id || 'new'}`;
 
+async function uploadSeoImage(file) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('upload_preset', process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET);
+  const cloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  if (!cloud || !process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET) throw new Error('Image upload is not configured. Paste an image URL instead.');
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: 'POST', body: form });
+  const data = await response.json();
+  if (!response.ok || !data.secure_url) throw new Error(data.error?.message || 'Image upload failed.');
+  return data.secure_url;
+}
+
 function readDraftFlag(key) {
   try { return Boolean(typeof window !== 'undefined' && localStorage.getItem(key)); } catch { return false; }
 }
@@ -241,6 +253,10 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           <div className="seo-row">
             <label>Hero Image URL<input className="seo-input" value={page.hero.imageUrl} onChange={(e) => setHero('imageUrl', e.target.value)} /></label>
             <label>Hero Image Alt<input className="seo-input" value={page.hero.imageAlt} onChange={(e) => setHero('imageAlt', e.target.value)} /></label>
+          </div>
+          <div className="seo-row">
+            <label>Upload Hero Image<input className="seo-input" type="file" accept="image/*" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; try { setHero('imageUrl', await uploadSeoImage(file)); } catch (error) { setMessage(error.message); } finally { e.target.value = ''; } }} /></label>
+            <label>Hero Background Color<div className="seo-color-field"><input type="color" value={page.hero.backgroundColor || '#0b1629'} onChange={(e) => setHero('backgroundColor', e.target.value)} /><input className="seo-input" value={page.hero.backgroundColor || '#0b1629'} onChange={(e) => setHero('backgroundColor', e.target.value)} /></div></label>
           </div>
           <div className="seo-row">
             <label>Primary Button Text<input className="seo-input" value={page.hero.primaryCtaText} onChange={(e) => setHero('primaryCtaText', e.target.value)} /></label>

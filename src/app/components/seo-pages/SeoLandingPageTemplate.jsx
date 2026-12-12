@@ -42,7 +42,6 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
   const showFreePlanningTool = enabled.freePlanningTool ?? (p.showFreePlanningTool !== false);
   const links = (Array.isArray(p.relatedLinks) ? p.relatedLinks : []).filter((l) => l && (l.title || l.href || l.slug));
   const schema = embedded ? null : resolvePageSchema(p);
-  const phone = hero.phone;
 
   return <div className="sp-root">
     {schema && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />}
@@ -54,15 +53,15 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
     <section className="sp-banner" aria-label="SEO page banner">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={bannerImage} alt={hero.imageAlt || p.featuredImageAlt || p.title || 'MTBOSS service'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_SEO_IMAGE; }} />
-      <div className="sp-banner-overlay" aria-label="SEO page actions">
+      <div className="sp-banner-overlay" style={{ '--sp-banner-color': hero.backgroundColor || '#0b1629' }} aria-label="SEO page actions">
         <div className="sp-wrap">
           {hero.badge && <span className="sp-banner-badge">{hero.badge}</span>}
           <h1>{bannerTitle}</h1>
           {hero.subtitle && <p className="sp-banner-subtitle">{hero.subtitle}</p>}
           {(hero.description || p.shortDescription) && <p className="sp-banner-description">{hero.description || p.shortDescription}</p>}
           <div className="sp-banner-actions">
-            <SmartLink className="sp-banner-btn primary" href="/contact">Contact Us</SmartLink>
-            <a className="sp-banner-btn secondary" href={phone ? `tel:${String(phone).replace(/[^+\d]/g, '')}` : '/contact'}>Call Now{phone ? `: ${phone}` : ''}</a>
+            <a className="sp-banner-btn primary" href="#enquiry">Book an Appointment</a>
+            <a className="sp-banner-btn secondary" href="tel:+919458410866" aria-label="Call MTBOSS at +91 94584 10866"><span aria-hidden="true">☎</span> +91 94584 10866</a>
           </div>
         </div>
       </div>
@@ -94,7 +93,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
         })}
       </article>
       <aside className="sp-aside">
-        <div className="sp-appointment"><div className="sp-toc-card">
+        <div id="enquiry" className="sp-appointment"><div className="sp-toc-card">
           <h2>Book an Appointment</h2>
           <LandingEnquiry landingPage={`${p.title || p.pageTitle || 'SEO page'} | /landing/${p.slug || 'seo-landing-page'}`} />
         </div></div>
@@ -138,7 +137,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
 const CSS = `
 .sp-root{container-type:inline-size;background:#fff;color:#0b1629;font-family:inherit;line-height:1.6}
 .sp-root *{box-sizing:border-box}
-.sp-wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.sp-wrap{max-width:1600px;margin:0 auto;padding:0 22px}
 .sp-narrow{max-width:860px}
 .sp-crumbs{background:#f3f7ff;border-bottom:1px solid #dbe6fb;padding:10px 0;font-size:14px}
 .sp-crumbs a{color:#1677ff;text-decoration:none}.sp-crumbs span{margin:0 8px;color:#7b8aa5}.sp-crumbs strong{color:#0b1629;font-weight:600}
@@ -157,15 +156,15 @@ const CSS = `
 .sp-hero-img img{width:100%;max-height:380px;object-fit:cover;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:block}
 .sp-banner{position:relative;width:100%;overflow:hidden;background:#eef2f7}
 .sp-banner img{display:block;width:100%;height:clamp(300px,38vw,520px);object-fit:cover;object-position:center}
-.sp-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,20,38,.82),rgba(5,20,38,.42) 52%,rgba(5,20,38,.1));pointer-events:none}
-.sp-banner-overlay{position:absolute;z-index:1;inset:0;display:flex;align-items:center;color:#fff}
-.sp-banner-overlay h1{max-width:850px;margin:14px 0 14px;font-size:clamp(30px,4.2vw,62px);line-height:1.1;font-weight:800;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.sp-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--sp-banner-color,#0b1629) 88%,transparent),color-mix(in srgb,var(--sp-banner-color,#0b1629) 48%,transparent) 52%,rgba(5,20,38,.1));pointer-events:none}
+.sp-banner-overlay{position:absolute;z-index:1;inset:0;display:flex;align-items:center;color:#fff;transform:translateY(-18px)}.sp-banner-overlay .sp-wrap{width:100%}
+.sp-banner-overlay h1{max-width:none;margin:14px 0 14px;font-size:clamp(22px,3.15vw,52px);line-height:1.1;font-weight:800;white-space:nowrap;text-shadow:0 2px 12px rgba(0,0,0,.35)}
 .sp-banner-subtitle{max-width:820px;margin:0 0 8px;color:#f0f6ff;font-size:clamp(16px,2vw,25px);line-height:1.35;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.3)}
 .sp-banner-description{max-width:820px;margin:0 0 22px;color:#dce9f8;font-size:clamp(14px,1.35vw,19px);line-height:1.55;text-shadow:0 1px 6px rgba(0,0,0,.3)}
 .sp-banner-badge{display:inline-flex;align-items:center;padding:7px 16px;border:1px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(15,23,42,.35);font-weight:700;color:#fff}
 .sp-banner-actions{display:flex;flex-wrap:wrap;gap:12px}.sp-banner-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 24px;border-radius:10px;font-weight:800;text-decoration:none;transition:.18s ease}
-.sp-banner-btn.primary{background:#f1aa2e;color:#111827}.sp-banner-btn.primary:hover{background:#1677ff;color:#fff}
-.sp-banner-btn.secondary{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.55);color:#fff}.sp-banner-btn.secondary:hover{background:#1677ff;border-color:#1677ff}
+.sp-banner-btn.primary{background:#fff;color:#0b1629;border:1px solid #fff}.sp-banner-btn.primary:hover,.sp-banner-btn.primary:focus-visible{background:#1677ff;border-color:#1677ff;color:#fff}
+.sp-banner-btn.secondary{background:#fff;border:1px solid #fff;color:#0b1629}.sp-banner-btn.secondary:hover,.sp-banner-btn.secondary:focus-visible{background:#1677ff;border-color:#1677ff;color:#fff}
 .sp-intro{background:#fff;padding:38px 0 28px;border-bottom:1px solid #e6edf9}
 .sp-intro h1{font-size:clamp(30px,4vw,48px);line-height:1.15;margin:0 0 12px;color:#0b1629;font-weight:800}
 .sp-intro .sp-badge{background:#eef5ff;border-color:#b9d3ff;color:#1677ff}
@@ -174,8 +173,8 @@ const CSS = `
 .sp-stats{background:#fff;border-bottom:1px solid #e6edf9}
 .sp-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;padding-top:26px;padding-bottom:26px}
 .sp-stat{text-align:center}.sp-stat strong{display:block;font-size:30px;color:#1677ff;font-weight:800}.sp-stat span{color:#52627f;font-size:14px}
-.sp-main{padding:48px 0}
- .sp-main-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:40px;align-items:start}
+.sp-main{padding:12px 0 48px}
+ .sp-main-grid{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:44px;align-items:start}
 .sp-sec{margin-bottom:34px;scroll-margin-top:90px}
 .sp-sec.with-img{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
 .sp-sec.with-img.left .sp-sec-img{order:-1}
@@ -190,7 +189,8 @@ const CSS = `
 .sp-toc{min-height:0}
 .sp-toc-card{background:#f3f7ff;border:1px solid #dbe6fb;border-radius:14px;padding:18px}
 .sp-appointment .sp-toc-card{background:#fff;padding:16px}.sp-appointment h2{font-size:22px;border-bottom:1px solid #e1e8f2;padding-bottom:10px;margin:0 0 12px}
-.sp-appointment .max-w-sm{max-width:none}.sp-appointment form{display:grid;gap:12px}.sp-appointment form>div{gap:12px!important}.sp-appointment label{font-size:12px!important}.sp-appointment input{width:100%;min-height:48px;border:1px solid #cbd5e1;border-radius:8px;padding:12px 14px 12px 44px;font-size:13px;box-sizing:border-box}.sp-appointment select{width:100%;min-height:48px;border:1px solid #cbd5e1;border-radius:8px;padding:12px 36px 12px 14px;font-size:13px;box-sizing:border-box}.sp-appointment textarea{width:100%;min-height:110px;border:1px solid #cbd5e1;border-radius:8px;padding:14px 14px 14px 44px;font-size:13px;box-sizing:border-box;resize:vertical}.sp-appointment button{width:100%;border:1px solid #b9d3ff;border-radius:8px;padding:12px;background:#fff;color:#1677ff;font-weight:700}.sp-appointment button:hover{background:#1677ff;color:#fff}
+.sp-appointment .max-w-sm{max-width:none}.sp-appointment form{display:grid;gap:12px}.sp-appointment form>div{gap:12px!important}.sp-appointment label{font-size:12px!important}.sp-appointment input{width:100%;min-height:48px;border:1px solid #cbd5e1;border-radius:8px;padding:12px 14px 12px 44px;font-size:13px;box-sizing:border-box}.sp-appointment select{width:100%;min-height:48px;border:1px solid #cbd5e1;border-radius:8px;padding:12px 36px 12px 14px;font-size:13px;box-sizing:border-box}.sp-appointment textarea{width:100%;min-height:110px;border:1px solid #cbd5e1;border-radius:8px;padding:14px 14px 14px 44px;font-size:13px;box-sizing:border-box;resize:vertical}.sp-appointment button{width:100%;border:1px solid #b9d3ff;border-radius:8px;padding:12px;background:#fff;color:#1677ff;font-weight:700}.sp-appointment button:hover{background:#1677ff;color:#fff}.sp-appointment>div{width:100%;max-width:none}
+.sp-appointment [role="tab"]{width:auto!important;border:1px solid #cbd5e1!important;background:#fff!important;color:#0b1629!important}.sp-appointment [role="tab"][aria-selected="true"],.sp-appointment [role="tab"]:hover,.sp-appointment [role="tab"]:focus-visible{background:#1677ff!important;border-color:#1677ff!important;color:#fff!important}
 .sp-toc ol{max-height:270px;overflow:auto;padding-right:6px}.sp-toc li{background:#fff;border:1px solid #e1e8f2;border-radius:8px;padding:7px 9px;margin-bottom:6px}
 .sp-toc h2{font-size:16px;margin:0 0 10px;color:#0b1629}
 .sp-toc ol{margin:0;padding-left:18px;font-size:14px}.sp-toc li{margin-bottom:6px}.sp-toc a{color:#1677ff;text-decoration:none}.sp-toc a:hover{text-decoration:underline}
@@ -222,6 +222,7 @@ const CSS = `
  .sp-footer-grid{grid-template-columns:1fr 1fr}
  .sp-hero{padding:36px 0}
  .sp-banner img{height:clamp(260px,48vw,380px)}
+ .sp-banner-overlay h1{font-size:clamp(17px,5vw,30px)}
 }
 @container (max-width:520px){
  .sp-wrap{padding:0 14px}.sp-section-title h2,.sp-final h2{font-size:24px}.sp-sec h2{font-size:23px}

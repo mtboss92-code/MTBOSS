@@ -5,12 +5,16 @@ import React, { useState } from "react";
 import { ChevronDown, User, Mail, Phone, MessageSquare } from "lucide-react";
 
 const LandingEnquiry = ({ landingPage = "general" }) => {
+  const [enquiryType, setEnquiryType] = useState("service");
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     phone: "",
     service: "",
     message: "",
+    franchiseFormat: "",
+    city: "",
+    state: "",
   });
 
   const [error, setError] = useState("");
@@ -23,7 +27,7 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
   };
 
   const resetForm = () => {
-    setFormData({ name: "", email: "", phone: "", service: "", message: "" });
+    setFormData({ name: "", email: "", phone: "", service: "", message: "", franchiseFormat: "", city: "", state: "" });
   };
 
   const handleSubmit = async (e) => {
@@ -36,6 +40,10 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
     }
     if (!formData.phone.trim()) {
       setError("Phone number is required.");
+      return;
+    }
+    if (enquiryType === "franchise" && (!formData.franchiseFormat || !formData.city.trim() || !formData.state.trim())) {
+      setError("Franchise format, city and state are required.");
       return;
     }
 
@@ -54,10 +62,13 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
             name: formData.name,
             email: formData.email,
             phone: formData.phone,
-            service: formData.service,
+            service: enquiryType === "franchise" ? `Franchise: ${formData.franchiseFormat}` : formData.service,
+            franchiseFormat: formData.franchiseFormat,
+            preferredCity: formData.city,
+            state: formData.state,
             message: formData.message,
             landingPage: landingPage,
-            _subject: `New MTBOSS Inquiry from ${formData.name} (${landingPage})`,
+            _subject: `${enquiryType === "franchise" ? "Franchise" : "Service"} Enquiry from ${formData.name} (${landingPage})`,
           }),
         }
       );
@@ -81,12 +92,14 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
   return (
     <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 w-full max-w-sm mx-auto relative box-border overflow-visible">
       <div className="text-center mb-5">
-        <h3 className="text-xl font-bold text-gray-900">
-          Get a Free Consultation
-        </h3>
+        <h3 className="text-xl font-bold text-gray-900">{enquiryType === "franchise" ? "Become a Franchise Partner" : "Get a Free Consultation"}</h3>
         <p className="text-xs text-gray-500 mt-1">
-          Fill the form and our team will reach out within 24 hours
+          {enquiryType === "franchise" ? "Start your business journey with MTBOSS. Enquire to receive franchise details." : "Fill the form and our team will reach out within 24 hours"}
         </p>
+        <div className="flex justify-center gap-2 mt-4" role="tablist" aria-label="Enquiry type">
+          <button type="button" role="tab" aria-selected={enquiryType === "service"} onClick={() => setEnquiryType("service")} className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${enquiryType === "service" ? "bg-[var(--brand-blue)] border-[var(--brand-blue)] text-white" : "bg-white border-gray-300 text-gray-700 hover:bg-[var(--brand-blue)] hover:border-[var(--brand-blue)] hover:text-white"}`}>Service Enquiry</button>
+          <button type="button" role="tab" aria-selected={enquiryType === "franchise"} onClick={() => setEnquiryType("franchise")} className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${enquiryType === "franchise" ? "bg-[var(--brand-blue)] border-[var(--brand-blue)] text-white" : "bg-white border-gray-300 text-gray-700 hover:bg-[var(--brand-blue)] hover:border-[var(--brand-blue)] hover:text-white"}`}>Franchise Enquiry</button>
+        </div>
       </div>
 
       {error && (
@@ -118,6 +131,17 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
               />
             </div>
           </div>
+
+          {enquiryType === "franchise" ? <>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1.5">Franchise Format <RequiredAsterisk /></label>
+              <select name="franchiseFormat" value={formData.franchiseFormat} onChange={handleChange} className="w-full min-h-12 box-border px-3 py-3 text-gray-900 border border-gray-300 rounded-lg text-sm bg-white"><option value="">Select franchise format</option><option>City Franchise</option><option>District Franchise</option><option>State Franchise</option><option>Need Guidance</option></select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="block text-xs font-medium text-gray-700 mb-1.5">Preferred City <RequiredAsterisk /></label><input name="city" placeholder="Enter city" value={formData.city} onChange={handleChange} className="w-full min-h-12 box-border px-3 py-3 border border-gray-300 text-gray-900 rounded-lg text-sm" /></div>
+              <div><label className="block text-xs font-medium text-gray-700 mb-1.5">State <RequiredAsterisk /></label><input name="state" placeholder="Enter state" value={formData.state} onChange={handleChange} className="w-full min-h-12 box-border px-3 py-3 border border-gray-300 text-gray-900 rounded-lg text-sm" /></div>
+            </div>
+          </> : null}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -152,7 +176,7 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
             </div>
           </div>
 
-          <div>
+          {enquiryType === "service" && <div>
             <label className="block text-xs font-medium text-gray-700 mb-1.5">Service Needed</label>
             <div className="relative">
               <select
@@ -172,7 +196,7 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             </div>
-          </div>
+          </div>}
 
           <div>
             <label className="block text-xs font-medium text-gray-700 mb-1.5">Message</label>
@@ -192,9 +216,9 @@ const LandingEnquiry = ({ landingPage = "general" }) => {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3 bg-[var(--brand-blue)] text-black font-bold rounded-lg text-sm hover:opacity-90 active:scale-[0.98] transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full py-3 bg-white border border-gray-300 text-gray-900 font-bold rounded-lg text-sm hover:bg-[var(--brand-blue)] hover:border-[var(--brand-blue)] hover:text-white focus-visible:bg-[var(--brand-blue)] focus-visible:border-[var(--brand-blue)] focus-visible:text-white active:scale-[0.98] transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isSubmitting ? "Submitting..." : "Submit Enquiry"}
+            {isSubmitting ? "Submitting..." : enquiryType === "franchise" ? "Request Franchise Brochure" : "Submit Enquiry"}
           </button>
 
           <p className="text-[10px] text-gray-400 text-center">
