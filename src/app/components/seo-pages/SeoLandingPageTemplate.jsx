@@ -26,6 +26,7 @@ function SmartLink({ href, className, children }) {
 
 export default function SeoLandingPageTemplate({ page, embedded = false }) {
   const [openFaq, setOpenFaq] = useState(0);
+  const [activeBannerButton, setActiveBannerButton] = useState(null);
   const p = page || {};
   const hero = p.hero || {};
   const h1 = hero.h1 || p.title || 'Untitled page';
@@ -60,8 +61,8 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
           {hero.subtitle && <p className="sp-banner-subtitle">{hero.subtitle}</p>}
           {(hero.description || p.shortDescription) && <p className="sp-banner-description">{hero.description || p.shortDescription}</p>}
           <div className="sp-banner-actions">
-            <a className="sp-banner-btn primary" href="#enquiry">Book an Appointment</a>
-            <a className="sp-banner-btn secondary" href="tel:+919458410866" aria-label="Call MTBOSS at +91 94584 10866">
+            <a className={`sp-banner-btn primary${activeBannerButton === 'appointment' ? ' is-active' : ''}`} href="#enquiry" onClick={() => setActiveBannerButton('appointment')}>Book an Appointment</a>
+            <a className={`sp-banner-btn secondary${activeBannerButton === 'call' ? ' is-active' : ''}`} href="tel:+919458410866" aria-label="Call MTBOSS at +91 94584 10866" onClick={() => setActiveBannerButton('call')}>
               <svg className="sp-banner-phone-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 3.09 5.18 2 2 0 0 1 5.08 3h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.68 2.79a2 2 0 0 1-.45 2.11L9.04 10.9a16 16 0 0 0 4.06 4.06l1.28-1.27a2 2 0 0 1 2.11-.45c.89.33 1.83.56 2.79.68A2 2 0 0 1 22 16.92z" />
               </svg>
@@ -169,7 +170,7 @@ const CSS = `
 .sp-banner-badge{display:inline-flex;align-items:center;padding:7px 16px;border:1px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(15,23,42,.35);font-weight:700;color:#fff}
 .sp-banner-actions{display:flex;flex-wrap:wrap;gap:12px}.sp-banner-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 24px;border-radius:10px;font-weight:800;text-decoration:none;transition:.18s ease}
 .sp-banner-btn.primary,.sp-banner-btn.secondary{background:#fff!important;color:#0b1629!important;border:1px solid #fff!important}
-.sp-banner-btn.primary:hover,.sp-banner-btn.primary:focus,.sp-banner-btn.primary:focus-visible,.sp-banner-btn.primary:active,.sp-banner-btn.secondary:hover,.sp-banner-btn.secondary:focus,.sp-banner-btn.secondary:focus-visible,.sp-banner-btn.secondary:active{background:#1677ff!important;border-color:#1677ff!important;color:#fff!important}
+.sp-banner-btn.primary:hover,.sp-banner-btn.primary:focus-visible,.sp-banner-btn.secondary:hover,.sp-banner-btn.secondary:focus-visible,.sp-banner-btn.is-active{background:#1677ff!important;border-color:#1677ff!important;color:#fff!important}
 .sp-banner-btn.secondary{gap:7px}
 .sp-intro{background:#fff;padding:38px 0 28px;border-bottom:1px solid #e6edf9}
 .sp-intro h1{font-size:clamp(30px,4vw,48px);line-height:1.15;margin:0 0 12px;color:#0b1629;font-weight:800}
