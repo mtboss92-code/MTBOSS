@@ -142,7 +142,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
 const CSS = `
 .sp-root{container-type:inline-size;background:#fff;color:#0b1629;font-family:inherit;line-height:1.6}
 .sp-root *{box-sizing:border-box}
-.sp-wrap{max-width:none;width:100%;margin:0 auto;padding:0 24px}
+.sp-wrap{max-width:none;width:100%;margin:0 auto;padding:0 40px}
 .sp-narrow{max-width:860px}
 .sp-crumbs{background:#f3f7ff;border-bottom:1px solid #dbe6fb;padding:10px 0;font-size:14px}
 .sp-crumbs a{color:#1677ff;text-decoration:none}.sp-crumbs span{margin:0 8px;color:#7b8aa5}.sp-crumbs strong{color:#0b1629;font-weight:600}
@@ -168,8 +168,9 @@ const CSS = `
 .sp-banner-description{max-width:820px;margin:0 0 22px;color:#dce9f8;font-size:clamp(14px,1.35vw,19px);line-height:1.55;text-shadow:0 1px 6px rgba(0,0,0,.3)}
 .sp-banner-badge{display:inline-flex;align-items:center;padding:7px 16px;border:1px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(15,23,42,.35);font-weight:700;color:#fff}
 .sp-banner-actions{display:flex;flex-wrap:wrap;gap:12px}.sp-banner-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 24px;border-radius:10px;font-weight:800;text-decoration:none;transition:.18s ease}
-.sp-banner-btn.primary{background:#fff;color:#0b1629;border:1px solid #fff}.sp-banner-btn.primary:hover,.sp-banner-btn.primary:focus-visible,.sp-banner-btn.primary:active{background:#1677ff;border-color:#1677ff;color:#fff}
-.sp-banner-btn.secondary{background:#fff;border:1px solid #fff;color:#0b1629;gap:7px}.sp-banner-btn.secondary:hover,.sp-banner-btn.secondary:focus-visible,.sp-banner-btn.secondary:active{background:#1677ff;border-color:#1677ff;color:#fff}
+.sp-banner-btn.primary,.sp-banner-btn.secondary{background:#fff!important;color:#0b1629!important;border:1px solid #fff!important}
+.sp-banner-btn.primary:hover,.sp-banner-btn.primary:focus,.sp-banner-btn.primary:focus-visible,.sp-banner-btn.primary:active,.sp-banner-btn.secondary:hover,.sp-banner-btn.secondary:focus,.sp-banner-btn.secondary:focus-visible,.sp-banner-btn.secondary:active{background:#1677ff!important;border-color:#1677ff!important;color:#fff!important}
+.sp-banner-btn.secondary{gap:7px}
 .sp-intro{background:#fff;padding:38px 0 28px;border-bottom:1px solid #e6edf9}
 .sp-intro h1{font-size:clamp(30px,4vw,48px);line-height:1.15;margin:0 0 12px;color:#0b1629;font-weight:800}
 .sp-intro .sp-badge{background:#eef5ff;border-color:#b9d3ff;color:#1677ff}
