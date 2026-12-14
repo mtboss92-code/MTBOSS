@@ -166,7 +166,11 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             {isDarkMode ? <Sun size={18}/> : <Moon size={18}/>}
           </button>
           {user ? (
-            <button type="button" className={styles.siteAccount} onClick={handleDashboard}>Dashboard</button>
+            <div className={styles.siteAuth}>
+              {user.role === 'admin' && <span className={styles.siteAdmin}>Admin</span>}
+              <button type="button" className={styles.siteAccount} onClick={handleDashboard}>Dashboard</button>
+              <button type="button" className={styles.siteLogout} onClick={() => void handleLogout()}>Logout</button>
+            </div>
           ) : (
             <Link href="/login" className={styles.siteAccount}>Sign In</Link>
           )}
@@ -186,16 +190,12 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
         </div>
         <div className={styles.search} onFocus={close}><GlobalSearch key={inShop ? "shop" : "site"} inShop={inShop} user={user} isDarkMode={isDarkMode}/></div>
         <div className={styles.account}>
-          {user ? <button aria-expanded={panel === "account"} onClick={() => toggle("account")}><UserRound size={18}/><span>Account</span></button>
-            : <Link href="/login"><UserRound size={18}/>{loading ? "Account" : "Sign In"}</Link>}
-          {panel === "account" && user && <div className={styles.popup}>
-            <Link href={profile} onClick={close}>Profile</Link>
-            <Link href="/wallet" onClick={close}>Wallet</Link>
-            <Link href={dashboard} onClick={close}>Dashboard</Link>
-            {["admin","vendor"].includes(role) && <Link href={role === "admin" ? "/dashboard?tab=shop-products" : "/vendor/dashboard?tab=products"} onClick={close}>Add Product</Link>}
-            <Link href={orders} onClick={close}>Orders</Link>
-            <button onClick={() => { close(); void handleLogout(); }}>Logout</button>
-          </div>}
+          {user ? <div className={styles.shopAuth}>
+              {user.role === 'admin' && <span className={styles.shopAdmin}>Admin</span>}
+              <Link href={dashboard} onClick={close}>Dashboard</Link>
+              <button onClick={() => { close(); void handleLogout(); }}>Logout</button>
+            </div>
+            : <Link href="/login"><UserRound size={18}/>Sign In</Link>}
         </div>
         <div className={styles.language}>
           <button type="button" aria-expanded={panel === "language"} onClick={() => toggle("language")}>

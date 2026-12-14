@@ -10,6 +10,9 @@
 .siteShop {background:#2196e9;color:#071521 !important;border-radius:8px;font-weight:700;margin-left:8px}
 .siteSearch {width:285px;flex:none;font-family:Arial,sans-serif}
 .siteTheme,.siteAccount {display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border:1px solid #1978c3;border-radius:8px;background:transparent;color:inherit;text-decoration:none;font:600 15px Georgia,serif;white-space:nowrap}
+.siteAuth,.shopAuth {display:flex;align-items:center;gap:8px;white-space:nowrap}
+.siteAdmin,.shopAdmin {font-weight:700;color:inherit}
+.siteLogout,.shopAuth button {display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border:1px solid #1978c3;border-radius:8px;background:transparent;color:inherit;font:600 15px Georgia,serif;cursor:pointer}
 .siteTheme {border-color:var(--nav-line);padding:10px}
 .siteAccount:hover,.siteTheme:hover {background:var(--nav-hover)}
 .bar {max-width:1680px;margin:auto;padding:0 20px;min-height:65px;display:grid;grid-template-columns:auto auto minmax(220px,1fr) auto auto auto auto;gap:clamp(8px,1.3vw,24px);align-items:center}
