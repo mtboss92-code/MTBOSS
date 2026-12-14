@@ -32,6 +32,7 @@ import {
 import { useShopCatalogue, useShopSections } from "@/hooks/useShopCatalogue";
 import { mergeSelectedFacetOptions, SHOP_LIST_DEFAULT_LIMIT } from "@/lib/shop-catalogue";
 import { applyVariantToProduct, getCartLineKey } from "@/lib/shop-variants";
+import { localizeShopText, useLanguage } from "@/lib/i18n";
 
 const PRODUCTS_PER_BATCH = SHOP_LIST_DEFAULT_LIMIT;
 
@@ -303,10 +304,13 @@ function cartQuantityForProduct(cart, product) {
 
 const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd, onChangeQty, onOptions, onQuote, onBuy, selectedCity, promotions = [], shippingSettings, priority = false }) {
   const router = useRouter();
+  const { language, t } = useLanguage();
+  const productName = product.name_hi || localizeShopText(language, product.name);
   const productImage = getProductImage(product, product.category);
   const price = Number(product.price);
   const hasFixedPrice = Number.isFinite(price) && price > 0;
   const discount = discountPercent(product);
+  const discountBadge = product.offer?.display_badge || `${discount}% OFF`;
   const normalizedCity = (selectedCity || "").trim().toLowerCase();
   const cityUnavailable = Boolean(
     normalizedCity &&
@@ -340,7 +344,7 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
       }}
     >
       {(product.offer?.display_badge || discount > 0) && (
-        <span className="store-discount-badge">{product.offer?.display_badge || `${discount}% OFF`}</span>
+        <span className="store-discount-badge">{language === 'HI' ? discountBadge.replace(/OFF/gi, 'छूट') : discountBadge}</span>
       )}
       <Link
         href={detailHref}
@@ -362,25 +366,25 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
         <div className="store-card-promo-section">
           <div className="store-delivery-trust-row">
             <span className="store-trust-item">
-              <CreditCard size={11} /> Pay on Delivery
+              <CreditCard size={11} /> {t("payOnDeliveryShort")}
             </span>
           </div>
 
           {activePromos.length > 0 ? (
             activePromos.slice(0, 1).map((promo) => {
               const isFreeShipping = promo.promo_type === 'free_shipping';
-              const promoSpendText = promo.min_cart_value > 0 ? `on orders above ${formatPromoSpend(promo.min_cart_value)}` : 'on all orders';
+              const promoSpendText = promo.min_cart_value > 0 ? `${t("ordersAbove")} ${formatPromoSpend(promo.min_cart_value)}` : t("allOrders");
               return (
                 <div key={promo.id || promo.name} className="store-card-blue-promo">
                   <Truck size={12} />
-                  <span>{isFreeShipping ? 'Free Delivery' : `${promo.discount_value}% Discount`} {promoSpendText}</span>
+                  <span>{isFreeShipping ? t("freeDelivery") : `${promo.discount_value}% ${t("discount")}`} {promoSpendText}</span>
                 </div>
               );
             })
           ) : (
             <div className="store-card-blue-promo">
               <Truck size={12} />
-              <span>Free Delivery on orders above ₹500</span>
+              <span>{t("freeDeliveryAbove")}</span>
             </div>
           )}
         </div>
@@ -389,9 +393,9 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
         <Link
           href={detailHref}
           className="store-product-title"
-          title={product.name}
+          title={productName}
         >
-          <h3>{product.name}</h3>
+          <h3>{productName}</h3>
         </Link>
 
         {/* Price row (MRP strikethrough + Current Price) */}
@@ -422,7 +426,7 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
         ) : null}
 
         <div className="store-product-footer">
-          {cityUnavailable && <span className="store-stock-note store-stock-note-red">Out of stock in {selectedCity}</span>}
+          {cityUnavailable && <span className="store-stock-note store-stock-note-red">{language === 'HI' ? `${selectedCity} में स्टॉक उपलब्ध नहीं` : `Out of stock in ${selectedCity}`}</span>}
           {outOfStock && !cityUnavailable && <span className="store-stock-note store-stock-note-red">Currently out of stock</span>}
 
           <div className="store-product-actions">
@@ -432,7 +436,7 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
               disabled={!canOrder}
               onClick={() => variantCount > 1 ? onOptions(product) : onBuy(cartProduct)}
             >
-              Buy Now
+              {t("buyNow")}
             </button>
 
             {quantity ? (
@@ -461,7 +465,7 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
                 disabled={!canAdd || !canOrder}
                 onClick={(e) => variantCount > 1 ? onOptions(product, e) : onAdd(cartProduct, e)}
               >
-                {!canOrder ? 'Out of Stock' : variantCount > 1 ? `${variantCount} Options` : 'Add'}
+                {!canOrder ? t("outOfStock") : variantCount > 1 ? `${variantCount} Options` : t("add")}
               </button>
             )}
           </div>
@@ -861,6 +865,7 @@ function PriceSortPopover({ selectedPriceRanges = [], priceOptions = [], onToggl
 }
 
 export default function Storefront({ categories, products, offers = [], content, loading, cities, selectedCity, setSelectedCity, cart, onAdd, onChangeQty, onQuote, onBuy, onCheckout, activeCoupon, couponCalculation, couponOffers, onApplyCoupon, onSelectCoupon, onClearCoupon, shippingSettings, shippingQuote, promotions = [], onOpenLocationModal }) {
+  const { language, t } = useLanguage();
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [selectedParentNav, setSelectedParentNav] = useState(null);
@@ -1691,14 +1696,14 @@ export default function Storefront({ categories, products, offers = [], content,
         <main className="store-main">
           {/* Breadcrumb Navigation (3-Level Flow) */}
           <div className="store-breadcrumb">
-            <Link href="/">Home</Link>
+            <Link href="/">{t("home")}</Link>
             <span>/</span>
             {!selectedParentNav && !selectedSubNav && !searchTerm && activeCategory === "all" ? (
-              <strong>Shop materials</strong>
+              <strong>{t("shopMaterials")}</strong>
             ) : (
               <>
                 <button type="button" className="store-breadcrumb-btn" onClick={goToAllCategories}>
-                  Shop materials
+                  {t("shopMaterials")}
                 </button>
                 {selectedParentNav && (
                   <>
@@ -1750,19 +1755,19 @@ export default function Storefront({ categories, products, offers = [], content,
               <div className="store-hero-value-props" aria-label="Store highlights">
                 <div className="store-value-badge">
                   <Truck size={22} style={{ color: "var(--brand-blue, #0077c8)", flexShrink: 0 }} />
-                  <span>Site Delivery Guaranteed</span>
+                  <span>{t("siteDelivery")}</span>
                 </div>
                 <div className="store-value-badge">
                   <ShieldCheck size={22} style={{ color: "#16a34a", flexShrink: 0 }} />
-                  <span>100% Verified Suppliers</span>
+                  <span>{t("verifiedSuppliers")}</span>
                 </div>
                 <div className="store-value-badge">
                   <CheckCircle2 size={22} style={{ color: "#d97706", flexShrink: 0 }} />
-                  <span>Pay on Delivery Available</span>
+                  <span>{t("payOnDelivery")}</span>
                 </div>
                 <div className="store-value-badge">
                   <Percent size={22} style={{ color: "var(--brand-blue, #0077c8)", flexShrink: 0 }} />
-                  <span>Upto 2% Cashback on Orders</span>
+                  <span>{t("cashback")}</span>
                 </div>
               </div>
             </>
@@ -1774,10 +1779,10 @@ export default function Storefront({ categories, products, offers = [], content,
               <section className="store-section" aria-labelledby="store-categories-heading">
                 <div className="store-section-heading">
                   <div>
-                    <span className="store-section-kicker">START SHOPPING</span>
-                    <h2 id="store-categories-heading">{content.categories_heading || "Shop by category"}</h2>
+                    <span className="store-section-kicker">{language === "HI" ? "खरीदारी शुरू करें" : "START SHOPPING"}</span>
+                    <h2 id="store-categories-heading">{content.categories_heading || t("shopByCategory")}</h2>
                   </div>
-                  <span className="store-section-note">Pick a category to explore subcategories</span>
+                  <span className="store-section-note">{language === "HI" ? "उपश्रेणियां देखने के लिए श्रेणी चुनें" : "Pick a category to explore subcategories"}</span>
                 </div>
 
                 {loading ? (
@@ -1805,8 +1810,8 @@ export default function Storefront({ categories, products, offers = [], content,
                               <Icon size={37} strokeWidth={1.5} />
                             )}
                           </span>
-                          <strong>{mainCat.label.toUpperCase()}</strong>
-                          <span>Explore <ArrowRight size={13} /></span>
+                          <strong>{localizeShopText(language, mainCat.label).toUpperCase()}</strong>
+                          <span>{language === "HI" ? "देखें" : "Explore"} <ArrowRight size={13} /></span>
                         </button>
                       );
                     })}
@@ -1820,8 +1825,8 @@ export default function Storefront({ categories, products, offers = [], content,
                 <section className="store-section" aria-labelledby="store-deals-heading">
                   <div className="store-section-heading">
                     <div>
-                      <span className="store-section-kicker">CURRENT OFFERS</span>
-                      <h2 id="store-deals-heading">{content.deals_heading}</h2>
+                      <span className="store-section-kicker">{language === "HI" ? "वर्तमान ऑफर" : "CURRENT OFFERS"}</span>
+                      <h2 id="store-deals-heading">{language === "HI" ? t("dealsOnMaterials") : content.deals_heading}</h2>
                     </div>
                     <span className="store-section-note">Request today&apos;s best supplier quote</span>
                   </div>
@@ -1882,8 +1887,8 @@ export default function Storefront({ categories, products, offers = [], content,
                 <section className="store-section" aria-labelledby="store-arrivals-heading">
                   <div className="store-section-heading">
                     <div>
-                      <span className="store-section-kicker">JUST ADDED</span>
-                      <h2 id="store-arrivals-heading">{content.arrivals_heading}</h2>
+                      <span className="store-section-kicker">{language === "HI" ? "अभी जोड़े गए" : "JUST ADDED"}</span>
+                      <h2 id="store-arrivals-heading">{language === "HI" ? t("newArrivals") : content.arrivals_heading}</h2>
                     </div>
                     <span className="store-section-note">Recently added products</span>
                   </div>

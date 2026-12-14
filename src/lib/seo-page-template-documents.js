@@ -77,6 +77,52 @@ export async function createSeoPageDocxTemplate({ sample = false } = {}) {
 
     const fill = (field) => (sample && sampleMap[field]) || (DEFAULT_IMAGE_FIELDS.has(field) ? DEFAULT_SEO_IMAGE : field === 'Robots' ? 'index, follow' : '[Enter value]');
 
+    if (sample) {
+        const narrative = [
+            ['MTBOSS SEO Page Sample', true],
+            ['URL: top-interior-designer-in-meerut'],
+            ['META TITLE: Top Interior Designer in Meerut | MTBOSS'],
+            ['META DESCRIPTION: Plan beautiful, practical interiors in Meerut with MTBOSS design, construction support, transparent pricing and end-to-end execution.'],
+            ['KEYWORDS: interior designer meerut, home interior design meerut, turnkey interiors, construction services'],
+            ['BADGE: Trusted Interior Design and Construction Partner'],
+            ['H1: Top Interior Designer in Meerut'],
+            ['SUBTITLE: Beautiful, functional homes and offices designed around your taste and budget.'],
+            ['CHIPS: Experience | 10+ Years ; Coverage | Moradabad, Bareilly and Meerut ; Support | End-to-end execution'],
+            ['Why Choose MTBOSS'],
+            ['MTBOSS combines interior design, architecture and construction expertise to create spaces that look good, work well every day and stay on budget. Our team plans layouts, storage, lighting and materials around how you actually live and work.'],
+            ['Our Interior Design Services'],
+            ['Full home interiors, modular kitchens, wardrobes, living rooms, bedrooms, false ceilings, lighting, office interiors and turnkey execution.'],
+            ['Key Benefits'],
+            ['- Local design and construction knowledge'],
+            ['- Clear, itemised quotations and practical timelines'],
+            ['- 3D design previews before work begins'],
+            ['- One coordinated team from design to handover'],
+            ['Our Step-by-Step Process'],
+            ['Step 1: Consultation and site understanding'],
+            ['Step 2: Concept planning and 3D design'],
+            ['Step 3: Material selection and detailed quotation'],
+            ['Step 4: Skilled execution, quality checks and handover'],
+            ['Frequently Asked Questions'],
+            ['Q: Does MTBOSS provide complete interior design services?'],
+            ['A: Yes. We plan and execute residential and commercial interiors, including design, materials, carpentry, electrical work, ceilings and finishing.'],
+            ['Q: Which cities does MTBOSS serve?'],
+            ['A: We serve Meerut, Moradabad, Bareilly, Rampur and nearby cities, subject to project requirements.'],
+            ['Q: How can I request a consultation?'],
+            ['A: Call +91 94584 10866 or use the enquiry form on the page to share your project details.'],
+            ['SERVICES: construction, interior-design, waterproofing, pest-control'],
+            ['RELATED: /services/interior-design, /services/construction, /services/waterproofing'],
+        ];
+        const sampleDocument = new Document({
+            creator: 'MTBOSS', title: 'MTBOSS SEO Page Sample',
+            styles: { default: { document: { run: { font: 'Aptos', size: 21, color: '162033' }, paragraph: { spacing: { line: 276, after: 120 } } } } },
+            sections: [{ properties: { page: { margin: { top: 900, right: 900, bottom: 900, left: 900 } } }, children: narrative.map(([text, title]) => {
+                const isSection = title || /^(Why Choose|Our |Key Benefits|Frequently Asked Questions)/i.test(text);
+                return new Paragraph({ heading: title ? undefined : isSection ? HeadingLevel.HEADING_1 : undefined, spacing: { before: isSection ? 260 : 0, after: isSection ? 120 : 100 }, children: [new TextRun({ text, bold: Boolean(isSection), color: isSection ? '17365D' : '162033', font: isSection ? 'Aptos Display' : 'Aptos', size: title ? 34 : isSection ? 26 : 21 })] });
+            }) }],
+        });
+        return Buffer.from(await Packer.toBuffer(sampleDocument));
+    }
+
     const document = new Document({
         creator: 'MTBoss',
         title: sample ? 'MTBOSS SEO Page Sample' : 'MTBOSS SEO Page Template',

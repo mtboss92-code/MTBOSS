@@ -22,5 +22,5 @@ export default function ContentThumbnail({ src, alt = '', className = '' }) {
 
   // Remote sources are dynamic CMS data, so a native image is used with a reliable error fallback.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className={`cms-thumb ${className}`.trim()} src={failedUrl === imageUrl ? DEFAULT_SEO_IMAGE : imageUrl} alt={alt} loading="lazy" decoding="async" onError={(event) => { if (event.currentTarget.src !== DEFAULT_SEO_IMAGE) setFailedUrl(imageUrl); }} />;
+  return <img className={`cms-thumb ${className}`.trim()} src={failedUrl === imageUrl ? DEFAULT_SEO_IMAGE : imageUrl} alt={alt} loading="lazy" decoding="async" onError={() => setFailedUrl(imageUrl)} />;
 }

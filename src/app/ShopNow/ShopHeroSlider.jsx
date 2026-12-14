@@ -6,6 +6,7 @@ import Autoplay from 'embla-carousel-autoplay';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { defaultHeroImages, defaultShopHeroBanners } from '@/lib/shop-storefront-defaults';
+import { localizeShopText, useLanguage } from '@/lib/i18n';
 
 function cloudinaryHeroUrl(value) {
   const src = String(value || '').trim();
@@ -16,24 +17,32 @@ function cloudinaryHeroUrl(value) {
 }
 
 function HeroBannerCard({ banner, goToAllCategories, priority = false }) {
+  const { language, t } = useLanguage();
+  const localizedTitle = localizeShopText(language, banner.title);
+  const localizedHighlight = localizeShopText(language, banner.highlight);
+  const localizedDescription = language === 'HI'
+    ? 'सत्यापित सप्लायर से निर्माण सामग्री पाएं। कुछ ही टैप में कार्ट में जोड़ें, खरीदें या कोटेशन मांगें।'
+    : banner.description;
+  const localizedKicker = localizeShopText(language, banner.kicker);
+  const localizedButton = language === 'HI' ? t('exploreMaterials') : (banner.button_text || t('exploreMaterials'));
   const imageUrl = cloudinaryHeroUrl(banner.image_url || defaultHeroImages[0]);
   const isCustomLink = Boolean(banner.button_link && banner.button_link.trim());
 
   return (
     <div className="store-hero">
       <div className="store-hero-copy">
-        {banner.kicker && <span className="store-eyebrow">{banner.kicker}</span>}
+        {banner.kicker && <span className="store-eyebrow">{localizedKicker}</span>}
         <h1>
-          {banner.title} {banner.highlight && <em>{banner.highlight}</em>}
+          {localizedTitle} {banner.highlight && <em>{localizedHighlight}</em>}
         </h1>
-        {banner.description && <p>{banner.description}</p>}
+        {banner.description && <p>{localizedDescription}</p>}
         {isCustomLink ? (
           <Link href={banner.button_link} className="store-hero-button">
-            {banner.button_text || 'Explore materials'} <ArrowRight size={18} />
+            {localizedButton} <ArrowRight size={18} />
           </Link>
         ) : (
           <button type="button" className="store-hero-button" onClick={goToAllCategories}>
-            {banner.button_text || 'Explore materials'} <ArrowRight size={18} />
+            {localizedButton} <ArrowRight size={18} />
           </button>
         )}
       </div>
