@@ -1,7 +1,7 @@
 "use client";
 import RequiredAsterisk from '../components/shared/RequiredAsterisk';
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useSyncExternalStore } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -57,7 +57,34 @@ function useDarkMode() {
   return dark;
 }
 
-export default function CheckoutView({ productId: initialProductId }) {
+function loginForCheckout(router) {
+  const destination = window.location.pathname + window.location.search;
+  router.replace(`/login?redirect=${encodeURIComponent(destination)}`);
+}
+
+function subscribeToSession(listener) {
+  window.addEventListener("storage", listener);
+  window.addEventListener("userLoggedIn", listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener("userLoggedIn", listener);
+  };
+}
+
+function hasCheckoutSession() {
+  return Boolean(localStorage.getItem("token") || localStorage.getItem("admin-token"));
+}
+
+export default function CheckoutView(props) {
+  const router = useRouter();
+  const ready = useSyncExternalStore(subscribeToSession, hasCheckoutSession, () => null);
+  useEffect(() => {
+    if (ready === false) loginForCheckout(router);
+  }, [ready, router]);
+  return ready ? <CheckoutForm {...props} /> : <p role="status" className="p-6">Opening checkout?</p>;
+}
+
+function CheckoutForm({ productId: initialProductId }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isDark = useDarkMode();
@@ -104,6 +131,9 @@ export default function CheckoutView({ productId: initialProductId }) {
   // Form fields
   const [selectedCity, setSelectedCity] = useState("");
   const [formData, setFormData] = useState({ name: "", email: "", phone: "", address: "", message: "" });
+  const [deliveryState, setDeliveryState] = useState("");
+  const [alternatePhone, setAlternatePhone] = useState("");
+  const [accountPhone, setAccountPhone] = useState("");
   const [deliveryDate, setDeliveryDate] = useState(() => getNextDayDate());
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [activePaymentMethod, setActivePaymentMethod] = useState("COD");
@@ -146,6 +176,7 @@ export default function CheckoutView({ productId: initialProductId }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [addressSaveFailed, setAddressSaveFailed] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState(null);
 
   // Fetch promotions
@@ -193,11 +224,13 @@ export default function CheckoutView({ productId: initialProductId }) {
       const raw = localStorage.getItem("user") || localStorage.getItem("admin");
       if (raw) {
         const u = JSON.parse(raw);
+        const mobile = String(u.phone || u.mobile || "").replace(/\D/g, "").slice(-10);
+        setAccountPhone(mobile);
         setFormData((p) => ({
           ...p,
-          name: p.name || u.name || "",
-          email: p.email || u.email || "",
-          phone: p.phone || u.phone || "",
+          name: p.name || (/^User \d{4}$/.test(u.name) ? "" : u.name) || "",
+          email: p.email || (u.email?.endsWith("@otp.mtboss.local") ? "" : u.email) || "",
+          phone: p.phone || mobile,
         }));
       }
     } catch {}
@@ -223,34 +256,29 @@ export default function CheckoutView({ productId: initialProductId }) {
       if (token) {
         try {
           const r = await fetch("/api/user/addresses", { headers: { Authorization: `Bearer ${token}` } });
+          if (r.status === 401) { loginForCheckout(router); return; }
           const d = await r.json();
           if (d.success && Array.isArray(d.data)) list = d.data;
         } catch {}
       }
-      try {
-        const local = JSON.parse(localStorage.getItem("MTBOSS_saved_addresses") || "[]");
-        if (Array.isArray(local)) {
-          const existing = new Set(list.map((a) => (a.address_line || "").trim().toLowerCase()));
-          for (const item of local) {
-            if (!existing.has((item.address_line || "").trim().toLowerCase())) list.push(item);
-          }
-        }
-      } catch {}
       setSavedAddresses(list);
       if (list.length > 0) {
         const def = list.find((a) => a.is_default) || list[0];
-        setAddressMode("select");
         applyAddress(def);
       }
     };
     doLoad();
-  }, []);
+  }, [router]);
 
   const applyAddress = (addr) => {
     if (!addr) return;
+    setAddressMode(addr.state && addr.pincode && addr.recipient_name ? "select" : "new");
     setSelectedAddressId(addr.id);
-    setFormData((p) => ({ ...p, address: addr.address_line || "" }));
-    if (addr.pincode) setNewAddressPincode(addr.pincode);
+    setFormData((p) => ({ ...p, name: addr.recipient_name || p.name, address: addr.address_line || "" }));
+    setNewAddressPincode(addr.pincode || "");
+    setDeliveryState(addr.state || "");
+    setAlternatePhone(addr.alternate_phone || "");
+    setNewAddressLabel(addr.label || "Home");
     if (addr.city) {
       setSelectedCity(addr.city);
       setCityAvailable(null);
@@ -491,11 +519,15 @@ export default function CheckoutView({ productId: initialProductId }) {
       setSubmitError("Please select your delivery city.");
       return;
     }
-    if (!formData.address?.trim()) {
+    if (!deliveryState.trim() || !/^[1-9]\d{5}$/.test(newAddressPincode)) {
+      setSubmitError("Enter the delivery state and six-digit PIN code.");
+      return;
+    }
+    if (formData.address.trim().length < 5) {
       setSubmitError("Please enter your complete delivery address.");
       return;
     }
-    if (!formData.phone?.trim()) {
+    if (!/^[6-9]\d{9}$/.test(formData.phone)) {
       setSubmitError("Please enter your 10-digit phone number.");
       return;
     }
@@ -520,10 +552,12 @@ export default function CheckoutView({ productId: initialProductId }) {
       const payload = {
         order_intent: product ? "buy" : "cart",
         user_name: formData.name,
-        user_phone: formData.phone,
+        user_phone: alternatePhone || formData.phone,
         user_email: formData.email,
         delivery_date: deliveryDate || getNextDayDate(),
-        delivery_address: formData.address,
+        delivery_address: formData.address.trim(),
+        delivery_state: deliveryState.trim(),
+        delivery_pincode: newAddressPincode,
         latitude: locationCoords?.latitude || null,
         longitude: locationCoords?.longitude || null,
         message: formData.message || null,
@@ -565,15 +599,20 @@ export default function CheckoutView({ productId: initialProductId }) {
       });
 
       const d = await r.json();
+      if (r.status === 401) { loginForCheckout(router); return; }
       if (!r.ok || !d.success) throw new Error(d.error || "Failed to place order");
 
-      // Save address in background
+      // Address-book failures must not cause an already placed order to be retried.
       if (addressMode === "new" && saveAddressToProfile && formData.address?.trim()) {
         const label = newAddressLabel === "Other" ? customAddressLabel.trim() || "Other" : newAddressLabel;
-        fetch("/api/user/addresses", {
+        const saved = await fetch("/api/user/addresses", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({
+            id: selectedAddressId === "new" ? undefined : selectedAddressId,
+            recipient_name: formData.name.trim(),
+            alternate_phone: alternatePhone,
+            state: deliveryState.trim(),
             label,
             address_line: formData.address.trim(),
             city: selectedCity,
@@ -582,7 +621,8 @@ export default function CheckoutView({ productId: initialProductId }) {
             longitude: locationCoords?.longitude || null,
             is_default: makeDefaultAddress || savedAddresses.length === 0,
           }),
-        }).catch(() => {});
+        }).then(response => response.ok).catch(() => false);
+        if (!saved) setAddressSaveFailed(true);
       }
 
       // If online payment is returned from PayU, forward user to hosted payment page
@@ -672,6 +712,8 @@ export default function CheckoutView({ productId: initialProductId }) {
           <p className={`text-sm ${muted} max-w-sm mx-auto leading-relaxed`}>
             Your order has been submitted to verified suppliers. You will receive delivery updates directly.
           </p>
+
+          {addressSaveFailed && <p role="status">Your delivery address was recorded for this order. Saving it to your address book failed.</p>}
 
           {submittedOrder?.order_reference && (
             <div className={`mt-6 inline-block px-6 py-4 rounded-2xl border-2 ${isDark ? "border-[var(--brand-blue)]/50 bg-zinc-900" : "border-[var(--brand-blue)]/30 bg-blue-50"}`}>
@@ -859,6 +901,8 @@ export default function CheckoutView({ productId: initialProductId }) {
                     <input
                       type="tel"
                       required
+                      readOnly={!!accountPhone}
+                      pattern="[6-9][0-9]{9}"
                       value={formData.phone}
                       onChange={(e) => {
                         const raw = e.target.value.replace(/\D/g, "").slice(0, 10);
@@ -868,11 +912,14 @@ export default function CheckoutView({ productId: initialProductId }) {
                       className={inpClass}
                     />
                   </div>
-                  <div className="sm:col-span-2">
-                    <label className={`block text-[10px] font-black uppercase tracking-wider mb-1.5 ${muted}`}>Email Address <RequiredAsterisk /></label>
+                  <label className="text-sm">Alternate delivery mobile (optional)
+                    <input type="tel" maxLength={10} pattern="[6-9][0-9]{9}" value={alternatePhone}
+                      onChange={(e) => setAlternatePhone(e.target.value.replace(/\D/g, ""))} className={inpClass} />
+                  </label>
+                  <div>
+                    <label className={`block text-[10px] font-black uppercase tracking-wider mb-1.5 ${muted}`}>Email Address (optional)</label>
                     <input
                       type="email"
-                      required
                       value={formData.email}
                       onChange={(e) => setFormData((p) => ({ ...p, email: e.target.value }))}
                       placeholder="name@email.com"
@@ -896,6 +943,10 @@ export default function CheckoutView({ productId: initialProductId }) {
                         if (addressMode === "select") {
                           setAddressMode("new");
                           setSelectedAddressId("new");
+                          setDeliveryState("");
+                          setNewAddressPincode("");
+                          setAlternatePhone("");
+                          setLocationCoords(null);
                           setFormData((p) => ({ ...p, address: "" }));
                         } else {
                           setAddressMode("select");
@@ -909,8 +960,19 @@ export default function CheckoutView({ productId: initialProductId }) {
                   )}
                 </div>
 
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <label className="text-sm">State <RequiredAsterisk />
+                    <input value={deliveryState} required maxLength={100} autoComplete="address-level1"
+                      onChange={(e) => setDeliveryState(e.target.value)} className={inpClass} />
+                  </label>
+                  <label className="text-sm">PIN code <RequiredAsterisk />
+                    <input value={newAddressPincode} required inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} autoComplete="postal-code"
+                      onChange={(e) => setNewAddressPincode(e.target.value.replace(/\D/g, ""))} className={inpClass} />
+                  </label>
+                </div>
                 {addressMode === "select" && savedAddresses.length > 0 ? (
                   <div className="space-y-3">
+                    <button type="button" className="text-sm font-bold underline" onClick={() => setAddressMode("new")}>Edit selected address</button>
                     {savedAddresses.map((addr) => {
                       const sel = selectedAddressId === addr.id;
                       return (
@@ -1280,7 +1342,8 @@ export default function CheckoutView({ productId: initialProductId }) {
                 <p className={`text-xs mt-1 leading-relaxed ${isDark ? "text-zinc-300" : "text-slate-600"}`}>
                   {formData.address}
                   {selectedCity ? `, ${selectedCity}` : ""}
-                  {newAddressPincode ? ` - ${newAddressPincode}` : ""}
+                  {deliveryState ? `, ${deliveryState}` : ""} {newAddressPincode}
+                  <br />{alternatePhone || formData.phone}
                 </p>
                 <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
                   <span>🚚</span> Expected delivery by tomorrow ({(deliveryDate || getNextDayDate()).split("-").reverse().join("-")})

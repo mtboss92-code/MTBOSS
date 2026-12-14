@@ -1,5 +1,7 @@
 "use client";
 
+import { propertyFallbackImage } from "../../data/properties";
+
 export default function PropertyCard({ property, isDarkMode }) {
   const {
     id,
@@ -32,8 +34,8 @@ export default function PropertyCard({ property, isDarkMode }) {
       {/* Image */}
       <div className="relative overflow-hidden h-52">
         <img
-          src={image || "/images/property-placeholder.jpg"}
-          alt={title}
+          src={image || propertyFallbackImage}
+          alt={image ? title : ""}
           loading="lazy"
           decoding="async"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

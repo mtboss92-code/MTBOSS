@@ -2,13 +2,12 @@
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { properties } from "../../data/properties";
+import { properties, propertyFallbackImage } from "../../data/properties";
 import EnquiryForm from "../../components/buy-sale/EnquiryForm";
 
 export default function PropertyDetailPage() {
   const { id } = useParams();
   const [dark, setDark] = useState(true);
-  const [activeImage, setActiveImage] = useState(0);
 
   const property = properties.find((p) => p.id === id);
 
@@ -43,13 +42,6 @@ export default function PropertyDetailPage() {
     );
   }
 
-  const images = [
-    property.image,
-    "/images/property-detail1.jpg",
-    "/images/property-detail2.jpg",
-    "/images/property-detail3.jpg",
-  ];
-
   const tagColors = {
     Sale: "bg-[var(--brand-blue)] text-black",
     Rent: "bg-blue-500 text-white",
@@ -80,8 +72,8 @@ export default function PropertyDetailPage() {
             {/* Main Image */}
             <div className="relative rounded-sm overflow-hidden h-72 md:h-96">
               <img
-                src={images[activeImage]}
-                alt={property.title}
+                src={property.image || propertyFallbackImage}
+                alt={property.image ? property.title : ""}
                 className="w-full h-full object-cover"
               />
               {/* Tag */}
@@ -94,19 +86,6 @@ export default function PropertyDetailPage() {
               <span className={`absolute top-4 right-4 px-3 py-1 text-[10px] font-black uppercase tracking-widest rounded-sm ${dark ? "bg-black text-[var(--brand-blue)]" : "bg-white text-zinc-800"}`}>
                 {property.type}
               </span>
-            </div>
-
-            {/* Thumbnail Row */}
-            <div className="flex gap-3">
-              {images.map((img, i) => (
-                <button
-                  key={i}
-                  onClick={() => setActiveImage(i)}
-                  className={`w-20 h-16 rounded-sm overflow-hidden border-2 transition-all ${activeImage === i ? "border-[var(--brand-blue)]" : dark ? "border-zinc-800" : "border-gray-200"}`}
-                >
-                  <img src={img} alt="" className="w-full h-full object-cover" />
-                </button>
-              ))}
             </div>
 
             {/* Title + Price */}

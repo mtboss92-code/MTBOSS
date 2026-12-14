@@ -16,7 +16,7 @@ function formatMmSs(total) {
 }
 
 /**
- * Customer sign-in: mobile OTP, then account creation when no user exists.
+ * Customer sign-in: verified mobile OTP.
  */
 export default function CustomerMobileOtpAuth({
   title = 'Sign in with mobile',
@@ -24,7 +24,7 @@ export default function CustomerMobileOtpAuth({
   onSuccess,
   compact = false,
 }) {
-  const [step, setStep] = useState('mobile'); // mobile | otp | signup
+  const [step, setStep] = useState('mobile');
   const [mobile, setMobile] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [loading, setLoading] = useState(false);
@@ -33,16 +33,6 @@ export default function CustomerMobileOtpAuth({
 
   const [validSecondsLeft, setValidSecondsLeft] = useState(OTP_VALID_SECONDS);
   const [resendSecondsLeft, setResendSecondsLeft] = useState(RESEND_COOLDOWN_SECONDS);
-
-  const [mobileSignupToken, setMobileSignupToken] = useState('');
-  const [signupForm, setSignupForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-  });
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
 
   const otpRefs = useRef([]);
 
@@ -118,14 +108,6 @@ export default function CustomerMobileOtpAuth({
       if (!res.ok || data.success === false) {
         throw new Error(data.error || 'Verification failed.');
       }
-      // Existing users must login directly. Signup only when backend explicitly says so.
-      if (data.needsSignup === true && data.mobileSignupToken) {
-        setMobileSignupToken(data.mobileSignupToken);
-        setSignupForm((p) => ({ ...p, name: p.name || '' }));
-        setStep('signup');
-        setInfo(data.message || 'Complete your profile to create an account.');
-        return;
-      }
       if (!data.accessToken && !data.token) {
         throw new Error(data.error || 'Login failed. Please try again.');
       }
@@ -133,48 +115,6 @@ export default function CustomerMobileOtpAuth({
     } catch (err) {
       setError(err.message || 'Verification failed.');
       setOtp(['', '', '', '', '', '']);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSignup = async (e) => {
-    e.preventDefault();
-    setError('');
-    setInfo('');
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!signupForm.name.trim()) return setError('Name is required.');
-    if (signupForm.email.trim() && !emailRegex.test(signupForm.email)) {
-      return setError('Enter a valid email address.');
-    }
-    if (signupForm.password.length < 6) return setError('Password must be at least 6 characters.');
-    if (signupForm.password !== signupForm.confirmPassword) {
-      return setError('Passwords do not match.');
-    }
-    if (!mobileSignupToken) {
-      return setError('OTP session expired. Please start again.');
-    }
-
-    setLoading(true);
-    try {
-      const res = await fetch('/api/auth/signup-after-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mobileSignupToken,
-          name: signupForm.name.trim(),
-          email: signupForm.email.trim().toLowerCase(),
-          password: signupForm.password,
-          phone: mobile,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || data.success === false) {
-        throw new Error(data.error || 'Signup failed.');
-      }
-      await finishLogin(data);
-    } catch (err) {
-      setError(err.message || 'Signup failed.');
     } finally {
       setLoading(false);
     }
@@ -234,12 +174,8 @@ export default function CustomerMobileOtpAuth({
       `}</style>
 
       <div>
-        <div className="cmoa-title">{step === 'signup' ? 'Create your account' : title}</div>
-        <div className="cmoa-sub">
-          {step === 'signup'
-            ? `Mobile +91 ${mobile} is verified. Fill in your details (same as registration form).`
-            : subtitle}
-        </div>
+        <div className="cmoa-title">{title}</div>
+        <div className="cmoa-sub">{subtitle}</div>
       </div>
 
       {error ? <div className="cmoa-error">{error}</div> : null}
@@ -313,74 +249,6 @@ export default function CustomerMobileOtpAuth({
         </>
       )}
 
-      {step === 'signup' && (
-        <form onSubmit={handleSignup}>
-          <div>
-            <div className="cmoa-field">
-              <label className="cmoa-label">Full name <RequiredAsterisk /></label>
-              <input
-                className="cmoa-input"
-                value={signupForm.name}
-                onChange={(e) => setSignupForm((p) => ({ ...p, name: e.target.value }))}
-                required
-              />
-            </div>
-            <div className="cmoa-field">
-              <label className="cmoa-label">Email (optional)</label>
-              <input
-                className="cmoa-input"
-                type="email"
-                value={signupForm.email}
-                onChange={(e) => setSignupForm((p) => ({ ...p, email: e.target.value }))}
-              />
-            </div>
-            <div className="cmoa-field">
-              <label className="cmoa-label">Mobile</label>
-              <input className="cmoa-input" value={mobile} readOnly disabled style={{ opacity: 0.7 }} />
-            </div>
-            <div className="cmoa-field">
-              <label className="cmoa-label">Password <RequiredAsterisk /></label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  className="cmoa-input"
-                  type={showPassword ? 'text' : 'password'}
-                  value={signupForm.password}
-                  onChange={(e) => setSignupForm((p) => ({ ...p, password: e.target.value }))}
-                  minLength={6}
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.7rem', fontWeight: 700 }}
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              </div>
-            </div>
-            <div className="cmoa-field">
-              <label className="cmoa-label">Confirm password <RequiredAsterisk /></label>
-              <input
-                className="cmoa-input"
-                type={showConfirm ? 'text' : 'password'}
-                value={signupForm.confirmPassword}
-                onChange={(e) => setSignupForm((p) => ({ ...p, confirmPassword: e.target.value }))}
-                required
-              />
-            </div>
-          </div>
-          <button type="submit" className="cmoa-btn" disabled={loading}>
-            {loading ? 'Creating account…' : 'Create account & continue'}
-          </button>
-          <button
-            type="button"
-            className="cmoa-link"
-            onClick={() => { setStep('mobile'); setMobileSignupToken(''); setError(''); }}
-          >
-            Start over with a different number
-          </button>
-        </form>
-      )}
     </div>
   );
 }

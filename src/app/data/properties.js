@@ -1,3 +1,5 @@
+export const propertyFallbackImage = "/images/banners/property.jpg";
+
 export const properties = [
   {
     id: "1",
@@ -11,7 +13,6 @@ export const properties = [
     baths: 3,
     area: 3200,
     tag: "Featured",
-    image: "/images/property1.jpg",
     description:
       "A stunning luxury villa located in the heart of Noida. Features modern architecture, spacious rooms, premium fittings, and a beautiful garden. Close to schools, hospitals, and malls.",
     highlights: [
@@ -35,7 +36,6 @@ export const properties = [
     baths: 2,
     area: 1800,
     tag: "Sale",
-    image: "/images/property2.jpg",
     description:
       "Prime commercial office space in Gurgaon business district. Ideal for IT companies, startups, and corporate offices. Floor-to-ceiling windows with city views.",
     highlights: [
@@ -59,7 +59,6 @@ export const properties = [
     baths: null,
     area: 1200,
     tag: "New",
-    image: "/images/property3.jpg",
     description:
       "Ready to build residential plot in a prime Delhi location. All utilities available. Clear title deed. Ideal for building your dream home.",
     highlights: [
@@ -83,7 +82,6 @@ export const properties = [
     baths: 2,
     area: 950,
     tag: "Sale",
-    image: "/images/property4.jpg",
     description:
       "Affordable 2BHK apartment in a well maintained society in Ghaziabad. Great for first time buyers and young families. Easy loan availability.",
     highlights: [
@@ -107,7 +105,6 @@ export const properties = [
     baths: 1,
     area: 2400,
     tag: "Featured",
-    image: "/images/property5.jpg",
     description:
       "Large commercial showroom space on main road in Noida. Perfect for automobile showrooms, furniture stores, or any retail business needing high visibility.",
     highlights: [
@@ -131,7 +128,6 @@ export const properties = [
     baths: null,
     area: 2000,
     tag: "New",
-    image: "/images/property6.jpg",
     description:
       "Agricultural and residential use farm plot in Greater Noida. Beautiful green surroundings. Ideal for weekend getaway home or investment.",
     highlights: [
@@ -155,7 +151,6 @@ export const properties = [
     baths: 2,
     area: 1450,
     tag: "Sale",
-    image: "/images/property7.jpg",
     description:
       "Spacious 3BHK independent builder floor in Faridabad. Modern interiors with premium fittings. Separate entry. Terrace rights available.",
     highlights: [
@@ -179,7 +174,6 @@ export const properties = [
     baths: 2,
     area: 1100,
     tag: "New",
-    image: "/images/property8.jpg",
     description:
       "Modern commercial office space ideal for IT companies and startups in Bulandshahr. Open floor plan with all modern amenities.",
     highlights: [

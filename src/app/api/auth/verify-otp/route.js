@@ -84,7 +84,7 @@ export async function POST(req) {
     const { response } = await issueSessionAfterOtp({
       mobileDigits: parsed.digits,
       role: roleRaw,
-      createIfMissing,
+      createIfMissing: roleRaw === 'user' || createIfMissing,
     });
     return response;
   } catch (error) {

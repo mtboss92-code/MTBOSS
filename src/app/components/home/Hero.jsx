@@ -6,7 +6,10 @@ import { CONSTRUCTION_HERO_IMAGE_URL, defaultHeroBanners } from '@/lib/hero-bann
 import HeroBannerSlide from './HeroBannerSlide';
 import styles from './Hero.module.css';
 
-const withCanonicalConstructionImage = banners => banners.map(banner => (
+const homepageSlides = banners => banners.filter(banner =>
+  ![banner.service_name, banner.label].some(name => /\bproperty\b/i.test(name || '')) &&
+  ![banner.cta_href, banner.secondary_cta_href].some(href => /^\/(property|buy-sale)(?:[/?#]|$)/i.test(href || ''))
+).map(banner => (
   banner.service_name?.trim().toLowerCase() === 'construction'
     ? { ...banner, image_url: CONSTRUCTION_HERO_IMAGE_URL, cloudinary_public_id: '' }
     : banner
@@ -14,9 +17,7 @@ const withCanonicalConstructionImage = banners => banners.map(banner => (
 
 export default function Hero({ initialBanners }) {
   const [slides, setSlides] = useState(
-    () => initialBanners && initialBanners.length > 0
-      ? withCanonicalConstructionImage(initialBanners)
-      : defaultHeroBanners
+    () => homepageSlides(initialBanners?.length ? initialBanners : defaultHeroBanners)
   );
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -31,7 +32,7 @@ export default function Hero({ initialBanners }) {
       .then(response => response.ok ? response.json() : null)
       .then(data => {
         if (data?.success && Array.isArray(data.data) && data.data.length > 0) {
-          setSlides(withCanonicalConstructionImage(data.data));
+          setSlides(homepageSlides(data.data));
         }
       }).catch(() => {});
     return () => controller.abort();

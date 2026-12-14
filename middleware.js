@@ -39,7 +39,7 @@ export function middleware(request) {
 
   // Redirect logged-in users away from auth pages
   if (request.nextUrl.pathname.startsWith('/login') || request.nextUrl.pathname.startsWith('/signup')) {
-    if (token) {
+    if (token && !request.nextUrl.searchParams.has('redirect')) {
       return NextResponse.redirect(new URL('/dashboard', request.url));
     }
   }

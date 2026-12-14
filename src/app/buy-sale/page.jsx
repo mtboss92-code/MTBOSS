@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import FilterBar from "../components/buy-sale/FilterBar";
 import PropertyGrid from "../components/buy-sale/PropertyGrid";
-import { properties } from "../data/properties";
+import { properties, propertyFallbackImage } from "../data/properties";
 
 export default function BuySalePage() {
   const [filtered, setFiltered] = useState(properties);
@@ -64,7 +64,7 @@ export default function BuySalePage() {
       {/* Hero Banner */}
       <div className={`relative py-20 px-4 text-center ${dark ? "bg-zinc-900" : "bg-zinc-800"}`}>
         <div className="absolute inset-0 opacity-10"
-          style={{ backgroundImage: "url('/images/property1.jpg')", backgroundSize: "cover", backgroundPosition: "center" }}
+          style={{ backgroundImage: `url(${propertyFallbackImage})`, backgroundSize: "cover", backgroundPosition: "center" }}
         />
         <div className="relative z-10">
           <span className="text-[var(--brand-blue)] text-[10px] font-black uppercase tracking-widest">

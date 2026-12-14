@@ -143,9 +143,6 @@ function MobileTopNavBar({ user, isDark, onToggleTheme, onOpenNavDrawer }) {
             <Link href="/login" className="mobile-btn-signin">
               Sign In
             </Link>
-            <Link href="/signup" className="mobile-btn-signup">
-              Sign Up
-            </Link>
           </>
         ) : (
           <button
@@ -1358,12 +1355,6 @@ export default function MobileStorefront({
                     >
                       Sign In
                     </Link>
-                    <Link
-                      href="/signup"
-                      className="px-5 py-2 bg-gray-100 dark:bg-zinc-800 text-[#12283F] dark:text-white text-xs font-bold rounded-xl border border-gray-200 dark:border-zinc-700"
-                    >
-                      Sign Up
-                    </Link>
                   </div>
                 </div>
               )}
@@ -1991,13 +1982,6 @@ export default function MobileStorefront({
                     >
                       Sign In
                     </Link>
-                    <Link
-                      href="/signup"
-                      onClick={() => setNavDrawerOpen(false)}
-                      className="mobile-btn-signup"
-                    >
-                      Sign Up
-                    </Link>
                   </>
                 ) : (
                   <button
@@ -2220,13 +2204,6 @@ export default function MobileStorefront({
                     className="block w-full py-2.5 text-center text-sm font-bold text-[#0284c7] border-2 border-[#0284c7] rounded-lg hover:bg-sky-50 dark:hover:bg-sky-950 transition-colors"
                   >
                     Sign In
-                  </Link>
-                  <Link
-                    href="/signup"
-                    onClick={() => setNavDrawerOpen(false)}
-                    className="block w-full py-2.5 text-center text-sm font-bold text-white bg-[#0284c7] hover:bg-[#0369a1] rounded-lg shadow-sm transition-colors"
-                  >
-                    Sign Up
                   </Link>
                 </>
               ) : (

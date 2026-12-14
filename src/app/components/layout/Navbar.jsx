@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
@@ -7,89 +7,10 @@ import GlobalSearch from "../shared/GlobalSearch";
 import { ShoppingCart } from "@/app/components/ui/icons";
 import { getDashboardPath, resolveWebAuthUser, syncWebLogout } from "@/lib/client-session";
 
-function DropdownButton({ label, children, text, textHover, dropdownBg, id }) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
-
-  const handleMouseEnter = () => {
-    if (typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-      setOpen(true);
-    }
-  };
-  const handleMouseLeave = () => {
-    if (typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-      setOpen(false);
-    }
-  };
-
-  const menuId = id || `dropdown-${label.toLowerCase().replace(/\s+/g, "-")}`;
-
-  return (
-    <div
-      ref={containerRef}
-      className="relative"
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-    >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="true"
-        aria-controls={menuId}
-        onClick={() => setOpen((prev) => !prev)}
-        className={`nav-control min-h-[44px] flex items-center gap-1 px-2 2xl:px-3 py-2 text-xs 2xl:text-sm font-medium ${text} ${textHover} transition-colors rounded-md select-none`}
-      >
-        <span>{label}</span>
-        <svg
-          className={`w-3.5 h-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-      <div
-        id={menuId}
-        role="region"
-        aria-label={`${label} menu`}
-        onClick={() => setOpen(false)}
-        className={`absolute top-full left-0 mt-1 rounded-md border shadow-lg transition-all duration-200 z-[110] ${dropdownBg} ${
-          open
-            ? "opacity-100 visible translate-y-0 pointer-events-auto"
-            : "opacity-0 invisible translate-y-1 pointer-events-none"
-        }`}
-      >
-        <div className="py-1">{children}</div>
-      </div>
-    </div>
-  );
-}
-
 export default function Navbar({ isDarkMode, toggleTheme }) {
   const router = useRouter();
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
-  const [propertyOpen, setPropertyOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -133,7 +54,6 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       setIsOpen(false);
-      setPropertyOpen(false);
     });
     return () => cancelAnimationFrame(frame);
   }, [pathname]);
@@ -147,7 +67,6 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
 
   const closeMobileMenu = () => {
     setIsOpen(false);
-    setPropertyOpen(false);
   };
 
   const handleLogout = async () => {
@@ -173,19 +92,9 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
     router.push(getDashboardPath(user?.role));
   };
 
-  const propertyDropdown = [
-    { label: "🏠 Buy Property", href: "/property/buy", sub: "Browse verified listings" },
-    { label: "💰 Sell Property", href: "/property/sell", sub: "List your property free" },
-    { label: "🔑 Rent Property", href: "/property/rent", sub: "Find rentals near you" },
-  ];
-
   const bg = isDarkMode ? "bg-black border-zinc-800" : "bg-white border-gray-100";
   const text = isDarkMode ? "text-zinc-300" : "text-zinc-600";
   const textHover = isDarkMode ? "hover:text-[var(--brand-blue)]" : "hover:text-zinc-900";
-  const dropdownBg = isDarkMode ? "bg-zinc-900 border-zinc-800" : "bg-white border-gray-100";
-  const dropdownTxt = isDarkMode
-    ? "text-zinc-400 hover:text-[var(--brand-blue)] hover:bg-zinc-800"
-    : "text-zinc-600 hover:text-zinc-900 hover:bg-gray-50";
   const isShopNowPage = pathname === "/ShopNow" || pathname.startsWith("/ShopNow/");
 
   return (
@@ -230,27 +139,6 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             >
               Professionals
             </Link>
-
-            {/* Property */}
-            <DropdownButton label="Property" text={text} textHover={textHover} dropdownBg={dropdownBg}>
-              <div className="w-60">
-                {propertyDropdown.map((item) => (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    className={`block px-4 py-3 transition-colors ${dropdownTxt}`}
-                  >
-                    <p className="text-sm font-bold">{item.label}</p>
-                    <p
-                      className={`text-[11px] mt-0.5 ${isDarkMode ? "text-zinc-600" : "text-zinc-400"
-                        }`}
-                    >
-                      {item.sub}
-                    </p>
-                  </Link>
-                ))}
-              </div>
-            </DropdownButton>
 
             <Link
               href="/Services/all"
@@ -368,12 +256,6 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
                   >
                     Sign In
                   </Link>
-                  <Link
-                    href="/signup"
-                    className="px-5 py-2 text-sm font-semibold bg-[var(--brand-blue)] text-black rounded-md hover:bg-[var(--brand-blue-dark)] transition-all duration-200"
-                  >
-                    Sign Up
-                  </Link>
                 </>
               )
             ) : null}
@@ -405,12 +287,6 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
                     }`}
                 >
                   Sign In
-                </Link>
-                <Link
-                  href="/signup"
-                  className="inline-flex whitespace-nowrap text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-1.5 bg-[#0284c7] text-white rounded hover:bg-[#0369a1] transition-all duration-200"
-                >
-                  Sign Up
                 </Link>
               </div>
             )}
@@ -528,54 +404,6 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             Professionals
           </Link>
 
-          {/* Mobile Property */}
-          <div>
-            <button
-              type="button"
-              aria-expanded={propertyOpen}
-              aria-controls="mobile-submenu-property"
-              onClick={() => setPropertyOpen(!propertyOpen)}
-              className={`w-full min-h-[44px] flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-md transition-colors ${isDarkMode
-                ? 'text-zinc-300 hover:text-[var(--brand-blue)] hover:bg-zinc-800'
-                : 'text-zinc-600 hover:text-zinc-900 hover:bg-gray-50'
-                }`}
-            >
-              <span>Property</span>
-              <svg
-                className={`w-4 h-4 transition-transform duration-200 ${propertyOpen ? 'rotate-180' : ''
-                  }`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </button>
-            {propertyOpen && (
-              <div id="mobile-submenu-property" className="ml-4 mt-1 space-y-1">
-                {propertyDropdown.map((s) => (
-                  <Link
-                    key={s.label}
-                    href={s.href}
-                    onClick={closeMobileMenu}
-                    className={`block min-h-[44px] flex items-center px-3 py-2 text-sm rounded-md transition-colors ${isDarkMode
-                      ? 'text-zinc-400 hover:text-[var(--brand-blue)] hover:bg-zinc-800'
-                      : 'text-zinc-500 hover:text-zinc-900 hover:bg-gray-50'
-                      }`}
-                  >
-                    {s.label}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-
           {[
             { label: 'Construction', href: '/Services/all' },
             { label: 'Budget Calculator', href: '/calculator' },
@@ -636,13 +464,6 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
                     }`}
                 >
                   Sign In
-                </Link>
-                <Link
-                  href="/signup"
-                  onClick={closeMobileMenu}
-                  className="block text-center px-5 py-2.5 text-sm font-semibold bg-[var(--brand-blue)] text-black rounded-md hover:bg-[var(--brand-blue-dark)] transition-all"
-                >
-                  Sign Up
                 </Link>
               </>
             )}

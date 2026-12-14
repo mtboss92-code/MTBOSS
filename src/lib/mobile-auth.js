@@ -105,18 +105,6 @@ async function findCustomerRowByMobile(mobile) {
     // Older DBs may lack entity_id / mobile_users — ignore and continue.
   }
 
-  // 3) Auto-created OTP placeholder accounts.
-  const otpEmail = `m${mobile}@otp.mtboss.local`;
-  const byEmail = await pool.query(
-    `SELECT id, email, name, phone, is_blocked
-       FROM users
-      WHERE LOWER(TRIM(email)) = LOWER(TRIM($1))
-      ORDER BY id DESC
-      LIMIT 1`,
-    [otpEmail],
-  );
-  if (byEmail.rows[0]) return byEmail.rows[0];
-
   return null;
 }
 
@@ -211,23 +199,18 @@ async function resolveCustomerByMobile(mobile, { createIfMissing = false } = {})
       };
     }
     const email = `m${mobile}@otp.mtboss.local`;
-    const emailTaken = await pool.query(`SELECT id FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) LIMIT 1`, [email]);
-    if (emailTaken.rows.length > 0) {
-      return {
-        ok: false,
-        status: 409,
-        code: 'PHONE_EMAIL_CONFLICT',
-        error: 'This mobile number could not be linked. Please contact support.',
-      };
-    }
     const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
     const inserted = await pool.query(
       `INSERT INTO users (name, email, password, phone)
        VALUES ($1, $2, $3, $4)
+       ON CONFLICT DO NOTHING
        RETURNING id, email, name, phone, is_blocked`,
       [`User ${mobile.slice(-4)}`, email, passwordHash, mobile],
     );
-    user = inserted.rows[0];
+    user = inserted.rows[0] || await findCustomerRowByMobile(mobile);
+    if (!user) {
+      return { ok: false, status: 409, code: 'PHONE_EMAIL_CONFLICT', error: 'This mobile number could not be linked. Please contact support.' };
+    }
   } else {
     // Keep phone in sync so the next OTP login hits the primary lookup.
     await healCustomerPhone(user.id, mobile);

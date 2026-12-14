@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 
 const CalculatorCTA = dynamic(() => import('../home/CalculatorCTA'), { ssr: false });
 const ShopCTA = dynamic(() => import('../home/ShopCTA'), { ssr: false });
-const PropertyCTA = dynamic(() => import('../home/PropertyCTA'), { ssr: false });
 const FranchiseCTA = dynamic(() => import('../home/FranchiseCTA'), { ssr: false });
 const AgentCTA = dynamic(() => import('../home/AgentCTA'), { ssr: false });
 const FeaturedProjects = dynamic(() => import('../home/FeaturedProjects'), { ssr: false });
@@ -14,7 +13,6 @@ const ExperienceSection = dynamic(() => import('../home/ExperienceSection'), { s
 const SECTIONS = [
   { key: 'calculator', Component: CalculatorCTA, minHeight: 430 },
   { key: 'shop', Component: ShopCTA, minHeight: 560 },
-  { key: 'property', Component: PropertyCTA, minHeight: 620 },
   { key: 'franchise', Component: FranchiseCTA, minHeight: 420 },
   { key: 'agent', Component: AgentCTA, minHeight: 540 },
   { key: 'projects', Component: FeaturedProjects, minHeight: 520 },

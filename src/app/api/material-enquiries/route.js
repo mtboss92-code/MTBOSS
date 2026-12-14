@@ -188,6 +188,21 @@ export async function POST(req) {
     if (!canonicalCity) {
       return NextResponse.json({ success: false, error: 'Select an active delivery city' }, { status: 400 });
     }
+    let deliveryAddress = cleanText(delivery_address);
+    if (orderIntent !== 'quote') {
+      if (deliveryAddress.length < 5) {
+        return NextResponse.json({ success: false, error: 'Enter the full delivery address.' }, { status: 400 });
+      }
+      // Older clients send a complete address in a single field.
+      if (body.delivery_state !== undefined || body.delivery_pincode !== undefined) {
+        const state = cleanText(body.delivery_state);
+        const pin = cleanText(body.delivery_pincode);
+        if (!state || state.length > 100 || !/^[1-9]\d{5}$/.test(pin)) {
+          return NextResponse.json({ success: false, error: 'Enter the delivery state and a six-digit PIN code.' }, { status: 400 });
+        }
+        deliveryAddress = `${deliveryAddress}, ${canonicalCity}, ${state} - ${pin}`;
+      }
+    }
     const hasLat = latitude !== undefined && latitude !== null && latitude !== '';
     const hasLng = longitude !== undefined && longitude !== null && longitude !== '';
     let lat = null;
@@ -514,7 +529,7 @@ export async function POST(req) {
           selectedVariant?.sku || null,
           JSON.stringify(selectedVariant ? { id: selectedVariant.id, sku: selectedVariant.sku, label: getVariantLabel(selectedVariant), specifications: variantSpecifications(selectedVariant), unit_price: indicativeUnitPrice, mrp: selectedVariant.mrp, image: selectedVariant.image_url || null } : {}),
           indicativeUnitPrice, cleanText(item.material_type) || null, cleanText(item.subcategory_name) || null, cleanText(item.brand_company) || null,
-          itemQuantity || null, cleanText(item.order_unit) || null, delivery_date || null, delivery_address || null, lat, lng,
+          itemQuantity || null, cleanText(item.order_unit) || null, delivery_date || null, deliveryAddress || null, lat, lng,
           message || null, canonicalCity, productTotal, shippingCost ?? 0, grandTotal,
           JSON.stringify(shippingRow ? [shippingRow] : []), couponCode, appliedCouponDiscount, itemWalletUsed, itemWalletStatus,
         ]
@@ -768,7 +783,7 @@ export async function POST(req) {
         walletUsed: summary.walletUsed + Number(order.wallet_used || 0),
         grandTotal: summary.grandTotal + Number(order.grand_total || 0),
       }), { productTotal: 0, couponDiscount: 0, shippingCost: 0, walletUsed: 0, grandTotal: 0 });
-      const targetEmail = cleanEmail || user.email;
+      const targetEmail = cleanEmail || (user.email?.endsWith('@otp.mtboss.local') ? null : user.email);
       const orderRefs = orders.map((order) => order.order_reference).filter(Boolean);
       console.info('[material-enquiries] POST committed', { cart: Boolean(isCart), lineCount: orders.length, refs: orderRefs });
 
@@ -804,7 +819,7 @@ export async function POST(req) {
           unit: order.order_unit,
           city: canonicalCity,
           orderReference: order.order_reference,
-          deliveryAddress: delivery_address,
+          deliveryAddress,
           amount: order.grand_total,
           paymentMethod: order.payment_method === 'ONLINE' ? 'Online Payment (PayU)' : (order.payment_method === 'WALLET' ? 'Wallet' : 'Cash on Delivery'),
           deliveryDate: delivery_date,

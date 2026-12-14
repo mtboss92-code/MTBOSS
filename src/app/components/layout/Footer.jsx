@@ -158,6 +158,23 @@ export default function Footer() {
                   )}
                 </li>
               ))}
+              <li className={`text-sm font-medium ${isDark ? "text-zinc-400" : "text-zinc-600"}`}>
+                <details>
+                  <summary className="cursor-pointer hover:text-[var(--brand-blue)]">Property</summary>
+                  <ul className="mt-2 space-y-2 pl-4">
+                    {[
+                      { label: "Browse Listings", href: "/buy-sale" },
+                      { label: "Buy Property", href: "/property/buy" },
+                      { label: "Sell Property", href: "/property/sell" },
+                      { label: "Rent Property", href: "/property/rent" },
+                    ].map(link => (
+                      <li key={link.href}>
+                        <a href={link.href} className="hover:text-[var(--brand-blue)]">{link.label}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </li>
             </ul>
           </div>
 

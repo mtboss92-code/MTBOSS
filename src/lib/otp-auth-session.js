@@ -71,11 +71,14 @@ export async function issueSessionAfterOtp({ mobileDigits, role, createIfMissing
     };
   }
 
+  const partner = await resolvePartnerByMobile(role, mobileDigits, { createIfMissing });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
-    const partner = await resolvePartnerByMobile(role, mobileDigits, { createIfMissing });
+    if (role === 'user' && createIfMissing) {
+      await client.query('SELECT pg_advisory_xact_lock($1::bigint)', [mobileDigits]);
+    }
 
     if (!partner.ok) {
       await client.query('COMMIT');

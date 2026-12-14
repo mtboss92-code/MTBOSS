@@ -21,10 +21,14 @@ const ensureAddressSchema = createInitializationGuard(async () => {
       updated_at TIMESTAMP DEFAULT NOW()
     )
   `);
+  await pool.query(`ALTER TABLE user_addresses
+    ADD COLUMN IF NOT EXISTS recipient_name VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS alternate_phone VARCHAR(10),
+    ADD COLUMN IF NOT EXISTS state VARCHAR(100)`);
   await pool.query('CREATE INDEX IF NOT EXISTS user_addresses_user_idx ON user_addresses (user_id)');
 });
 
-const COLUMNS = 'id, label, address_line, city, pincode, latitude, longitude, is_default, created_at';
+const COLUMNS = 'id, label, address_line, city, pincode, latitude, longitude, is_default, created_at, recipient_name, alternate_phone, state';
 
 function coordinate(value, limit) {
   if (value === undefined || value === null || value === '') return null;
@@ -77,19 +81,50 @@ export async function POST(req) {
     }
 
     await ensureAddressSchema();
-    const existing = await pool.query('SELECT COUNT(*)::int AS count FROM user_addresses WHERE user_id = $1', [user.id]);
-    const makeDefault = body.is_default === true || existing.rows[0].count === 0;
-    if (makeDefault) {
-      await pool.query('UPDATE user_addresses SET is_default = FALSE WHERE user_id = $1', [user.id]);
+    const id = body.id == null ? null : Number(body.id);
+    const state = cleanText(body.state);
+    const recipient = cleanText(body.recipient_name);
+    const alternate = cleanText(body.alternate_phone);
+    if ((id !== null && (!Number.isInteger(id) || id <= 0)) || state.length > 100 ||
+        recipient.length > 255 || (alternate && !/^[6-9]\d{9}$/.test(alternate))) {
+      return NextResponse.json({ success: false, error: 'Invalid delivery details.' }, { status: 400 });
     }
-
-    const result = await pool.query(
-      `INSERT INTO user_addresses (user_id, label, address_line, city, pincode, latitude, longitude, is_default)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING ${COLUMNS}`,
-      [user.id, label, addressLine, city, pincode || null, latitude, longitude, makeDefault]
-    );
-    return NextResponse.json({ success: true, data: result.rows[0] }, { status: 201 });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock($1, $2)', [12301, user.id]);
+      const values = [user.id, label, addressLine, city, pincode || null, latitude, longitude,
+        recipient || null, alternate || null, state || null];
+      let result;
+      if (id !== null) {
+        result = await client.query(
+          `UPDATE user_addresses SET label=$2, address_line=$3, city=$4, pincode=$5,
+             latitude=$6, longitude=$7, recipient_name=$8, alternate_phone=$9, state=$10, updated_at=NOW()
+           WHERE user_id=$1 AND id=$11 RETURNING ${COLUMNS}`, [...values, id]);
+      } else {
+        result = await client.query(
+          `INSERT INTO user_addresses (user_id, label, address_line, city, pincode, latitude,
+             longitude, recipient_name, alternate_phone, state, is_default)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+             NOT EXISTS (SELECT 1 FROM user_addresses WHERE user_id=$1)) RETURNING ${COLUMNS}`, values);
+      }
+      const address = result.rows[0];
+      if (!address) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'Address not found.' }, { status: 404 });
+      }
+      if (body.is_default === true) {
+        await client.query('UPDATE user_addresses SET is_default=(id=$2) WHERE user_id=$1', [user.id, address.id]);
+        address.is_default = true;
+      }
+      await client.query('COMMIT');
+      return NextResponse.json({ success: true, data: address }, { status: id === null ? 201 : 200 });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   } catch (error) {
     return handleApiError(error);
   }
