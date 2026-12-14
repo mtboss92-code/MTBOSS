@@ -139,8 +139,10 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
     );
   };
 
-
   const dashboard = getDashboardPath(user?.role);
+  const handleDashboard = () => {
+    if (dashboard) router.push(dashboard);
+  };
   const orders = "/material-orders?role=user";
   const role = user?.role;
   const profile = role === "user" ? "/userdashboard?tab=profile" : dashboard + "?tab=profile";
