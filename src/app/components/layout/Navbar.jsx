@@ -8,6 +8,7 @@ import { MapPin, ChevronDown, UserRound, Package, ShoppingCart, Sun, Moon, Globe
 import { useShopLocation } from "@/hooks/useShopLocation";
 import { useCities } from "@/hooks/useCities";
 import { getDashboardPath, resolveWebAuthUser, syncWebLogout } from "@/lib/client-session";
+import { SUPPORTED_LANGUAGES, useLanguage } from "@/lib/i18n";
 import styles from "./Navbar.module.css";
 
 function DeliveryPicker({ onSelect }) {
@@ -41,10 +42,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
   const pathname = usePathname();
   const [panel, setPanel] = useState("");
   const [cartCount, setCartCount] = useState(0);
-  const [language, setLanguage] = useState(() => {
-    if (typeof window === "undefined") return "EN";
-    try { return localStorage.getItem("MTBOSS_language") || "EN"; } catch { return "EN"; }
-  });
+  const { language, setLanguage, t } = useLanguage();
   const navRef = useRef(null);
   const { selectedCity, setSelectedCity } = useShopLocation({ autoDetect: false });
   const inShop = pathname === "/ShopNow" || pathname.startsWith("/ShopNow/");
@@ -165,12 +163,12 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             <Image src="/logo.png" alt="MTBOSS" width={58} height={58} priority />
           </Link>
           <div className={styles.siteLinks}>
-            <Link href="/">Home</Link>
-            <Link href="/quick">Services</Link>
-            <Link href="/Services/professionals">Professionals</Link>
-            <Link href="/Services/all">Construction</Link>
-            <Link href="/calculator">Budget Calculator</Link>
-            <Link href="/ShopNow" className={styles.siteShop}><ShoppingCart size={17}/> Shop Now</Link>
+            <Link href="/">{t("home")}</Link>
+            <Link href="/quick">{t("services")}</Link>
+            <Link href="/Services/professionals">{t("professionals")}</Link>
+            <Link href="/Services/all">{t("construction")}</Link>
+            <Link href="/calculator">{t("budgetCalculator")}</Link>
+            <Link href="/ShopNow" className={styles.siteShop}><ShoppingCart size={17}/> {t("shopNow")}</Link>
           </div>
           <div className={styles.siteSearch}><GlobalSearch user={user} isDarkMode={isDarkMode} /></div>
           <button type="button" className={styles.siteTheme} onClick={toggleTheme} aria-label="Toggle theme">
@@ -182,7 +180,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
               <button type="button" className={styles.siteLogout} onClick={() => void handleLogout()}>Logout</button>
             </div>
           ) : (
-            <Link href="/login" className={styles.siteAccount}>Sign In</Link>
+            <Link href="/login" className={styles.siteAccount}>{t("signIn")}</Link>
           )}
         </div>
       </nav>
@@ -195,7 +193,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
         <Link href="/" onClick={close} className={styles.logo}><Image src="/logo.png" alt="MTBOSS Home" width={52} height={52} priority /></Link>
         <div className={styles.location}>
           <button type="button" aria-expanded={panel === "location"} onClick={() => toggle("location")}><MapPin size={18}/>
-            <span>Deliver to <b>{selectedCity || "Select location"}</b></span><ChevronDown size={14}/></button>
+            <span>{t("deliverTo")} <b>{selectedCity || t("selectLocation")}</b></span><ChevronDown size={14}/></button>
           {panel === "location" && <DeliveryPicker onSelect={city => { setSelectedCity(city); close(); }} />}
         </div>
         <div className={styles.search} onFocus={close}><GlobalSearch key={inShop ? "shop" : "site"} inShop={inShop} user={user} isDarkMode={isDarkMode}/></div>
@@ -204,18 +202,17 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
               <Link href={dashboard} onClick={close}>Dashboard</Link>
               <button onClick={() => { close(); void handleLogout(); }}>Logout</button>
             </div>
-            : <Link href="/login"><UserRound size={18}/>Sign In</Link>}
+            : <Link href="/login"><UserRound size={18}/>{t("signIn")}</Link>}
         </div>
         <div className={styles.language}>
           <button type="button" aria-expanded={panel === "language"} onClick={() => toggle("language")}>
             <Globe2 size={17}/><b>{language}</b><ChevronDown size={13}/>
           </button>
           {panel === "language" && <div className={styles.popup}>
-            <strong className={styles.popupTitle}>Choose language</strong>
+            <strong className={styles.popupTitle}>{t("chooseLanguage")}</strong>
             {[["EN", "English"], ["HI", "हिन्दी"], ["TA", "தமிழ்"], ["TE", "తెలుగు"]].map(([code, label]) => (
-              <button key={code} type="button" onClick={() => {
+              <button key={code} type="button" className={`${styles.languageOption} ${language === code ? styles.languageOptionActive : ''}`} aria-pressed={language === code} onClick={() => {
                 setLanguage(code);
-                try { localStorage.setItem("MTBOSS_language", code); } catch {}
                 close();
               }}>
                 <span aria-hidden="true">{language === code ? "◉" : "○"}</span> {label} - {code}

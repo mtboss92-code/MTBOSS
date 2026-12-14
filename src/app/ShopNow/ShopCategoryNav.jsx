@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Menu, Search, X } from "lucide-react";
+import { localizeShopText, useLanguage } from "@/lib/i18n";
 import {
   CATEGORY_NAV_TREE,
   DIRECT_NAV_BUTTONS,
@@ -22,6 +23,7 @@ export default function ShopCategoryNav({
   activeSubcategory = null,
   onSelectCategory,
 }) {
+  const { language, t } = useLanguage();
   const parents = useMemo(
     () => resolveCategoryNav(CATEGORY_NAV_TREE, categories, products),
     [categories, products],
@@ -237,19 +239,19 @@ export default function ShopCategoryNav({
           }}
         >
           <Menu size={17} aria-hidden="true" />
-          <span>All Categories</span>
+                          <span>{t("allCategories")}</span>
         </button>
         {allOpen && (
           <>
             <button type="button" className="store-category-all-backdrop" aria-label="Close all categories" onClick={() => setAllOpen(false)} />
             <aside className="store-all-categories-drawer" aria-label="All categories">
               <div className="store-all-categories-header">
-                <h2>All Categories</h2>
+                <h2>{t("allCategories")}</h2>
                 <button type="button" onClick={() => setAllOpen(false)} aria-label="Close"><X size={24} /></button>
               </div>
               <label className="store-all-categories-search">
                 <Search size={18} aria-hidden="true" />
-                <input value={allSearch} onChange={(event) => setAllSearch(event.target.value)} placeholder="Search category" autoFocus />
+                <input value={allSearch} onChange={(event) => setAllSearch(event.target.value)} placeholder={t("searchCategory")} autoFocus />
               </label>
               <div className="store-all-categories-list">
                 {allCategories.map((category) => (
@@ -259,11 +261,11 @@ export default function ShopCategoryNav({
                     onSelectCategory?.('all', { parentCategory: category.nav_label || category.name, parentCategoryRecord: category, subcategory: null, search: '', exploreParent: true, fromAllCategories: true });
                   }}>
                     {category.image ? <img src={category.image} alt="" /> : <span className="store-all-category-icon">{category.emoji || '•'}</span>}
-                    <span>{category.nav_label || category.name}</span>
+                    <span>{localizeShopText(language, category.nav_label || category.name)}</span>
                     <ChevronDown size={16} className="store-all-category-arrow" aria-hidden="true" />
                   </button>
                 ))}
-                {!allCategories.length && <p className="store-all-categories-empty">No categories found.</p>}
+                {!allCategories.length && <p className="store-all-categories-empty">{t("noCategories")}</p>}
               </div>
             </aside>
           </>
@@ -307,7 +309,7 @@ export default function ShopCategoryNav({
                 onClick={() => openMenu(parent.id)}
                 onKeyDown={(event) => handleParentKeyDown(event, parent, parent.children.length)}
               >
-                <span>{parent.label}</span>
+                <span>{localizeShopText(language, parent.label)}</span>
                 <ChevronDown size={14} className="store-category-chevron" aria-hidden="true" />
               </button>
 
@@ -340,7 +342,7 @@ export default function ShopCategoryNav({
                       }}
                       onClick={() => handleParentSelect(parent)}
                     >
-                      <span>Explore all {parent.label}</span>
+                      <span>{language === "HI" ? `सभी ${localizeShopText(language, parent.label)} देखें` : `Explore all ${parent.label}`}</span>
                       <span>→</span>
                     </button>
                   </div>
@@ -364,17 +366,17 @@ export default function ShopCategoryNav({
                               href={detailHref}
                               className="store-category-recent-item"
                               onClick={closeMenu}
-                              title={`View ${product.name}`}
+                              title={`${language === "HI" ? "देखें" : "View"} ${localizeShopText(language, product.name)}`}
                             >
                               <div className="store-category-recent-thumb">
                                 {productImage ? (
-                                  <img src={productImage} alt={product.name} />
+                                  <img src={productImage} alt={localizeShopText(language, product.name)} />
                                 ) : (
                                   <span>📦</span>
                                 )}
                               </div>
                               <div className="store-category-recent-info">
-                                <span className="store-category-recent-name">{product.name}</span>
+                                <span className="store-category-recent-name">{product.name_hi || localizeShopText(language, product.name)}</span>
                                 <span className="store-category-recent-meta">
                                   {price > 0 ? (
                                     <strong className="store-category-recent-price">
@@ -415,7 +417,7 @@ export default function ShopCategoryNav({
                           onClick={() => handleLeafSelect(child, parent)}
                           onKeyDown={(event) => handleLeafKeyDown(event, parent, index, parent.children)}
                         >
-                          <span>{child.label}</span>
+                      <span>{localizeShopText(language, child.label)}</span>
                           {child.disabled && <small>Coming soon</small>}
                         </button>
                       );
@@ -451,7 +453,7 @@ export default function ShopCategoryNav({
                 }
               }}
             >
-              {item.label}
+              {localizeShopText(language, item.label)}
             </button>
           );
         })}

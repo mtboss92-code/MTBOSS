@@ -21,11 +21,12 @@
 .adminButton {display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border:1px solid #1978c3;border-radius:8px;background:#2296e8;color:#071b31;font:700 15px Georgia,serif;cursor:pointer;white-space:nowrap}
 .siteTheme {border-color:var(--nav-line);padding:10px}
 .siteAccount:hover,.siteTheme:hover {background:var(--nav-hover)}
-.bar {max-width:1680px;margin:auto;padding:0 20px;min-height:65px;display:grid;grid-template-columns:auto auto minmax(220px,1fr) auto auto auto auto;gap:clamp(8px,1.3vw,24px);align-items:center}
+.bar {max-width:1680px;margin:auto;padding:0 20px;min-height:65px;display:grid;grid-template-columns:auto auto minmax(220px,1fr) auto auto auto auto;grid-template-areas:"logo location search language orders cart account";gap:clamp(8px,1.3vw,24px);align-items:center}
 .bar :is(button,a,summary) {cursor:pointer}
 .menu,.location,.account {position:relative}
 .bar :is(.menu,.location,.account)>button,.account>a,.orders,.cart,.popup button,.picker button {display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 8px;background:transparent;color:inherit;border:0;font-weight:650;font-size:14px;white-space:nowrap}
 .logo img {width:50px;height:50px;object-fit:contain}
+.bar .logo{grid-area:logo}.bar .location{grid-area:location}.bar .search{grid-area:search}.bar .language{grid-area:language}.bar .orders{grid-area:orders}.bar .cart{grid-area:cart}.bar .account{grid-area:account}
 .location b {display:block;text-align:left}
 .location > button,.location > button:hover,.location > button:active {background:#fff !important;color:var(--nav-ink) !important;box-shadow:none !important}
 .bar .cart {background:#1978c3;color:white;border-radius:8px;padding-inline:12px}
@@ -40,6 +41,9 @@
 .popup summary {display:list-item}
 .popup details a {padding-left:24px}
 .popup :is(a,summary,button):hover {background:var(--nav-hover)}
+.languageOption {background:#fff !important;color:#132b44 !important;border-radius:6px !important}
+.languageOption:hover {background:#eaf4ff !important;color:#132b44 !important}
+.languageOptionActive,.languageOptionActive:hover {background:#2196e9 !important;color:#071521 !important}
 .picker {width:245px;padding:14px}
 .picker label {display:grid;gap:4px;font-size:13px;font-weight:600}
 .picker :is(input,select) {padding:8px;border:1px solid var(--nav-line);border-radius:5px;background:var(--nav-bg);color:inherit;width:100%}
@@ -55,7 +59,7 @@
 .siteTheme {order:2}
 .siteAccount {order:1;padding:7px 10px;font-size:13px}
 .bar {padding:4px 12px;grid-template-columns:auto 1fr auto auto;grid-template-areas:"logo language account cart" "search search search search" "location location location location";gap:2px 8px}
-.logo{grid-area:logo}.language{grid-area:language}.account{grid-area:account}.cart{grid-area:cart}.location{grid-area:location}.search{grid-area:search;min-width:0}
+.bar .logo{grid-area:logo}.bar .language{grid-area:language}.bar .account{grid-area:account}.bar .cart{grid-area:cart}.bar .location{grid-area:location}.bar .search{grid-area:search;min-width:0}
 .logo img{width:40px;height:40px}.bar .orders,.menu>button span,.cart span{display:none}
 .bar .location>button{min-height:28px;font-size:12px;padding:2px}.location b{display:inline}
 }
