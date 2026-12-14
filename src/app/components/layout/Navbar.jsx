@@ -79,28 +79,25 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
 
   // Detect logged in user - UPDATED TO LISTEN FOR CHANGES
   useEffect(() => {
-    const checkUser = () => {
-      const resolved = resolveWebAuthUser();
-      if (resolved) {
-        setUser(resolved);
-        if (resolved.role === 'user') {
-          const token = localStorage.getItem('token');
-          if (token) {
-            fetch('/api/auth/session', { headers: { Authorization: `Bearer ${token}` } })
-              .then((res) => {
-                if (res.status === 403) {
-                  syncWebLogout();
-                  setUser(null);
-                  window.location.href = '/login?error=account_suspended';
-                }
-              })
-              .catch(() => {});
-          }
+    let latest = 0;
+    const checkUser = async () => {
+      const check = ++latest;
+      try {
+        const res = await fetch('/api/auth/session?portal=1', { cache: 'no-store' });
+        const session = res.ok ? await res.json() : null;
+        if (check !== latest) return;
+        const verified = session?.user;
+        const cached = verified && resolveWebAuthUser();
+        setUser(verified ? { ...(cached?.role === verified.role && String(cached.id) === String(verified.id) ? cached : {}), ...verified } : null);
+        if (res.status === 403) {
+          await syncWebLogout();
+          window.location.href = '/login?error=account_suspended';
         }
-      } else {
-        setUser(null);
+      } catch {
+        if (check === latest) setUser(null);
+      } finally {
+        if (check === latest) setLoading(false);
       }
-      setLoading(false);
     };
 
     checkUser();
@@ -109,6 +106,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
     window.addEventListener('userLoggedIn', checkUser);
 
     return () => {
+      latest++;
       window.removeEventListener('storage', checkUser);
       window.removeEventListener('userLoggedIn', checkUser);
     };
