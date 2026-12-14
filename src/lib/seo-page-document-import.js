@@ -7,6 +7,7 @@ export const SEO_PAGE_DOCUMENT_MAX_BYTES = Math.max(1024, Number(process.env.SEO
 export const FIELD_MAP = new Map([
     // Tab 1 - Basic
     ['page title', 'title'],
+    ['url', 'slug'],
     ['url slug', 'slug'],
     ['short description', 'shortDescription'],
     ['external id', 'externalId'],
@@ -14,11 +15,13 @@ export const FIELD_MAP = new Map([
     ['featured image alt text', 'featuredImageAlt'],
     // Tab 2 - Hero
     ['hero badge', 'hero.badge'],
+    ['badge', 'hero.badge'],
     ['hero h', 'hero.h1'],
     ['hero h1', 'hero.h1'],
     ['h page title', 'hero.h1'],
     ['hero h page title', 'hero.h1'],
     ['hero subtitle', 'hero.subtitle'],
+    ['subtitle', 'hero.subtitle'],
     ['hero description', 'hero.description'],
     ['hero image url', 'hero.imageUrl'],
     ['hero image alt text', 'hero.imageAlt'],
@@ -29,6 +32,7 @@ export const FIELD_MAP = new Map([
     ['phone number', 'hero.phone'],
     ['hero theme', 'hero.theme'],
     ['hero stats', 'hero.stats'],
+    ['chips', 'hero.stats'],
     // Tab 3 - Content sections (repeatable)
     ['section heading', 'section.heading'],
     ['section heading level', 'section.headingLevel'],
@@ -47,9 +51,11 @@ export const FIELD_MAP = new Map([
     ['faq answer', 'faq.answer'],
     // Tab 5 - SEO
     ['seo title', 'metaTitle'],
+    ['meta title', 'metaTitle'],
     ['meta description', 'metaDescription'],
     ['primary keyword', 'focusKeyword'],
     ['secondary keywords', 'secondaryKeywords'],
+    ['keywords', 'secondaryKeywords'],
     ['canonical url', 'canonicalUrl'],
     ['open graph title', 'ogTitle'],
     ['open graph description', 'ogDescription'],
@@ -139,6 +145,83 @@ const setPath = (target, path, value) => {
   const [head, tail] = path.split('.');
   if (tail) { target[head] = target[head] || {}; target[head][tail] = value; } else target[head] = value;
 };
+
+const isNarrativeSeoBrief = (text) => /(?:^|\n)\s*URL\s*:/im.test(String(text || '')) && /(?:^|\n)\s*H1\s*:/im.test(String(text || ''));
+
+/** Parse a filled, narrative SEO brief such as the Zentrix-style document. */
+export function narrativeSeoPage(text) {
+  const data = { hero: {}, contentSections: [], faqs: [] };
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  const warnings = [];
+  let current = null;
+  let faqMode = false;
+  let faq = null;
+  const flush = () => {
+    if (!current) return;
+    const html = linesToHtml(current.lines);
+    if (current.heading && html) data.contentSections.push({
+      id: `section-${data.contentSections.length + 1}`,
+      heading: current.heading,
+      headingLevel: 2,
+      layout: 'text',
+      html,
+    });
+    current = null;
+  };
+  const addFaqAnswer = (line) => {
+    if (!faq) return;
+    faq._answer = faq._answer || [];
+    faq._answer.push(line);
+  };
+  const isHeading = (line) => {
+    if (!line || /^[-*•]/.test(line) || /^(?:Q|A|Step)\s*\d*\s*:/i.test(line)) return false;
+    if (/^(?:WHY|WHAT|KEY|OUR|OTHER|CONTACT|HOW|MTBOSS|FREQUENTLY|SERVICES|BENEFITS|PROCESS)\b/i.test(line) && !/[.!]$/.test(line)) return true;
+    return line.length <= 90 && !/[.!]$/.test(line) && !/^\d+\s/.test(line);
+  };
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { if (current) current.lines.push(''); continue; }
+
+    let match;
+    if ((match = line.match(/^URL\s*:\s*(.+)$/i))) { data.slug = match[1].trim().replace(/^\//, '').replace(/^landing\//i, ''); continue; }
+    if ((match = line.match(/^META TITLE\s*:\s*(.+)$/i))) { data.metaTitle = match[1].trim(); continue; }
+    if ((match = line.match(/^META DESCRIPTION\s*:\s*(.+)$/i))) { data.metaDescription = match[1].trim(); continue; }
+    if ((match = line.match(/^KEYWORDS\s*:\s*(.+)$/i))) { data.secondaryKeywords = match[1].trim(); data.focusKeyword = splitList(match[1])[0] || ''; continue; }
+    if ((match = line.match(/^BADGE\s*:\s*(.+)$/i))) { data.hero.badge = match[1].trim(); continue; }
+    if ((match = line.match(/^H1\s*:\s*(.+)$/i))) { data.title = match[1].trim(); data.hero.h1 = match[1].trim(); continue; }
+    if ((match = line.match(/^SUBTITLE\s*:\s*(.+)$/i))) { data.hero.subtitle = match[1].trim(); continue; }
+    if ((match = line.match(/^CHIPS\s*:\s*(.+)$/i))) {
+      data.hero.stats = match[1].split(';').map((item) => {
+        const [label, value] = item.split('|').map((part) => part.trim());
+        return { label: label || '', value: value || '' };
+      }).filter((item) => item.label && item.value);
+      continue;
+    }
+    if ((match = line.match(/^SERVICES\s*:\s*(.+)$/i))) { data.relatedServiceSlugs = splitList(match[1]); continue; }
+    if ((match = line.match(/^RELATED\s*:\s*(.+)$/i))) {
+      data.relatedLinks = splitList(match[1]).map((href) => ({ type: 'manual', id: null, title: href, slug: '', href }));
+      continue;
+    }
+    if (/^FREQUENTLY ASKED QUESTIONS$/i.test(line)) { flush(); faqMode = true; continue; }
+    if (faqMode && (match = line.match(/^Q\s*:\s*(.+)$/i))) {
+      if (faq?.question) { faq.answerHtml = linesToHtml(faq._answer || []); delete faq._answer; data.faqs.push(faq); }
+      faq = { id: `faq-${data.faqs.length + 1}`, question: match[1].trim(), answerHtml: '' };
+      continue;
+    }
+    if (faqMode && (match = line.match(/^A\s*:\s*(.+)$/i))) { addFaqAnswer(match[1]); continue; }
+    if (faqMode && faq) { addFaqAnswer(line); continue; }
+    if ((match = line.match(/^Step\s*\d+\s*:\s*(.+)$/i)) && current) { current.lines.push(match[1]); continue; }
+    if (isHeading(line)) { flush(); current = { heading: line.replace(/:$/, ''), lines: [] }; continue; }
+    if (current) current.lines.push(raw);
+  }
+  flush();
+  if (faq?.question) { faq.answerHtml = linesToHtml(faq._answer || []); delete faq._answer; data.faqs.push(faq); }
+  if (!data.title && data.metaTitle) data.title = data.metaTitle.split('|')[0].trim();
+  if (!data.slug && data.title) data.slug = slugify(data.title);
+  if (!data.faqs.length && /FREQUENTLY ASKED QUESTIONS/i.test(String(text))) warnings.push('No FAQ question and answer pairs were found.');
+  return { data, warnings };
+}
 
 /** Parse labelled text into a raw page object (before normalize/validate). */
 export function labelledSeoPage(text) {
@@ -239,7 +322,7 @@ function outcome(raw, warnings = [], options = {}) {
   return { data: validated.data, errors: validated.errors, warnings: [...new Set([...warnings, ...validated.warnings])] };
 }
 
-function htmlToLines(html) {
+export function htmlToLines(html) {
   const safe = sanitizeHtml(html);
   return safe
     // Preserve DOCX table cell boundaries so labels and values remain
@@ -248,6 +331,7 @@ function htmlToLines(html) {
     .replace(/<li\b[^>]*>/gi, '\n- ').replace(/<\/(?:p|h[1-6]|li|tr|td|th|ul|ol|blockquote)>/gi, '\n').replace(/<br\s*\/?\s*>/gi, '\n')
     .replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => `[${label.replace(/<[^>]+>/g, '')}](${href})`)
     .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**')
+    .replace(/\*\*/g, '')
     .replace(/\*\*(H[1-6]:[^*\n]+)\*\*/gi, '$1')
     .replace(/\*\*(Question:\s*[^*\n]+)\*\*/gi, '$1')
     .replace(/\*\*([^*\n]+):\*\*/g, '$1:')
@@ -259,11 +343,13 @@ export async function parseSeoPageDocument({ filename, mime, bytes }, options = 
   if (!checked.ok) return checked;
   try {
     if (checked.ext === 'txt') {
-      const parsed = labelledSeoPage(Buffer.from(bytes).toString('utf8'));
+      const rawText = Buffer.from(bytes).toString('utf8');
+      const parsed = isNarrativeSeoBrief(rawText) ? narrativeSeoPage(rawText) : labelledSeoPage(rawText);
       return { ok: true, source: 'txt', ...outcome(parsed.data, parsed.warnings, options) };
     }
     const converted = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) }, { includeDefaultStyleMap: true });
-    const parsed = labelledSeoPage(htmlToLines(converted.value));
+    const text = htmlToLines(converted.value);
+    const parsed = isNarrativeSeoBrief(text) ? narrativeSeoPage(text) : labelledSeoPage(text);
     return { ok: true, source: 'docx', ...outcome(parsed.data, [...parsed.warnings, ...converted.messages.map((item) => item.message)], options) };
   } catch (error) {
     const protectedFile = /password|encrypted/i.test(String(error?.message || error));
@@ -275,6 +361,7 @@ export function parsePastedSeoPageText(input, options = {}) {
   const raw = String(input || '');
   if (!raw.trim()) return { ok: false, error: 'Paste some page content first.' };
   const looksHtml = /<\/?(?:p|h[1-6]|ul|ol|li|div|br|table|tr|td)\b/i.test(raw);
-  const parsed = labelledSeoPage(looksHtml ? htmlToLines(raw) : raw);
+  const text = looksHtml ? htmlToLines(raw) : raw;
+  const parsed = isNarrativeSeoBrief(text) ? narrativeSeoPage(text) : labelledSeoPage(text);
   return { ok: true, source: 'paste', ...outcome(parsed.data, parsed.warnings, options) };
 }
