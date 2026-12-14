@@ -186,10 +186,6 @@ async function resolveCustomerByMobile(mobile, { createIfMissing = false } = {})
 
   let user = await findCustomerRowByMobile(mobile);
   if (!user) {
-    // Prefer a clear partner-role message over a false "create account" prompt.
-    const partnerConflict = await findNonCustomerMobileConflict(mobile);
-    if (partnerConflict) return partnerConflict;
-
     if (!createIfMissing) {
       return {
         ok: false,
@@ -600,8 +596,11 @@ export async function ensureMobileUsersEntityColumn(client = pool) {
 export async function upsertMobileUserSession(client, { mobile, role, entityId, name, status = 'active' }) {
   await ensureMobileUsersEntityColumn(client);
   const existing = await client.query(
-    `SELECT id, mobile, name, role, status, entity_id FROM mobile_users WHERE mobile = $1`,
-    [mobile],
+    `SELECT id, mobile, name, role, status, entity_id
+       FROM mobile_users
+      WHERE mobile = $1 AND role = $2
+      ORDER BY id DESC LIMIT 1`,
+    [mobile, role],
   );
 
   if (existing.rows.length === 0) {
@@ -621,13 +620,6 @@ export async function upsertMobileUserSession(client, { mobile, role, entityId, 
     err.code = 'BLOCKED';
     throw err;
   }
-  if (row.role !== role) {
-    const err = new Error(`This mobile number is registered as ${row.role}. Please select the correct role.`);
-    err.status = 403;
-    err.code = 'ROLE_MISMATCH';
-    throw err;
-  }
-
   const updated = await client.query(
     `UPDATE mobile_users
         SET name = COALESCE($1, name),
