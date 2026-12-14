@@ -238,10 +238,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
             <label className="seo-check"><input type="checkbox" checked={page.robotsIndex !== false} onChange={(e) => setField('robotsIndex', e.target.checked)} /> Index</label>
             <label className="seo-check"><input type="checkbox" checked={page.robotsFollow !== false} onChange={(e) => setField('robotsFollow', e.target.checked)} /> Follow</label>
           </div>
-          <div className="seo-row">
-            <label className="seo-check"><input type="checkbox" checked={page.sitemapInclude !== false} onChange={(e) => setField('sitemapInclude', e.target.checked)} /> Include in sitemap</label>
-            <label>Sitemap Priority<input className="seo-input" type="number" min="0" max="1" step="0.1" value={page.sitemapPriority} onChange={(e) => setField('sitemapPriority', e.target.value)} /></label>
-          </div>
         </>}
 
         {tab === 1 && <>

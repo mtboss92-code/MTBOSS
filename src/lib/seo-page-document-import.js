@@ -162,7 +162,7 @@ export function narrativeSeoPage(text) {
     if (current.heading && html) data.contentSections.push({
       id: `section-${data.contentSections.length + 1}`,
       heading: current.heading,
-      headingLevel: 2,
+      headingLevel: current.headingLevel || 2,
       layout: 'text',
       html,
     });
@@ -203,6 +203,11 @@ export function narrativeSeoPage(text) {
       data.relatedLinks = splitList(match[1]).map((href) => ({ type: 'manual', id: null, title: href, slug: '', href }));
       continue;
     }
+    if ((match = line.match(/^H([2-6])\s*:\s*(.+)$/i))) {
+      flush();
+      current = { heading: match[2].trim(), headingLevel: Number(match[1]), lines: [] };
+      continue;
+    }
     if (/^FREQUENTLY ASKED QUESTIONS$/i.test(line)) { flush(); faqMode = true; continue; }
     if (faqMode && (match = line.match(/^Q\s*:\s*(.+)$/i))) {
       if (faq?.question) { faq.answerHtml = linesToHtml(faq._answer || []); delete faq._answer; data.faqs.push(faq); }
@@ -212,6 +217,9 @@ export function narrativeSeoPage(text) {
     if (faqMode && (match = line.match(/^A\s*:\s*(.+)$/i))) { addFaqAnswer(match[1]); continue; }
     if (faqMode && faq) { addFaqAnswer(line); continue; }
     if ((match = line.match(/^Step\s*\d+\s*:\s*(.+)$/i)) && current) { current.lines.push(match[1]); continue; }
+    const currentHasBody = current?.lines?.some((item) => String(item).trim());
+    const likelyBody = line.split(/\s+/).length > 12 || /[,;].+\s/.test(line);
+    if (current && !currentHasBody && likelyBody) { current.lines.push(raw); continue; }
     if (isHeading(line)) { flush(); current = { heading: line.replace(/:$/, ''), lines: [] }; continue; }
     if (current) current.lines.push(raw);
   }
@@ -323,7 +331,7 @@ function outcome(raw, warnings = [], options = {}) {
 }
 
 export function htmlToLines(html) {
-  const safe = sanitizeHtml(html);
+  const safe = sanitizeHtml(html).replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level, content) => `<p>H${level}: ${content}</p>`);
   return safe
     // Preserve DOCX table cell boundaries so labels and values remain
     // separate lines for the labelled-field mapper.
