@@ -13,6 +13,12 @@
 .siteAuth,.shopAuth {display:flex;align-items:center;gap:8px;white-space:nowrap}
 .siteAdmin,.shopAdmin {font-weight:700;color:inherit}
 .siteLogout,.shopAuth button {display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border:1px solid #1978c3;border-radius:8px;background:transparent;color:inherit;font:600 15px Georgia,serif;cursor:pointer}
+.adminHeader {display:flex;align-items:center;gap:7px;white-space:nowrap}
+.adminAvatar {display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:#ff2f3f;color:#fff;font:700 16px Georgia,serif}
+.adminDetails {display:flex;flex-direction:column;line-height:1.05;margin-right:3px;color:inherit}
+.adminDetails strong {font:700 16px Georgia,serif}
+.adminDetails small {font:12px Georgia,serif}
+.adminButton {display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border:1px solid #1978c3;border-radius:8px;background:#2296e8;color:#071b31;font:700 15px Georgia,serif;cursor:pointer;white-space:nowrap}
 .siteTheme {border-color:var(--nav-line);padding:10px}
 .siteAccount:hover,.siteTheme:hover {background:var(--nav-hover)}
 .bar {max-width:1680px;margin:auto;padding:0 20px;min-height:65px;display:grid;grid-template-columns:auto auto minmax(220px,1fr) auto auto auto auto;gap:clamp(8px,1.3vw,24px);align-items:center}

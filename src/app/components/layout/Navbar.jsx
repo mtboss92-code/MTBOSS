@@ -145,6 +145,17 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
   const role = user?.role;
   const profile = role === "user" ? "/userdashboard?tab=profile" : dashboard + "?tab=profile";
   const loggedLink = href => user ? href : "/login?redirect=" + encodeURIComponent(href);
+  const adminHeader = user?.role === 'admin' ? (
+    <div className={styles.adminHeader}>
+      <span className={styles.adminAvatar}>A</span>
+      <span className={styles.adminDetails}>
+        <strong>Admin</strong>
+        <small>Admin</small>
+      </span>
+      <button type="button" className={styles.adminButton} onClick={handleDashboard}>Dashboard</button>
+      <button type="button" className={styles.adminButton} onClick={() => void handleLogout()}>Logout</button>
+    </div>
+  ) : null;
 
   if (!inShop) {
     return (
@@ -166,8 +177,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             {isDarkMode ? <Sun size={18}/> : <Moon size={18}/>}
           </button>
           {user ? (
-            <div className={styles.siteAuth}>
-              {user.role === 'admin' && <span className={styles.siteAdmin}>Admin</span>}
+            user.role === 'admin' ? adminHeader : <div className={styles.siteAuth}>
               <button type="button" className={styles.siteAccount} onClick={handleDashboard}>Dashboard</button>
               <button type="button" className={styles.siteLogout} onClick={() => void handleLogout()}>Logout</button>
             </div>
@@ -190,8 +200,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
         </div>
         <div className={styles.search} onFocus={close}><GlobalSearch key={inShop ? "shop" : "site"} inShop={inShop} user={user} isDarkMode={isDarkMode}/></div>
         <div className={styles.account}>
-          {user ? <div className={styles.shopAuth}>
-              {user.role === 'admin' && <span className={styles.shopAdmin}>Admin</span>}
+          {user ? user.role === 'admin' ? adminHeader : <div className={styles.shopAuth}>
               <Link href={dashboard} onClick={close}>Dashboard</Link>
               <button onClick={() => { close(); void handleLogout(); }}>Logout</button>
             </div>
