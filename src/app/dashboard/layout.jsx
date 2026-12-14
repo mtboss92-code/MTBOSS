@@ -7,7 +7,7 @@ import { AdminStatusBadge } from "./AdminUI";
 import DashboardNotifications from "./DashboardNotifications";
 import ChangePasswordDialog from "./ChangePasswordDialog";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ACTIVE_ROLE_KEY } from "@/lib/client-session";
+import { ACTIVE_ROLE_KEY, syncWebLogout } from "@/lib/client-session";
 import { isAdminEmail } from "@/lib/admin-email";
 import {
   LayoutDashboard,
@@ -644,9 +644,7 @@ export default function DashboardLayout({ children }) {
     };
   }, []);
   const handleLogout = async () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    await fetch("/api/auth/logout", { method: "POST" });
+    await syncWebLogout();
     router.push("/login");
   };
 

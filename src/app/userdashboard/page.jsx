@@ -1,4 +1,5 @@
 'use client';
+import { syncWebLogout } from '@/lib/client-session';
 import RequiredAsterisk from '../components/shared/RequiredAsterisk';
 
 import { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
@@ -943,9 +944,8 @@ function UserDashboardContent() {
   const activeBookings  = useMemo(() => bookings.filter((b) => b.payment_status === 'PAID' && !['COMPLETED', 'CANCELLED'].includes(b.status)), [bookings]);
   const historyBookings = useMemo(() => bookings.filter((b) => ['COMPLETED', 'CANCELLED'].includes(b.status)), [bookings]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+  const handleLogout = async () => {
+    await syncWebLogout();
     router.push('/login');
   };
 
