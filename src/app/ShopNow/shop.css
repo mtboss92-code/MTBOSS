@@ -3330,7 +3330,7 @@
    ───────────────────────────────────────────────────────────────────────────── */
 :root {
   --site-navbar-height: 65px;
-  --shop-header-height: 82px;
+  --shop-header-height: 0px;
   --shop-category-height: 48px;
 }
 
@@ -3368,7 +3368,7 @@
 
 .shop-page {
   --site-navbar-height: 65px;
-  --shop-header-height: 82px;
+  --shop-header-height: 0px;
   --shop-category-height: 48px;
   padding-top: 0;
 }
@@ -3444,7 +3444,7 @@
 @media (max-width: 1024px) {
   :root,
   .shop-page {
-    --shop-header-height: 72px;
+    --shop-header-height: 0px;
     --shop-category-height: 46px;
     padding-top: 0 !important;
   }
@@ -4267,16 +4267,6 @@
 
   .storefront-mobile {
     display: block !important;
-  }
-
-  /* Replace top nav on small screens */
-  .shop-route .site-navbar {
-    display: none !important;
-  }
-
-  /* Hide desktop multi-column footer on mobile shop */
-  .shop-route footer {
-    display: none !important;
   }
 
   /* Adjust or hide floating WA, Call and Chatbot buttons on mobile shop to prevent bottom-nav overlap */
@@ -7870,7 +7860,8 @@ img[src*=".PNG"],
 
 
 
-/* Product variant selector: keeps MTBOSS card styling while providing an
+
+/* Product variant selector: keeps MTBOSS card styling while providing an
    accessible desktop dialog and a mobile bottom sheet. */
 .store-variant-backdrop {
   position: fixed;

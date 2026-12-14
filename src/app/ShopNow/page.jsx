@@ -173,7 +173,10 @@ export default function ShopPage() {
   }, []);
 
   useEffect(() => {
-    if (cartReady) localStorage.setItem("MTBOSS-shop-cart", JSON.stringify(cart));
+    if (cartReady) {
+      localStorage.setItem("MTBOSS-shop-cart", JSON.stringify(cart));
+      window.dispatchEvent(new Event("cartUpdated"));
+    }
   }, [cart, cartReady]);
 
   useEffect(() => {
@@ -313,7 +316,7 @@ export default function ShopPage() {
     setShowCityModal,
     detectLocation,
     detectedInfo,
-  } = useShopLocation({ autoDetect: true });
+  } = useShopLocation({ autoDetect: false });
   const [cityError, setCityError] = useState("");
   const [cityVerified, setCityVerified] = useState(false);
   const [checkingCity, setCheckingCity] = useState(false);

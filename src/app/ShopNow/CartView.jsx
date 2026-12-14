@@ -2,10 +2,8 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
   ArrowRight,
   ShoppingCart,
   Trash2,
@@ -267,34 +265,6 @@ export default function CartView() {
   return (
     <div className={`min-h-screen ${bg} pb-24`}>
       {/* ── HEADER ────────────────────────────────────────────────────────── */}
-      <header className={`sticky top-0 z-40 border-b backdrop-blur-md ${isDark ? 'bg-zinc-950/95 border-zinc-800' : 'bg-white/95 border-slate-200 shadow-xs'}`}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => router.push('/ShopNow')}
-              className={`p-2 rounded-xl border transition-all ${
-                isDark ? 'border-zinc-800 hover:bg-zinc-800 text-zinc-300' : 'border-slate-200 hover:bg-slate-100 text-slate-700'
-              }`}
-              title="Back to Shop Catalog"
-              aria-label="Back to Shop"
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <Link href="/" className="flex items-center gap-2">
-              <Image src="/logo.png" alt="MTBOSS" width={100} height={28} className="h-7 w-auto object-contain" priority />
-              <span className="hidden sm:inline text-[10px] font-black tracking-widest px-1.5 py-0.5 rounded bg-[var(--brand-blue)] text-slate-950 uppercase">
-                CART
-              </span>
-            </Link>
-          </div>
-
-          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-300' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
-            <ShieldCheck size={16} className="text-emerald-500" />
-            <span className="hidden sm:inline">100% Verified Supplier Checkout</span>
-          </div>
-        </div>
-      </header>
 
       {/* ── BREADCRUMB ────────────────────────────────────────────────────── */}
       <nav aria-label="Breadcrumb" className={`max-w-6xl mx-auto px-4 sm:px-6 py-3 text-xs ${muted} flex items-center gap-2 overflow-x-auto whitespace-nowrap`}>

@@ -8,9 +8,6 @@ const PUBLIC_RESULTS = [
   { title: "Quick Services", subtitle: "Book home repair and maintenance", href: "/quick", keywords: "quick service plumber electrician repair booking" },
   { title: "Construction Services", subtitle: "Construction and core services", href: "/Services/all", keywords: "primary construction services" },
   { title: "Professional Services", subtitle: "Architects, engineers and consultants", href: "/Services/professionals", keywords: "professional architect engineer consultant" },
-  { title: "Buy Property", subtitle: "Browse verified properties", href: "/property/buy", keywords: "buy property house flat plot" },
-  { title: "Sell Property", subtitle: "List a property", href: "/property/sell", keywords: "sell property listing" },
-  { title: "Rent Property", subtitle: "Find or list rental property", href: "/property/rent", keywords: "rent rental property tenant" },
   { title: "Budget Calculator", subtitle: "Estimate construction cost", href: "/calculator", keywords: "calculator estimate budget boq cost" },
   { title: "Shop Now", subtitle: "Browse shop categories", href: "/ShopNow", keywords: "shop material products store" },
   { title: "Become an Agent", subtitle: "Apply as MTBOSS agent", href: "/agent", keywords: "agent apply lead work" },
@@ -75,12 +72,33 @@ function serviceSlug(service) {
   return service.slug || normalize(service.label).trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
-export default function GlobalSearch({ user, isDarkMode, onNavigate }) {
+export default function GlobalSearch({ user, isDarkMode, onNavigate, inShop = false }) {
   const router = useRouter();
   const wrapRef = useRef(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [quickServices, setQuickServices] = useState([]);
+
+  const [scope, setScope] = useState(inShop ? "products" : "services");
+  const [matches, setMatches] = useState({ query: "", items: [] });
+  const term = query.trim();
+  useEffect(() => {
+    if (!open || !term || scope === "services") return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/shop-material-options?q=${encodeURIComponent(term)}&limit=4`, { signal: controller.signal });
+        const data = await res.json();
+        if (!res.ok || controller.signal.aborted) return;
+        const items = (data.data?.products || []).map(product => ({
+          title: product.name, subtitle: "Product",
+          href: `/ShopNow/${encodeURIComponent(product.product_id || product.id)}`,
+        }));
+        setMatches({ query: term, items });
+      } catch { /* The catalogue link remains available if suggestions fail. */ }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [open, scope, term]);
 
   const role = user?.role || "guest";
 
@@ -122,7 +140,7 @@ export default function GlobalSearch({ user, isDarkMode, onNavigate }) {
     return [...roleItems, ...publicItems];
   }, [quickServices, role]);
 
-  const results = useMemo(() => {
+  const siteResults = useMemo(() => {
     const q = normalize(query).trim();
     if (!q) return searchItems.slice(0, 6);
 
@@ -138,11 +156,18 @@ export default function GlobalSearch({ user, isDarkMode, onNavigate }) {
       .slice(0, 8);
   }, [query, searchItems]);
 
+  const catalogue = term ? { title: `Search products for "${term}"`, subtitle: "Shop", href: `/ShopNow?q=${encodeURIComponent(term)}` } :
+    { title: "Browse products", subtitle: "Shop", href: "/ShopNow" };
+  const products = matches.query === term ? matches.items : [];
+  const results = scope === "services" ? siteResults : scope === "products" ? [...products, catalogue] :
+    [...products, ...siteResults.slice(0, 5), catalogue];
+
   function goTo(item) {
     setQuery("");
     setOpen(false);
     onNavigate?.();
-    router.push(item.href);
+    if (item === catalogue) window.location.assign(item.href);
+    else router.push(item.href);
   }
 
   return (
@@ -165,10 +190,11 @@ export default function GlobalSearch({ user, isDarkMode, onNavigate }) {
             loadQuickServices();
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && results[0]) goTo(results[0]);
+            if (event.key === "Enter" && results[0]) goTo(scope === "products" ? catalogue : results[0]);
             if (event.key === "Escape") setOpen(false);
           }}
-          placeholder={role === "admin" ? "Search admin tools..." : role === "vendor" ? "Search vendor tools..." : "Search services..."}
+          aria-label="Search MTBOSS"
+          placeholder={scope === "products" ? "Search products..." : scope === "services" ? "Search services..." : "Search products and services..."}
           className="min-w-0 w-full bg-transparent outline-none text-sm placeholder:text-zinc-400"
         />
       </div>

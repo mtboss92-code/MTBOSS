@@ -5,9 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock, CreditCard, Grid3X3,
-  Hammer, MapPin, Minus, Mountain, Package, PaintBucket, Percent, Plus,
-  Search, ShieldCheck, ShoppingCart, Truck, Wallet, Wrench, X, Sparkles,
+  ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Grid3X3,
+  Hammer, Minus, Mountain, Package, PaintBucket, Percent, Plus,
+  ShieldCheck, Truck, Wrench, X, Sparkles,
 } from "lucide-react";
 import "./shop.css";
 import ShopCategoryNav from "./ShopCategoryNav";
@@ -32,17 +32,6 @@ import {
 import { useShopCatalogue, useShopSections } from "@/hooks/useShopCatalogue";
 import { mergeSelectedFacetOptions, SHOP_LIST_DEFAULT_LIMIT } from "@/lib/shop-catalogue";
 import { applyVariantToProduct, getCartLineKey } from "@/lib/shop-variants";
-
-const SEARCH_PLACEHOLDERS = [
-  'Search "Cement"',
-  'Search "Plywood & MDF"',
-  'Search "Steel & TMT Bars"',
-  'Search "Plumbing pipes & fittings"',
-  'Search "Electrical wires & switches"',
-  'Search "Paints & Waterproofing"',
-  'Search "Hardware & Hinges"',
-  'Search "Tiles & Adhesives"',
-];
 
 const PRODUCTS_PER_BATCH = SHOP_LIST_DEFAULT_LIMIT;
 
@@ -885,8 +874,6 @@ export default function Storefront({ categories, products, offers = [], content,
   const [variantError, setVariantError] = useState('');
   const variantRequestRef = useRef(null);
   const variantReturnFocusRef = useRef(null);
-  const [cityOpen, setCityOpen] = useState(false);
-  const [productManagerHref, setProductManagerHref] = useState('');
   const [sortBy, setSortBy] = useState('featured');
   const [selectedSubcategories, setSelectedSubcategories] = useState([]);
   const [selectedBrands, setSelectedBrands] = useState([]);
@@ -1004,12 +991,9 @@ export default function Storefront({ categories, products, offers = [], content,
   const [couponCode, setCouponCode] = useState('');
   const [couponNotice, setCouponNotice] = useState('');
   const [offersOpen, setOffersOpen] = useState(false);
-  const [walletBalance, setWalletBalance] = useState(0);
   const [cashbackPreview, setCashbackPreview] = useState(null);
   const searchScrolled = useRef(false);
   const catalogScrollFrame = useRef(null);
-  const storeHeaderRef = useRef(null);
-  const [placeholderIndex, setPlaceholderIndex] = useState(0);
 
   const mainCategories = useMemo(() => {
     return getMainCategories(categories, products);
@@ -1027,35 +1011,6 @@ export default function Storefront({ categories, products, offers = [], content,
     if (!currentParentCategory) return [];
     return getSubcategoriesForParent(currentParentCategory, categories, products);
   }, [currentParentCategory, categories, products]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setPlaceholderIndex((prev) => (prev + 1) % SEARCH_PLACEHOLDERS.length);
-    }, 2800);
-    return () => clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    const updateHeaderHeight = () => {
-      if (storeHeaderRef.current) {
-        const height = storeHeaderRef.current.offsetHeight;
-        if (height > 0) {
-          document.documentElement.style.setProperty('--shop-header-height', `${height}px`);
-        }
-      }
-    };
-    updateHeaderHeight();
-    window.addEventListener('resize', updateHeaderHeight);
-    let observer = null;
-    if (typeof ResizeObserver !== 'undefined' && storeHeaderRef.current) {
-      observer = new ResizeObserver(updateHeaderHeight);
-      observer.observe(storeHeaderRef.current);
-    }
-    return () => {
-      window.removeEventListener('resize', updateHeaderHeight);
-      if (observer) observer.disconnect();
-    };
-  }, []);
 
   const activeCatObj = useMemo(() => {
     return categories.find((c) => String(c.id) === String(activeCategory)) || null;
@@ -1127,28 +1082,6 @@ export default function Storefront({ categories, products, offers = [], content,
       })
       .catch(() => {});
   }, [cart, activeCoupon, couponCalculation]);
-
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      fetch('/api/wallet', {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((r) => {
-          if (r.status === 401) {
-            // Stale or invalid token
-            return null;
-          }
-          return r.ok ? r.json() : null;
-        })
-        .then((d) => {
-          if (d?.success && d?.data) {
-            setWalletBalance(Number(d.data.balance) || 0);
-          }
-        })
-        .catch(() => {});
-    }
-  }, []);
 
   // When user types a search term, scroll the catalog into view automatically
   useEffect(() => {
@@ -1242,29 +1175,6 @@ export default function Storefront({ categories, products, offers = [], content,
     window.addEventListener('popstate', syncFromUrl);
     return () => window.removeEventListener('popstate', syncFromUrl);
   }, [categories]);
-
-  useEffect(() => {
-    const checkProductManagerAccess = () => {
-      const activeRole = localStorage.getItem('mtboss.activeRole');
-      let hasAdminRole = false;
-      try { hasAdminRole = JSON.parse(localStorage.getItem('user') || '{}').role === 'admin'; }
-      catch { /* Ignore stale user data. */ }
-      const hasAdminAccess =
-        activeRole !== 'agent'
-        && (Boolean(localStorage.getItem('admin-token')) || (Boolean(localStorage.getItem('token')) && hasAdminRole));
-      if (hasAdminAccess) setProductManagerHref('/dashboard?tab=shop-products');
-      else if (localStorage.getItem('vendor-token')) setProductManagerHref('/vendor/dashboard?tab=products');
-      else setProductManagerHref('');
-    };
-    const frame = requestAnimationFrame(checkProductManagerAccess);
-    window.addEventListener('storage', checkProductManagerAccess);
-    window.addEventListener('userLoggedIn', checkProductManagerAccess);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('storage', checkProductManagerAccess);
-      window.removeEventListener('userLoggedIn', checkProductManagerAccess);
-    };
-  }, []);
 
   const searchTerm = debouncedSearch.toLowerCase();
   const hasAttributeFilters = selectedSubcategories.length > 0
@@ -1676,7 +1586,7 @@ export default function Storefront({ categories, products, offers = [], content,
       setCartOpen(false);
       return;
     }
-    const headerBottom = storeHeaderRef.current?.getBoundingClientRect().bottom || 0;
+    const headerBottom = document.querySelector(".site-navbar")?.getBoundingClientRect().bottom || 0;
     setCartOverlayTop(Math.max(0, Math.ceil(headerBottom)));
     setCartOpen(true);
   };
@@ -1739,33 +1649,15 @@ export default function Storefront({ categories, products, offers = [], content,
           catalog={homepageMode ? [...deals, ...arrivals] : catalog}
           content={content}
           loading={loading || (listingEnabled && productsLoading)}
-          productsLoading={productsLoading}
-          loadingMore={loadingMore}
-          productsError={productsError}
-          onRetryProducts={reloadProducts}
-          productTotal={pagination.total}
-          onLoadMoreProducts={loadMoreProducts}
-          hasMoreProducts={remainingProducts > 0}
-          cities={cities}
           selectedCity={selectedCity}
-          setSelectedCity={setSelectedCity}
           cart={cart}
           onAdd={onAdd}
           onChangeQty={onChangeQty}
           onOptions={openVariantOptions}
           onQuote={onQuote}
           onBuy={onBuy}
-          onCheckout={onCheckout}
           shippingSettings={shippingSettings}
-          shippingQuote={shippingQuote}
-          activeCoupon={activeCoupon}
-          couponCalculation={couponCalculation}
-          couponOffers={couponOffers}
-          onApplyCoupon={onApplyCoupon}
-          onSelectCoupon={onSelectCoupon}
-          onClearCoupon={onClearCoupon}
           promotions={promotions}
-          onOpenLocationModal={onOpenLocationModal}
         />
       </div>}
       {variantProduct && (
@@ -1785,43 +1677,6 @@ export default function Storefront({ categories, products, offers = [], content,
 
       {/* Desktop Storefront View (viewport > 768px) */}
       {isMobileViewport === false && <div className="storefront-desktop">
-        <header className="store-header" ref={storeHeaderRef}>
-          <div className="store-header-inner">
-            <Link href="/" className="store-brand" aria-label="MTBOSS home"><picture className="store-brand-picture"><Image src="/logo.png" alt="MTBOSS" width={46} height={46} sizes="(max-width: 560px) 34px, (max-width: 800px) 39px, 46px" /></picture><small>SHOP</small></Link>
-            <div className="store-location-wrap">
-              <button type="button" className="store-location" onClick={() => (onOpenLocationModal ? onOpenLocationModal() : setCityOpen(!cityOpen))} aria-expanded={cityOpen}>
-                <MapPin size={20} /><span><strong>Deliver to {selectedCity || "your city"}</strong><small>{selectedCity ? "Change location" : "Select delivery location"}</small></span><ChevronDown size={16} />
-              </button>
-              {cityOpen && <div className="store-city-popover"><label htmlFor="store-city">Choose your city</label><select id="store-city" value={selectedCity} onChange={(e) => { setSelectedCity(e.target.value); setCityOpen(false); }}><option value="">Select city</option>{[...new Set(cities)].map((city) => <option key={city} value={city}>{city}</option>)}</select><p>Availability is checked at checkout.</p></div>}
-            </div>
-            <label className="store-search"><Search size={20} /><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={SEARCH_PLACEHOLDERS[placeholderIndex] || content.search_placeholder} aria-label="Search materials" /></label>
-
-            {productManagerHref && <Link href={productManagerHref} className="store-admin-add"><Plus size={18} /> Add Product</Link>}
-            <Link href="/material-orders?role=user" className="store-orders" title="Track orders"><ClipboardList size={18} /><span>Orders</span></Link>
-            <Link
-              href="/wallet"
-              className="store-wallet-btn"
-              aria-label="MTBOSS Cashback Wallet"
-              title="My Cashback Wallet"
-            >
-              <Wallet size={18} />
-              <span className="store-wallet-text">Wallet</span>
-              <span className="store-wallet-pill">₹{walletBalance.toLocaleString('en-IN')}</span>
-            </Link>
-            <Link
-              href="/ShopNow/cart"
-              id="desktop-store-cart-btn"
-              data-cart-target="desktop-cart"
-              className="store-cart-button"
-              aria-label="Shopping Cart"
-            >
-              <ShoppingCart size={18} />
-              <span>My Cart</span>
-              {cartCount > 0 && <b>{cartCount}</b>}
-            </Link>
-          </div>
-        </header>
-
         <ShopCategoryNav
           categories={categories}
           mainCategories={mainCategories}

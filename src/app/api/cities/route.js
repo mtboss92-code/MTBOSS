@@ -84,6 +84,17 @@ export async function GET(req) {
     if (includeInactive && !requireRole(req, 'admin')) return unauthorized();
     const data = await getManagedCities({ includeInactive });
     const cities = data.filter((city) => city.is_active).map((city) => city.name);
+    if (searchParams.has('pincode')) {
+      const pin = searchParams.get('pincode');
+      if (!/^[1-9]\d{5}$/.test(pin)) return NextResponse.json({ success: false }, { status: 400 });
+      const matches = await pool.query(
+        `SELECT DISTINCT lower(trim(city)) AS city FROM suppliers
+         WHERE postal_code = $1 AND status = 'approved' AND is_active = TRUE
+         UNION SELECT DISTINCT lower(trim(city)) FROM vendors
+         WHERE postal_code = $1 AND is_approved = TRUE`, [pin]);
+      const city = cities.find(name => matches.rows.some(row => row.city === name.toLowerCase()));
+      return NextResponse.json({ success: true, city: city || null });
+    }
     // Dropdown / calculator: names only
     if (fields === 'lite' || fields === 'names') {
       return NextResponse.json({

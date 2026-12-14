@@ -1,0 +1,52 @@
+.nav {position:sticky;top:0;z-index:100;background:var(--nav-bg);color:var(--nav-ink);border-bottom:1px solid var(--nav-line);--nav-bg:white;--nav-ink:#132b44;--nav-line:#dbe2e9;--nav-hover:#edf6ff;font-family:Arial,sans-serif}
+.dark {--nav-bg:#111922;--nav-ink:#eff6ff;--nav-line:#374657;--nav-hover:#213349}
+.siteNav {position:sticky;top:0;z-index:100;background:var(--nav-bg);color:var(--nav-ink);border-bottom:1px solid var(--nav-line);--nav-bg:#fff;--nav-ink:#132b44;--nav-line:#dbe2e9;--nav-hover:#edf6ff;font-family:Georgia,serif}
+.siteBar {min-height:65px;padding:0 20px;display:flex;align-items:center;gap:24px}
+.siteLogo {display:flex;align-items:center;flex:none}
+.siteLogo img {width:58px;height:58px;object-fit:contain}
+.siteLinks {display:flex;align-items:center;justify-content:center;gap:4px;flex:1;min-width:0}
+.siteLinks a {display:inline-flex;align-items:center;gap:5px;padding:10px 12px;color:inherit;text-decoration:none;white-space:nowrap;font-size:16px}
+.siteLinks a:hover {color:#1978c3}
+.siteShop {background:#2196e9;color:#071521 !important;border-radius:8px;font-weight:700;margin-left:8px}
+.siteSearch {width:285px;flex:none;font-family:Arial,sans-serif}
+.siteTheme,.siteAccount {display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border:1px solid #1978c3;border-radius:8px;background:transparent;color:inherit;text-decoration:none;font:600 15px Georgia,serif;white-space:nowrap}
+.siteTheme {border-color:var(--nav-line);padding:10px}
+.siteAccount:hover,.siteTheme:hover {background:var(--nav-hover)}
+.bar {max-width:1680px;margin:auto;padding:0 20px;min-height:65px;display:grid;grid-template-columns:auto auto minmax(220px,1fr) auto auto auto auto;gap:clamp(8px,1.3vw,24px);align-items:center}
+.bar :is(button,a,summary) {cursor:pointer}
+.menu,.location,.account {position:relative}
+.bar :is(.menu,.location,.account)>button,.account>a,.orders,.cart,.popup button,.picker button {display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 8px;background:transparent;color:inherit;border:0;font-weight:650;font-size:14px;white-space:nowrap}
+.logo img {width:50px;height:50px;object-fit:contain}
+.location b {display:block;text-align:left}
+.location > button,.location > button:hover,.location > button:active {background:#fff !important;color:var(--nav-ink) !important;box-shadow:none !important}
+.bar .cart {background:#1978c3;color:white;border-radius:8px;padding-inline:12px}
+.cart b {font-variant-numeric:tabular-nums}
+.popup,.picker {position:absolute;top:100%;left:0;background:var(--nav-bg);border:1px solid var(--nav-line);border-radius:10px;box-shadow:0 8px 30px #0002;padding:8px;min-width:205px;max-height:65dvh;overflow:auto;z-index:5}
+.account .popup,.language .popup {left:auto;right:0}
+.language {position:relative}
+.language > button {display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:6px 8px;border:0;background:transparent;color:inherit;font-weight:650;font-size:14px;white-space:nowrap}
+.language > button:hover {background:var(--nav-hover);border-radius:6px}
+.popupTitle {display:block;padding:8px 12px 6px;font-size:13px}
+.popup :is(a,summary,button) {display:block;width:100%;padding:9px 12px;text-align:left;font-size:14px;border-radius:5px}
+.popup summary {display:list-item}
+.popup details a {padding-left:24px}
+.popup :is(a,summary,button):hover {background:var(--nav-hover)}
+.picker {width:245px;padding:14px}
+.picker label {display:grid;gap:4px;font-size:13px;font-weight:600}
+.picker :is(input,select) {padding:8px;border:1px solid var(--nav-line);border-radius:5px;background:var(--nav-bg);color:inherit;width:100%}
+.picker form {margin-top:12px}
+.picker button {color:#1478bc}
+@media(max-width:767px){
+.siteBar {padding:4px 10px;gap:6px;flex-wrap:wrap;justify-content:space-between}
+.siteLogo img {width:44px;height:44px}
+.siteLinks {order:4;width:100%;overflow-x:auto;justify-content:flex-start;gap:0}
+.siteLinks a {font-size:13px;padding:7px 8px}
+.siteLinks a:nth-child(-n+5) {display:none}
+.siteSearch {order:3;width:100%}
+.siteTheme {order:2}
+.siteAccount {order:1;padding:7px 10px;font-size:13px}
+.bar {padding:4px 12px;grid-template-columns:auto 1fr auto auto;grid-template-areas:"logo language account cart" "search search search search" "location location location location";gap:2px 8px}
+.logo{grid-area:logo}.language{grid-area:language}.account{grid-area:account}.cart{grid-area:cart}.location{grid-area:location}.search{grid-area:search;min-width:0}
+.logo img{width:40px;height:40px}.bar .orders,.menu>button span,.cart span{display:none}
+.bar .location>button{min-height:28px;font-size:12px;padding:2px}.location b{display:inline}
+}

@@ -4,9 +4,7 @@ import RequiredAsterisk from '../components/shared/RequiredAsterisk';
 import { useState, useEffect, useMemo, useCallback, useSyncExternalStore } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import {
-  ArrowLeft,
   Home,
   BadgePercent,
   Check,
@@ -95,26 +93,6 @@ function CheckoutForm({ productId: initialProductId }) {
   const productId = String(rawId).replace(/^supplier-/, "");
   const isCartMode = searchParams?.get("mode") === "cart" || (!productId && searchParams?.get("cart") === "1");
   const fromParam = searchParams?.get("from") || "";
-
-  const handleBack = () => {
-    if (fromParam === "cart" || isCartMode) {
-      router.push("/ShopNow/cart");
-      return;
-    }
-    if (fromParam === "shop") {
-      router.push("/ShopNow");
-      return;
-    }
-    if (fromParam === "detail" && (product?.id || productId)) {
-      router.push(`/ShopNow/${product?.id || productId}`);
-      return;
-    }
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      router.back();
-    } else {
-      router.push("/ShopNow");
-    }
-  };
 
   // ── Product / Cart state ────────────────────────────────────────────────────
   const [product, setProduct] = useState(null);
@@ -334,6 +312,12 @@ function CheckoutForm({ productId: initialProductId }) {
       } catch {}
     }
   }, [selectedCity]);
+
+  useEffect(() => {
+    const syncCity = event => { if (event.detail) setSelectedCity(event.detail); };
+    window.addEventListener("MTBOSS_city_changed", syncCity);
+    return () => window.removeEventListener("MTBOSS_city_changed", syncCity);
+  }, []);
 
   const handleAutoDetectCity = () => {
     if (typeof window === "undefined" || !("geolocation" in navigator)) return;
@@ -695,14 +679,6 @@ function CheckoutForm({ productId: initialProductId }) {
   if (submitted) {
     return (
       <div className={`min-h-screen ${bg}`}>
-        <header className={`sticky top-0 z-40 border-b ${isDark ? "bg-zinc-950/95 border-zinc-800" : "bg-white/95 border-slate-200 shadow-sm"} backdrop-blur-md`}>
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-4">
-            <Link href="/ShopNow" className={`p-2 rounded-xl border transition-all ${isDark ? "border-zinc-800 hover:bg-zinc-800 text-zinc-300" : "border-slate-200 hover:bg-slate-100 text-slate-700"}`}>
-              <ArrowLeft size={18} />
-            </Link>
-            <Image src="/logo.png" alt="MTBOSS" width={100} height={28} className="h-7 w-auto object-contain" priority />
-          </div>
-        </header>
 
         <div className="max-w-lg mx-auto px-4 sm:px-6 py-16 text-center">
           <div className="w-20 h-20 mx-auto mb-6 flex items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-xl shadow-emerald-500/30">
@@ -748,34 +724,6 @@ function CheckoutForm({ productId: initialProductId }) {
   return (
     <div className={`min-h-screen ${bg} shop-product-detail-page pb-20`}>
       {/* Header */}
-      <header className={`sticky top-0 z-40 border-b backdrop-blur-md ${isDark ? "bg-zinc-950/95 border-zinc-800" : "bg-white/95 border-slate-200 shadow-xs"}`}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleBack}
-              className={`p-2 rounded-xl border transition-all ${
-                isDark ? "border-zinc-800 hover:bg-zinc-800 text-zinc-300" : "border-slate-200 hover:bg-slate-100 text-slate-700"
-              }`}
-              title="Back"
-              aria-label="Back"
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <Link href="/" className="flex items-center gap-2">
-              <Image src="/logo.png" alt="MTBOSS" width={100} height={28} className="h-7 w-auto object-contain" priority />
-              <span className="hidden sm:inline text-[10px] font-black tracking-widest px-1.5 py-0.5 rounded bg-[var(--brand-blue)] text-slate-950 uppercase">
-                CHECKOUT
-              </span>
-            </Link>
-          </div>
-
-          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border ${isDark ? "bg-zinc-900 border-zinc-800 text-zinc-300" : "bg-slate-50 border-slate-200 text-slate-700"}`}>
-            <ShieldCheck size={16} className="text-emerald-500" />
-            <span className="hidden sm:inline">100% Verified Supplier Checkout</span>
-          </div>
-        </div>
-      </header>
 
       {/* Breadcrumb strip */}
       <nav className={`max-w-6xl mx-auto px-4 sm:px-6 py-3 text-xs ${muted} flex items-center gap-2 overflow-x-auto`}>
