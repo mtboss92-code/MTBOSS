@@ -111,7 +111,18 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </aside>
     </div></section>
 
-    {(contact.heading || contact.introduction) && <section className="sp-contact-block" aria-labelledby="seo-contact-heading"><div className="sp-wrap sp-contact-inner"><div><h2 id="seo-contact-heading">{contact.heading || 'Contact MTBOSS'}</h2>{contact.introduction && <p>{contact.introduction}</p>}{contact.closingParagraph && <p>{contact.closingParagraph}</p>}<address><a href={`tel:${String(contact.phone || '').replace(/[^+\d]/g, '')}`}>{contact.phone}</a>{contact.email && <> <a href={`mailto:${contact.email}`}>{contact.email}</a></>}{contact.officeAddress && <span>{contact.officeAddress}</span>}</address></div><div className="sp-contact-actions">{contact.whatsappUrl && <a className="sp-btn" href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp</a>}{contact.websiteUrl && <SmartLink className="sp-btn" href={contact.websiteUrl}>Website</SmartLink>}{contact.freeQuoteText && <a className="sp-btn" href="#enquiry">{contact.freeQuoteText}</a>}{contact.primaryLinkUrl && <SmartLink className="sp-btn" href={contact.primaryLinkUrl}>{contact.primaryLinkTitle || 'Our service'}</SmartLink>}{contact.secondaryLinkUrl && <SmartLink className="sp-btn" href={contact.secondaryLinkUrl}>{contact.secondaryLinkTitle || 'More services'}</SmartLink>}</div></div></section>}
+    {(contact.heading || contact.introduction) && <section className="sp-contact-block" aria-labelledby="seo-contact-heading"><div className="sp-wrap sp-contact-inner"><h2 id="seo-contact-heading">{contact.heading || 'Contact MTBOSS'}</h2>{contact.introduction && <p>{contact.introduction}</p>}<ul className="sp-contact-list">
+      {contact.phone && <li><strong>Phone:</strong> <a href={`tel:${String(contact.phone).replace(/[^+\d]/g, '')}`}>{contact.phone}</a></li>}
+      {contact.whatsappUrl && <li><strong>WhatsApp:</strong> <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer">Chat with MTBOSS on WhatsApp</a></li>}
+      {contact.email && <li><strong>Email:</strong> <a href={`mailto:${contact.email}`}>{contact.email}</a></li>}
+      {contact.websiteUrl && <li><strong>Website:</strong> <SmartLink href={contact.websiteUrl}>www.mtboss.in</SmartLink></li>}
+      {contact.primaryLinkUrl && <li><strong>{contact.primaryLinkTitle || 'Service page'}:</strong> <SmartLink href={contact.primaryLinkUrl}>{contact.primaryLinkUrl}</SmartLink></li>}
+      {contact.secondaryLinkUrl && <li><strong>{contact.secondaryLinkTitle || 'Related service'}:</strong> <SmartLink href={contact.secondaryLinkUrl}>{contact.secondaryLinkUrl}</SmartLink></li>}
+      {contact.calculatorUrl && <li><strong>Budget Calculator:</strong> <SmartLink href={contact.calculatorUrl}>{contact.calculatorUrl}</SmartLink></li>}
+      {contact.galleryUrl && <li><strong>Project Gallery:</strong> <SmartLink href={contact.galleryUrl}>{contact.galleryUrl}</SmartLink></li>}
+      {contact.officeAddress && <li><strong>Office Address:</strong> {contact.officeAddress}</li>}
+      {contact.freeQuoteText && <li><strong>Free Quote:</strong> {contact.freeQuoteText}</li>}
+    </ul>{contact.closingParagraph && <p>{contact.closingParagraph}</p>}</div></section>}
 
     {faqs.length > 0 && <section className="sp-block alt"><div className="sp-wrap sp-narrow">
       <div className="sp-section-title"><h2>Frequently Asked Questions</h2></div>
@@ -221,14 +232,14 @@ const CSS = `
 .sp-faq:hover button,.sp-faq:focus-within button{background:#1677ff !important;color:#fff}
 .sp-faq i{font-style:normal;font-size:22px;color:#1677ff;transition:color .18s ease}.sp-faq:hover i,.sp-faq:focus-within i{color:#fff}.sp-faq-a{padding:0 18px 16px;background:#fff;color:#33425e}.sp-faq:hover .sp-faq-a,.sp-faq:focus-within .sp-faq-a{background:#fff;color:#33425e}
 .sp-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-.sp-contact-block{padding:42px 0;background:#eef8f8;border-top:1px solid #cfe9e7;border-bottom:1px solid #cfe9e7}.sp-contact-inner{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}.sp-contact-inner>div{min-width:0;width:100%}.sp-contact-block h2{margin:0 0 10px;font-size:30px;color:#0b1629;overflow-wrap:anywhere}.sp-contact-block p{margin:0 0 10px;color:#33425e;max-width:100%;overflow-wrap:anywhere}.sp-contact-block address{display:flex;flex-wrap:wrap;gap:14px;font-style:normal;color:#33425e}.sp-contact-block address a{color:#1677ff}.sp-contact-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start;min-width:0}.sp-contact-actions .sp-btn{max-width:100%;white-space:normal;overflow-wrap:anywhere;background:#fff;color:#1677ff}.sp-contact-actions .sp-btn:hover{background:#1677ff;color:#fff}
+.sp-contact-block{padding:34px 0;background:#fff;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0}.sp-contact-inner{display:block;min-width:0}.sp-contact-block h2{margin:0 0 14px;font-size:30px;line-height:1.25;color:#0b1629;overflow-wrap:anywhere}.sp-contact-block p{margin:0 0 14px;color:#33425e;max-width:100%;line-height:1.65;overflow-wrap:anywhere}.sp-contact-list{margin:0;padding-left:28px;color:#33425e}.sp-contact-list li{padding-left:2px;margin:0 0 10px;line-height:1.55;overflow-wrap:anywhere;word-break:break-word}.sp-contact-list li:last-child{margin-bottom:0}.sp-contact-list strong{font-weight:700}.sp-contact-list a{color:#1677ff;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;word-break:break-word}.sp-contact-list a:hover{color:#0b55c5}
 .sp-link{display:flex;justify-content:space-between;gap:10px;background:#f3f7ff;border:1px solid #dbe6fb;border-radius:10px;padding:12px 16px;color:#0b1629;text-decoration:none;font-weight:600}
 .sp-link:hover{border-color:#1677ff;color:#1677ff}
 .sp-final{background:linear-gradient(135deg,#0b1629,#1677ff);color:#fff;text-align:center;padding:56px 0}
 .sp-final h2{font-size:30px;margin:0 0 8px}.sp-final p{margin:0 0 22px;color:#cfe0ff}
 .sp-footer{background:#0b1629;color:#cfe0ff;padding:38px 0}.sp-footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:28px}.sp-footer strong{display:block;color:#fff;font-size:18px;margin-bottom:10px}.sp-footer p{margin:0;max-width:320px}.sp-footer a{display:block;color:#cfe0ff;text-decoration:none;margin:5px 0}.sp-footer a:hover{color:#fff}
 @container (max-width:860px){
- .sp-contact-inner{grid-template-columns:minmax(0,1fr)}.sp-contact-actions{justify-content:flex-start}
+ .sp-contact-block{padding:28px 0}.sp-contact-block h2{font-size:clamp(23px,6vw,30px)}
  .sp-hero-grid,.sp-main-grid,.sp-sec.with-img{grid-template-columns:1fr}
  .sp-aside{position:static;max-height:none;overflow:visible;order:2}.sp-sec.with-img.left .sp-sec-img{order:0}
  .sp-footer-grid{grid-template-columns:1fr 1fr}
