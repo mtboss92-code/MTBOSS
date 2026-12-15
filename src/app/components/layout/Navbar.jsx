@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import GlobalSearch from "../shared/GlobalSearch";
-import { MapPin, ChevronDown, UserRound, Package, ShoppingCart, Sun, Moon, Globe2 } from "lucide-react";
+import { MapPin, ChevronDown, UserRound, Package, ShoppingCart, Sun, Moon, Globe2, Menu, X } from "lucide-react";
 import { useShopLocation } from "@/hooks/useShopLocation";
 import { useCities } from "@/hooks/useCities";
 import { getDashboardPath, resolveWebAuthUser, syncWebLogout } from "@/lib/client-session";
@@ -41,6 +41,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
   const router = useRouter();
   const pathname = usePathname();
   const [panel, setPanel] = useState("");
+  const [shopLocationOpen, setShopLocationOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const { language, setLanguage, t } = useLanguage();
   const navRef = useRef(null);
@@ -48,6 +49,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
   const inShop = pathname === "/ShopNow" || pathname.startsWith("/ShopNow/");
   const toggle = name => setPanel(current => current === name ? "" : name);
   const close = () => setPanel("");
+  const toggleMobileMenu = () => setPanel(current => current === "mobile-menu" ? "" : "mobile-menu");
 
   useEffect(() => {
     function updateCart() {
@@ -155,6 +157,15 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
     </div>
   ) : null;
 
+  const publicLinks = [
+    ["/", t("home")],
+    ["/quick", t("services")],
+    ["/Services/professionals", t("professionals")],
+    ["/Services/all", t("construction")],
+    ["/calculator", t("budgetCalculator")],
+    ["/ShopNow", t("shopNow")],
+  ];
+
   if (!inShop) {
     return (
       <nav ref={navRef} aria-label="Main navigation" className={`${styles.siteNav} ${isDarkMode ? styles.dark : ""}`}>
@@ -182,6 +193,46 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
           ) : (
             <Link href="/login" className={styles.siteAccount}>{t("signIn")}</Link>
           )}
+          {user && user.role !== "admin" && <button
+            type="button"
+            className={styles.mobileProfileControl}
+            onClick={() => toggleMobileMenu()}
+            aria-label="Open profile and account menu"
+          >
+            <UserRound size={19} aria-hidden="true" />
+          </button>}
+          <Link href="/ShopNow" onClick={close} className={styles.mobileShopLink} aria-label="Shop Now">
+            <ShoppingCart size={16} aria-hidden="true" /> <span>Shop Now</span>
+          </Link>
+          <button
+            type="button"
+            className={styles.mobileMenuButton}
+            onClick={toggleMobileMenu}
+            aria-label={panel === "mobile-menu" ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={panel === "mobile-menu"}
+            aria-controls="public-mobile-menu"
+          >
+            {panel === "mobile-menu" ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
+          </button>
+          <div
+            id="public-mobile-menu"
+            className={`${styles.mobileMenu} ${panel === "mobile-menu" ? styles.mobileMenuOpen : ""}`}
+            role="menu"
+            aria-hidden={panel !== "mobile-menu"}
+          >
+            <div className={styles.mobileMenuSearch}>
+              <GlobalSearch user={user} isDarkMode={isDarkMode} />
+            </div>
+            <button type="button" role="menuitem" className={styles.mobileThemeItem} onClick={() => { toggleTheme(); close(); }}>
+              {isDarkMode ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />} {isDarkMode ? "Light mode" : "Dark mode"}
+            </button>
+            {publicLinks.map(([href, label]) => <Link key={href} href={href} role="menuitem" onClick={close}>{label}</Link>)}
+            {user ? <>
+              <Link href={profile} role="menuitem" onClick={close}>Profile</Link>
+              <Link href={dashboard} role="menuitem" onClick={close}>Dashboard</Link>
+              <button type="button" role="menuitem" onClick={() => { close(); void handleLogout(); }}>Logout</button>
+            </> : <Link href="/login" role="menuitem" onClick={close}>{t("signIn")}</Link>}
+          </div>
         </div>
       </nav>
     );
@@ -191,20 +242,20 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
     <nav ref={navRef} aria-label="Main navigation" className={`site-navbar ${styles.nav} ${isDarkMode ? styles.dark : ""}`}>
       <div className={styles.bar}>
         <Link href="/" onClick={close} className={styles.logo}><Image src="/logo.png" alt="MTBOSS Home" width={52} height={52} priority /></Link>
-        <div className={styles.location}>
+        <div className={`${styles.location} ${styles.shopLocation}`}>
           <button type="button" aria-expanded={panel === "location"} onClick={() => toggle("location")}><MapPin size={18}/>
             <span>{t("deliverTo")} <b>{selectedCity || t("selectLocation")}</b></span><ChevronDown size={14}/></button>
           {panel === "location" && <DeliveryPicker onSelect={city => { setSelectedCity(city); close(); }} />}
         </div>
-        <div className={styles.search} onFocus={close}><GlobalSearch key={inShop ? "shop" : "site"} inShop={inShop} user={user} isDarkMode={isDarkMode}/></div>
-        <div className={styles.account}>
+        <div className={`${styles.search} ${styles.shopSearch}`} onFocus={close}><GlobalSearch key={inShop ? "shop" : "site"} inShop={inShop} user={user} isDarkMode={isDarkMode}/></div>
+        <div className={`${styles.account} ${styles.shopAccount}`}>
           {user ? user.role === 'admin' ? adminHeader : <div className={styles.shopAuth}>
               <Link href={dashboard} onClick={close}>Dashboard</Link>
               <button onClick={() => { close(); void handleLogout(); }}>Logout</button>
             </div>
             : <Link href="/login"><UserRound size={18}/>{t("signIn")}</Link>}
         </div>
-        <div className={styles.language}>
+        <div className={`${styles.language} ${styles.shopLanguage}`}>
           <button type="button" aria-expanded={panel === "language"} onClick={() => toggle("language")}>
             <Globe2 size={17}/><b>{language}</b><ChevronDown size={13}/>
           </button>
@@ -220,8 +271,31 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             ))}
           </div>}
         </div>
-        <Link className={styles.orders} href={loggedLink(orders)}><Package size={18}/>Returns &amp; Orders</Link>
-        <Link className={styles.cart} href="/ShopNow/cart" data-cart-target="shared-cart" aria-label={`Cart (${cartCount})`}><ShoppingCart size={19}/><span>Cart</span><b>{cartCount}</b></Link>
+        <Link className={`${styles.orders} ${styles.shopOrders}`} href={loggedLink(orders)}><Package size={18}/>Returns &amp; Orders</Link>
+        <Link className={`${styles.cart} ${styles.shopCart}`} href="/ShopNow/cart" data-cart-target="shared-cart" aria-label={`Cart (${cartCount})`}><ShoppingCart size={19}/><span>Cart</span><b>{cartCount}</b></Link>
+        <button type="button" className={styles.shopMobileMenuButton} onClick={() => setPanel(current => current === "shop-mobile-menu" ? "" : "shop-mobile-menu")} aria-label={panel === "shop-mobile-menu" ? "Close ShopNow menu" : "Open ShopNow menu"} aria-expanded={panel === "shop-mobile-menu"} aria-controls="shop-mobile-menu">
+          {panel === "shop-mobile-menu" ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
+        </button>
+        <div id="shop-mobile-menu" className={`${styles.shopMobileMenu} ${panel === "shop-mobile-menu" ? styles.mobileMenuOpen : ""}`} aria-hidden={panel !== "shop-mobile-menu"}>
+          <div className={styles.mobileMenuSearch}><GlobalSearch inShop user={user} isDarkMode={isDarkMode} /></div>
+          <button type="button" className={styles.shopMobileLocation} onClick={() => setShopLocationOpen(value => !value)}>
+            <MapPin size={17} aria-hidden="true" /> {selectedCity || t("selectLocation")} <ChevronDown size={14} aria-hidden="true" />
+          </button>
+          <div className={shopLocationOpen ? styles.shopPickerOpen : styles.shopPickerClosed}>
+            <DeliveryPicker onSelect={city => { setSelectedCity(city); setShopLocationOpen(false); close(); }} />
+          </div>
+          <div className={styles.shopMobileLanguage}>
+            <strong><Globe2 size={17} aria-hidden="true" /> Language</strong>
+            {["EN", "HI", "TA", "TE"].map(code => <button key={code} type="button" aria-pressed={language === code} onClick={() => setLanguage(code)}>{code}</button>)}
+          </div>
+          <Link href={loggedLink(orders)} onClick={close}><Package size={17}/> Returns &amp; Orders</Link>
+          <Link href="/ShopNow/cart" onClick={close}><ShoppingCart size={17}/> Cart <b>{cartCount}</b></Link>
+          {user ? <>
+            <Link href={dashboard} onClick={close}>Dashboard</Link>
+            <button type="button" onClick={() => { close(); void handleLogout(); }}>Logout</button>
+          </> : <Link href="/login" onClick={close}><UserRound size={17}/> {t("signIn")}</Link>}
+          <button type="button" onClick={() => { toggleTheme(); close(); }}>{isDarkMode ? <Sun size={17}/> : <Moon size={17}/>} {isDarkMode ? "Light mode" : "Dark mode"}</button>
+        </div>
       </div>
     </nav>
   );

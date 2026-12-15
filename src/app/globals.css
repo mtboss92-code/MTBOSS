@@ -463,11 +463,6 @@ button[aria-expanded="true"]:not(:where(.shop-page, .shop-page *, .admin-dashboa
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .site-navbar .nav-theme-toggle {
-    width: 40px !important;
-    min-width: 40px !important;
-    height: 40px !important;
-  }
 }
 
 /* Disable global button transition & hover styles for flat choice/tab buttons */
