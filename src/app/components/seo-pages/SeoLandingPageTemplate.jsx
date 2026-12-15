@@ -221,14 +221,14 @@ const CSS = `
 .sp-faq:hover button,.sp-faq:focus-within button{background:#1677ff !important;color:#fff}
 .sp-faq i{font-style:normal;font-size:22px;color:#1677ff;transition:color .18s ease}.sp-faq:hover i,.sp-faq:focus-within i{color:#fff}.sp-faq-a{padding:0 18px 16px;background:#fff;color:#33425e}.sp-faq:hover .sp-faq-a,.sp-faq:focus-within .sp-faq-a{background:#fff;color:#33425e}
 .sp-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-.sp-contact-block{padding:42px 0;background:#eef8f8;border-top:1px solid #cfe9e7;border-bottom:1px solid #cfe9e7}.sp-contact-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center}.sp-contact-block h2{margin:0 0 10px;font-size:30px;color:#0b1629}.sp-contact-block p{margin:0 0 10px;color:#33425e;max-width:850px}.sp-contact-block address{display:flex;flex-wrap:wrap;gap:14px;font-style:normal;color:#33425e}.sp-contact-block address a{color:#1677ff}.sp-contact-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}.sp-contact-actions .sp-btn{background:#fff;color:#1677ff}.sp-contact-actions .sp-btn:hover{background:#1677ff;color:#fff}
+.sp-contact-block{padding:42px 0;background:#eef8f8;border-top:1px solid #cfe9e7;border-bottom:1px solid #cfe9e7}.sp-contact-inner{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,420px);gap:28px;align-items:center}.sp-contact-inner>div{min-width:0}.sp-contact-block h2{margin:0 0 10px;font-size:30px;color:#0b1629;overflow-wrap:anywhere}.sp-contact-block p{margin:0 0 10px;color:#33425e;max-width:850px;overflow-wrap:anywhere}.sp-contact-block address{display:flex;flex-wrap:wrap;gap:14px;font-style:normal;color:#33425e}.sp-contact-block address a{color:#1677ff}.sp-contact-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;min-width:0}.sp-contact-actions .sp-btn{max-width:100%;white-space:normal;overflow-wrap:anywhere;background:#fff;color:#1677ff}.sp-contact-actions .sp-btn:hover{background:#1677ff;color:#fff}
 .sp-link{display:flex;justify-content:space-between;gap:10px;background:#f3f7ff;border:1px solid #dbe6fb;border-radius:10px;padding:12px 16px;color:#0b1629;text-decoration:none;font-weight:600}
 .sp-link:hover{border-color:#1677ff;color:#1677ff}
 .sp-final{background:linear-gradient(135deg,#0b1629,#1677ff);color:#fff;text-align:center;padding:56px 0}
 .sp-final h2{font-size:30px;margin:0 0 8px}.sp-final p{margin:0 0 22px;color:#cfe0ff}
 .sp-footer{background:#0b1629;color:#cfe0ff;padding:38px 0}.sp-footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:28px}.sp-footer strong{display:block;color:#fff;font-size:18px;margin-bottom:10px}.sp-footer p{margin:0;max-width:320px}.sp-footer a{display:block;color:#cfe0ff;text-decoration:none;margin:5px 0}.sp-footer a:hover{color:#fff}
 @container (max-width:860px){
- .sp-contact-inner{grid-template-columns:1fr}.sp-contact-actions{justify-content:flex-start}
+ .sp-contact-inner{grid-template-columns:minmax(0,1fr)}.sp-contact-actions{justify-content:flex-start}
  .sp-hero-grid,.sp-main-grid,.sp-sec.with-img{grid-template-columns:1fr}
  .sp-aside{position:static;max-height:none;overflow:visible;order:2}.sp-sec.with-img.left .sp-sec-img{order:0}
  .sp-footer-grid{grid-template-columns:1fr 1fr}
