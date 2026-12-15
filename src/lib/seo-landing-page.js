@@ -1,4 +1,5 @@
 import sanitizeHtmlLibrary from 'sanitize-html';
+import { DEFAULT_CONTACT_DETAILS, deriveContactDetails, isContactPlaceholder } from './seo-contact-details.js';
 
 export const PAGE_STATUSES = Object.freeze(['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'PUBLISHED', 'UNPUBLISHED', 'REJECTED', 'ARCHIVED', 'ERROR']);
 export const LAYOUT_TYPES = Object.freeze(['text', 'highlight', 'image-left', 'image-right', 'full-width', 'cards', 'list', 'cta']);
@@ -70,6 +71,7 @@ export function emptySeoPage() {
             stats: [],
         },
         contentSections: [],
+        contactDetails: { ...DEFAULT_CONTACT_DETAILS },
         faqs: [],
         relatedServiceIds: [],
         relatedLinks: [],
@@ -172,6 +174,7 @@ export function normalizeSeoPage(input = {}) {
                 { text: text(section.cta.text, 100), href: text(section.cta.href, 2000) } : (text(section?.cta, 100) ? { text: text(section.cta, 100), href: '' } : null),
             background: text(section?.background, 40),
         })).filter((section) => section.heading || section.html),
+        contactDetails: deriveContactDetails({ primaryKeyword: src.focusKeyword, title: src.title, h1: hero.h1, slug: src.slug, contactDetails: src.contactDetails || src.contact_details }),
         faqs: (Array.isArray(src.faqs) ? src.faqs : []).map((faq, index) => ({
             id: text(faq?.id, 80) || `faq-${index + 1}`,
             question: text(faq?.question, 500),
@@ -249,6 +252,16 @@ export function validateSeoPage(record, { existingSlug = null, batch = null, for
     if (!data.focusKeyword) warnings.push('Focus keyword is missing.');
     if (!data.hero.h1) warnings.push('Hero H1 is missing; the page title will be used.');
     if (data.featuredImageUrl && !data.featuredImageAlt) warnings.push('Featured image alt text is missing.');
+    const contact = data.contactDetails;
+    for (const [label, value] of [['Contact section heading', contact.heading], ['Contact introduction', contact.introduction], ['Free quote text', contact.freeQuoteText], ['Contact closing paragraph', contact.closingParagraph]]) {
+        if (forSubmit && isContactPlaceholder(value)) errors.push(`${label} is required before publishing.`);
+    }
+    if (contact.phone && !/^\+?[0-9\s().-]{10,}$/.test(contact.phone)) errors.push('Contact phone number is invalid.');
+    if (contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) errors.push('Contact email format is invalid.');
+    if (contact.whatsappUrl && !/^https:\/\/wa\.me\/[0-9]+$/i.test(contact.whatsappUrl)) errors.push('WhatsApp URL must use https://wa.me/ followed by the complete country code and number.');
+    for (const [label, value] of [['Website', contact.websiteUrl], ['Primary service URL', contact.primaryLinkUrl], ['Secondary service URL', contact.secondaryLinkUrl], ['Budget calculator URL', contact.calculatorUrl], ['Project gallery URL', contact.galleryUrl]]) {
+        if (value && !/^(https?:\/\/|\/)/i.test(value)) errors.push(`${label} must be an HTTP(S) URL or an internal path.`);
+    }
     if (!data.contentSections.length) warnings.push('No content sections found.');
     const anchors = new Set();
     for (const section of data.contentSections) {
@@ -260,6 +273,7 @@ export function validateSeoPage(record, { existingSlug = null, batch = null, for
         if (!data.metaTitle) errors.push('SEO title is required before submitting for approval.');
         if (!data.metaDescription) errors.push('Meta description is required before submitting for approval.');
         if (!data.contentSections.length) errors.push('At least one content section is required before submitting for approval.');
+        if (!data.contactDetails.heading || !data.contactDetails.introduction) errors.push('Contact Details must be completed before submitting for approval.');
     }
     return { data, errors, warnings: [...new Set(warnings)] };
 }
@@ -315,7 +329,7 @@ const COLUMNS = [
     'external_id', 'slug', 'title', 'short_description', 'featured_image_url', 'featured_image_alt',
     'meta_title', 'meta_description', 'focus_keyword', 'secondary_keywords', 'canonical_url', 'og_title', 'og_description', 'og_image_url',
     'twitter_title', 'twitter_description', 'twitter_image_url', 'robots_index', 'robots_follow', 'sitemap_include', 'sitemap_priority', 'change_frequency',
-    'hero_json', 'content_sections_json', 'faqs_json', 'related_service_ids', 'related_links_json', 'schema_json',
+    'hero_json', 'content_sections_json', 'contact_details_json', 'faqs_json', 'related_service_ids', 'related_links_json', 'schema_json',
     'enabled_default_sections_json',
 ];
 
@@ -326,7 +340,7 @@ function pageValues(page) {
         empty(page.metaTitle), empty(page.metaDescription), empty(page.focusKeyword), empty(page.secondaryKeywords), empty(page.canonicalUrl),
         empty(page.ogTitle), empty(page.ogDescription), empty(page.ogImageUrl), empty(page.twitterTitle), empty(page.twitterDescription), empty(page.twitterImageUrl),
         page.robotsIndex, page.robotsFollow, page.sitemapInclude, page.sitemapPriority, page.changeFrequency,
-        JSON.stringify(page.hero), JSON.stringify(page.contentSections), JSON.stringify(page.faqs), page.relatedServiceIds, JSON.stringify(page.relatedLinks),
+        JSON.stringify(page.hero), JSON.stringify(page.contentSections), JSON.stringify(page.contactDetails), JSON.stringify(page.faqs), page.relatedServiceIds, JSON.stringify(page.relatedLinks),
         page.schema ? JSON.stringify(page.schema) : null,
         JSON.stringify(page.enabledDefaultSections || DEFAULT_ENABLED_SECTIONS),
     ];
@@ -361,6 +375,7 @@ export function rowToSeoPage(row) {
         changeFrequency: row.change_frequency,
         hero: row.hero_json,
         contentSections: row.content_sections_json,
+        contactDetails: row.contact_details_json,
         faqs: row.faqs_json,
         relatedServiceIds: (row.related_service_ids || []).map(Number),
         relatedLinks: row.related_links_json,
@@ -479,7 +494,7 @@ export async function insertSeoPageDraft(client, page, staffId) {
         [data.slug]
     );
     const values = pageValues(data);
-    const casts = placeholders(COLUMNS.length).map((p, i) => (['hero_json', 'content_sections_json', 'faqs_json', 'related_links_json', 'schema_json', 'enabled_default_sections_json'].includes(COLUMNS[i]) ? `${p}::jsonb` : COLUMNS[i] === 'related_service_ids' ? `${p}::bigint[]` : p));
+    const casts = placeholders(COLUMNS.length).map((p, i) => (['hero_json', 'content_sections_json', 'contact_details_json', 'faqs_json', 'related_links_json', 'schema_json', 'enabled_default_sections_json'].includes(COLUMNS[i]) ? `${p}::jsonb` : COLUMNS[i] === 'related_service_ids' ? `${p}::bigint[]` : p));
     const result = await client.query(
         `INSERT INTO seo_landing_pages (${COLUMNS.join(', ')}, status, created_by_staff, updated_by_staff)
      VALUES (${casts.join(', ')}, 'DRAFT', $${COLUMNS.length + 1}, $${COLUMNS.length + 1}) RETURNING *`, [...values, staffId || null]
@@ -496,7 +511,7 @@ export async function updateSeoPageDraft(client, id, page, staffId) {
     const data = normalizeSeoPage(page);
     const values = pageValues(data);
     const sets = COLUMNS.map((column, index) => {
-        const cast = ['hero_json', 'content_sections_json', 'faqs_json', 'related_links_json', 'schema_json', 'enabled_default_sections_json'].includes(column) ? '::jsonb' : column === 'related_service_ids' ? '::bigint[]' : '';
+        const cast = ['hero_json', 'content_sections_json', 'contact_details_json', 'faqs_json', 'related_links_json', 'schema_json', 'enabled_default_sections_json'].includes(column) ? '::jsonb' : column === 'related_service_ids' ? '::bigint[]' : '';
         return `${column} = $${index + 1}${cast}`;
     });
     const result = await client.query(

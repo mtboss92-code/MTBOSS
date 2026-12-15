@@ -26,10 +26,16 @@ const HERO_FIELDS = [
     'Secondary Button Link', 'Phone / WhatsApp', 'Stat 1 Label', 'Stat 1 Value',
     'Stat 2 Label', 'Stat 2 Value', 'Stat 3 Label', 'Stat 3 Value',
 ];
+const CONTACT_FIELDS = [
+    'Contact Section Heading', 'Contact Introduction', 'Phone', 'WhatsApp Link', 'Email', 'Website',
+    'Primary Service Link Title', 'Primary Service Link URL', 'Secondary Service Link Title', 'Secondary Service Link URL',
+    'Budget Calculator URL', 'Project Gallery URL', 'Office Address', 'Free Quote Text', 'Contact Closing Paragraph',
+];
 const INSTRUCTIONS = [
     'Do not remove the field labels. Replace only the text after each label.',
     'Use MTBoss services and cities in examples (waterproofing, construction, pest control, interiors).',
-    'For each section, fill Section Heading with only its title and Section Content with its paragraphs. Repeat both rows for each new section.',
+    'For each section, fill Section Heading with only its title and Section Content with its paragraphs. Repeat both rows for each new section. Do not enter Contact Details as a normal content section; it has its own dedicated section below.',
+    'Complete the Contact Details section according to the Primary Keyword, service and target city. Do not copy the same contact heading and paragraph into every SEO page. Keep the provided MTBOSS phone, WhatsApp, email, website and office address unchanged unless an administrator officially updates them.',
     'Upload the completed DOCX in SEO Workspace > Manage SEO Pages. Imports always save as drafts.',
 ];
 const DEFAULT_IMAGE_FIELDS = new Set(['Open Graph Image URL', 'Twitter Image URL', 'Featured Image URL', 'Hero Image URL']);
@@ -39,14 +45,14 @@ const borders = { top: border, bottom: border, left: border, right: border, insi
 const fieldText = (text, options = {}) => new Paragraph({ spacing: { after: 0 }, children: [new TextRun({ text, font: 'Aptos', size: 20, ...options })] });
 const sectionHeading = (text) => new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 320, after: 140 }, children: [new TextRun({ text, bold: true, color: '17365D', font: 'Aptos Display' })] });
 
-function fieldsTable(fields) {
+function fieldsTable(fields, values = {}) {
     return new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         borders,
         rows: fields.map((field) => new TableRow({
             children: [
                 new TableCell({ width: { size: 34, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: 'EAF2FB' }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(`${field}:`, { bold: true, color: '17365D' })] }),
-                new TableCell({ width: { size: 66, type: WidthType.PERCENTAGE }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(field === 'Robots' ? 'index, follow' : '[Enter value]', { color: '667085' })] }),
+                new TableCell({ width: { size: 66, type: WidthType.PERCENTAGE }, margins: { top: 100, bottom: 100, left: 120, right: 120 }, children: [fieldText(values[field] || (field === 'Robots' ? 'index, follow' : '[Enter value]'), { color: values[field] ? '162033' : '667085' })] }),
             ]
         })),
     });
@@ -73,6 +79,13 @@ export async function createSeoPageDocxTemplate({ sample = false } = {}) {
         'Stat 2 Value': '500+',
         'Stat 3 Label': 'Service Warranty',
         'Stat 3 Value': 'Up to 5 Years',
+        'Contact Section Heading': 'Contact MTBOSS: Waterproofing Contractor in Moradabad',
+        'Contact Introduction': 'Facing roof leakage, wall dampness or basement seepage in Moradabad? Contact MTBOSS for a waterproofing inspection and suitable treatment recommendation.',
+        Phone: '+91 94584 10866', 'WhatsApp Link': 'https://wa.me/919458410866', Email: 'mtboss2016@gmail.com', Website: 'https://www.mtboss.in/',
+        'Budget Calculator URL': 'https://www.mtboss.in/calculator', 'Project Gallery URL': 'https://www.mtboss.in/FeaturedProjects/ProjectGallery',
+        'Office Address': "Harthala, Kanth Road, Behind KR Collection, near Domino's, Moradabad, Uttar Pradesh, India",
+        'Free Quote Text': 'Request a waterproofing inspection and quote in Moradabad.',
+        'Contact Closing Paragraph': 'If you are looking for a waterproofing contractor in Moradabad, contact MTBOSS to arrange an inspection and discuss the most suitable treatment for the affected area.',
     };
 
     const fill = (field) => (sample && sampleMap[field]) || (DEFAULT_IMAGE_FIELDS.has(field) ? DEFAULT_SEO_IMAGE : field === 'Robots' ? 'index, follow' : '[Enter value]');
@@ -158,6 +171,8 @@ export async function createSeoPageDocxTemplate({ sample = false } = {}) {
                 }),
                 sectionHeading('CONTENT SECTIONS'),
                 fieldsTable(['Section Heading', 'Section Content', 'Section Heading', 'Section Content']),
+                sectionHeading('CONTACT DETAILS'),
+                fieldsTable(CONTACT_FIELDS, sample ? Object.fromEntries(CONTACT_FIELDS.map((field) => [field, sampleMap[field]])) : { Phone: '+91 94584 10866', 'WhatsApp Link': 'https://wa.me/919458410866', Email: 'mtboss2016@gmail.com', Website: 'https://www.mtboss.in/', 'Budget Calculator URL': 'https://www.mtboss.in/calculator', 'Project Gallery URL': 'https://www.mtboss.in/FeaturedProjects/ProjectGallery', 'Office Address': "Harthala, Kanth Road, Behind KR Collection, near Domino's, Moradabad, Uttar Pradesh, India" }),
                 sectionHeading('FAQS'),
                 new Paragraph({ children: [new TextRun({ text: sample ? 'Question: How long does terrace waterproofing last?' : 'Question: [Enter question]', bold: true })] }),
                 new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: sample ? 'With proper surface preparation and maintenance, MTBoss systems are designed for multi-year protection backed by service warranty terms.' : '[Enter answer]', color: sample ? '162033' : '667085' })] }),
@@ -214,6 +229,23 @@ Section Heading: Why Choose MTBoss Waterproofing
 Section Content: Our certified team inspects the source of dampness, prepares the surface, and applies warranty-backed waterproofing systems for terraces, bathrooms and basements.
 Section Heading: Our Process
 Section Content: Inspection, surface preparation, membrane application, curing and quality checks.
+
+CONTACT DETAILS
+Contact Section Heading: Contact MTBOSS: Waterproofing Contractor in Moradabad
+Contact Introduction: Facing roof leakage, wall dampness or basement seepage in Moradabad? Contact MTBOSS for a waterproofing inspection and suitable treatment recommendation.
+Phone: +91 94584 10866
+WhatsApp Link: https://wa.me/919458410866
+Email: mtboss2016@gmail.com
+Website: https://www.mtboss.in/
+Primary Service Link Title: Architecture and Interior Services
+Primary Service Link URL: /quick/architecture-interior
+Secondary Service Link Title: Building Contractor Service
+Secondary Service Link URL: /quick/building-contractor
+Budget Calculator URL: https://www.mtboss.in/calculator
+Project Gallery URL: https://www.mtboss.in/FeaturedProjects/ProjectGallery
+Office Address: Harthala, Kanth Road, Behind KR Collection, near Domino's, Moradabad, Uttar Pradesh, India
+Free Quote Text: Request a waterproofing inspection and quote in Moradabad.
+Contact Closing Paragraph: If you are looking for a waterproofing contractor in Moradabad, contact MTBOSS to arrange an inspection and discuss the most suitable treatment for the affected area.
 
 FAQS
 Question: How long does terrace waterproofing last?

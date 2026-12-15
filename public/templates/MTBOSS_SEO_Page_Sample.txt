@@ -9,6 +9,10 @@ Meta Title: Waterproofing Contractor in Moradabad | MTBOSS
 Meta Description: Hire MTBoss for leak-proof terrace, bathroom and basement waterproofing in Moradabad with warranty-backed workmanship.
 Primary Keyword: waterproofing contractor moradabad
 Secondary Keywords: terrace waterproofing, bathroom waterproofing, basement sealing
+Canonical URL: https://www.MTBOSS.in/landing/waterproofing-contractor-moradabad
+Open Graph Image URL: https://www.MTBOSS.in/og-top-interior-designer-in-meerut.jpg
+Twitter Image URL: https://www.MTBOSS.in/og-top-interior-designer-in-meerut.jpg
+Featured Image URL: https://www.MTBOSS.in/og-top-interior-designer-in-meerut.jpg
 Robots: index, follow
 
 HERO BANNER
@@ -26,11 +30,32 @@ Stat 2 Value: 500+
 Stat 3 Label: Service Warranty
 Stat 3 Value: Up to 5 Years
 
+RELATED LINKS
+Related Links:
+Construction budget calculator | /construction-budget-calculator
+
 CONTENT SECTIONS
-H2: Why Choose MTBoss Waterproofing
-Our certified team inspects the source of dampness, prepares the surface, and applies warranty-backed waterproofing systems for terraces, bathrooms and basements.
-H3: Our Process
-Inspection, surface preparation, membrane application, curing and quality checks.
+Section Heading: Why Choose MTBoss Waterproofing
+Section Content: Our certified team inspects the source of dampness, prepares the surface, and applies warranty-backed waterproofing systems for terraces, bathrooms and basements.
+Section Heading: Our Process
+Section Content: Inspection, surface preparation, membrane application, curing and quality checks.
+
+CONTACT DETAILS
+Contact Section Heading: Contact MTBOSS: Waterproofing Contractor in Moradabad
+Contact Introduction: Facing roof leakage, wall dampness or basement seepage in Moradabad? Contact MTBOSS for a waterproofing inspection and suitable treatment recommendation.
+Phone: +91 94584 10866
+WhatsApp Link: https://wa.me/919458410866
+Email: mtboss2016@gmail.com
+Website: https://www.mtboss.in/
+Primary Service Link Title: Architecture and Interior Services
+Primary Service Link URL: /quick/architecture-interior
+Secondary Service Link Title: Building Contractor Service
+Secondary Service Link URL: /quick/building-contractor
+Budget Calculator URL: https://www.mtboss.in/calculator
+Project Gallery URL: https://www.mtboss.in/FeaturedProjects/ProjectGallery
+Office Address: Harthala, Kanth Road, Behind KR Collection, near Domino's, Moradabad, Uttar Pradesh, India
+Free Quote Text: Request a waterproofing inspection and quote in Moradabad.
+Contact Closing Paragraph: If you are looking for a waterproofing contractor in Moradabad, contact MTBOSS to arrange an inspection and discuss the most suitable treatment for the affected area.
 
 FAQS
 Question: How long does terrace waterproofing last?

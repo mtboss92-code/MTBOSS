@@ -1,4 +1,5 @@
 import { DEFAULT_SEO_IMAGE } from '@/lib/seo-landing-page';
+import { DEFAULT_CONTACT_DETAILS, deriveContactDetails } from '@/lib/seo-contact-details';
 
 export const uid = (p = 'id') => `${p}-${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36).slice(-3)}`;
 
@@ -41,7 +42,7 @@ export function emptyPage() {
     canonicalUrl: '', ogTitle: '', ogDescription: '', ogImageUrl: DEFAULT_SEO_IMAGE, twitterTitle: '', twitterDescription: '', twitterImageUrl: DEFAULT_SEO_IMAGE,
     robotsIndex: true, robotsFollow: true, sitemapInclude: true, sitemapPriority: 0.7, changeFrequency: 'monthly',
     featuredImageUrl: DEFAULT_SEO_IMAGE, featuredImageAlt: '',
-    hero: emptyHero(), contentSections: [emptySection()], faqs: [], relatedServiceIds: [], relatedLinks: [], schemaJson: null,
+    hero: emptyHero(), contentSections: [emptySection()], contactDetails: { ...DEFAULT_CONTACT_DETAILS }, faqs: [], relatedServiceIds: [], relatedLinks: [], schemaJson: null,
     showQuickHomeServices: true, showConstructionServices: true, showFreePlanningTool: true, showFooter: true,
     showFinalCTA: true,
     enabledDefaultSections: { quickHomeServices: true, constructionServices: true, freePlanningTool: true, finalCTA: true, footer: true },
@@ -53,6 +54,7 @@ export function normalizePage(input) {
   const base = emptyPage();
   const src = input && typeof input === 'object' ? input : {};
   const page = { ...base, ...src, hero: { ...base.hero, ...(src.hero || {}) } };
+  page.contactDetails = deriveContactDetails({ primaryKeyword: page.focusKeyword, title: page.title, h1: page.hero.h1, slug: page.slug, contactDetails: { ...base.contactDetails, ...(src.contactDetails || {}) } });
   page.featuredImageUrl = page.featuredImageUrl || DEFAULT_SEO_IMAGE;
   page.ogImageUrl = page.ogImageUrl || DEFAULT_SEO_IMAGE;
   page.twitterImageUrl = page.twitterImageUrl || DEFAULT_SEO_IMAGE;

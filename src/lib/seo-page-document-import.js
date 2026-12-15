@@ -46,6 +46,22 @@ export const FIELD_MAP = new Map([
     ['section background', 'section.background'],
     ['section content', 'section.html'],
     ['section description', 'section.html'],
+    // Dedicated Contact Details block
+    ['contact section heading', 'contact.heading'],
+    ['contact introduction', 'contact.introduction'],
+    ['phone', 'contact.phone'],
+    ['whatsapp link', 'contact.whatsappUrl'],
+    ['email', 'contact.email'],
+    ['website', 'contact.websiteUrl'],
+    ['primary service link title', 'contact.primaryLinkTitle'],
+    ['primary service link url', 'contact.primaryLinkUrl'],
+    ['secondary service link title', 'contact.secondaryLinkTitle'],
+    ['secondary service link url', 'contact.secondaryLinkUrl'],
+    ['budget calculator url', 'contact.calculatorUrl'],
+    ['project gallery url', 'contact.galleryUrl'],
+    ['office address', 'contact.officeAddress'],
+    ['free quote text', 'contact.freeQuoteText'],
+    ['contact closing paragraph', 'contact.closingParagraph'],
     // Tab 4 - FAQs (repeatable)
     ['faq question', 'faq.question'],
     ['question', 'faq.question'],
@@ -85,7 +101,7 @@ export const FIELD_MAP = new Map([
 ]);
 
 const PLACEHOLDER = /^\s*\[(?:enter|add|one item|optional|required|one per line)[^\]]*\]\s*$/i;
-const BANNER = /^(MTBoss|SEO LANDING PAGE TEMPLATE|TAB \d\b.*|INSTRUCTIONS|BASIC INFORMATION|HERO SECTION|CONTENT SECTIONS|FAQS|SEO SETTINGS|RELATED LINKS & SCHEMA)$/i;
+const BANNER = /^(MTBoss|SEO LANDING PAGE TEMPLATE|TAB \d\b.*|INSTRUCTIONS|BASIC INFORMATION|HERO SECTION|CONTENT SECTIONS|CONTACT DETAILS|FAQS|SEO SETTINGS|RELATED LINKS & SCHEMA)$/i;
 
 export function validateSeoPageDocumentUpload({ filename = '', mime = '', bytes }) {
     const ext = String(filename).split('.').pop()?.toLowerCase();
@@ -140,7 +156,7 @@ export function linesToHtml(lines) {
   return sanitizeHtml(html.join(''));
 }
 
-const normalizeLabel = (label) => label.toLowerCase().replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim();
+const normalizeLabel = (label) => String(label || '').replace(/\u00a0/g, ' ').replace(/\r?\n/g, ' ').toLowerCase().replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim();
 const splitList = (value) => String(value || '').split(/[,;\n]+/).map((item) => item.trim()).filter(Boolean);
 const setPath = (target, path, value) => {
   const [head, tail] = path.split('.');
@@ -234,7 +250,7 @@ export function narrativeSeoPage(text) {
 
 /** Parse labelled text into a raw page object (before normalize/validate). */
 export function labelledSeoPage(text) {
-  const data = { hero: {} };
+  const data = { hero: {}, contactDetails: {} };
   const sections = [];
   const faqs = [];
   const warnings = [];
@@ -251,6 +267,7 @@ export function labelledSeoPage(text) {
     else if (key === 'faq.answer') { if (faq) faq.answerHtml = linesToHtml(lines); }
     else if (joined) {
       if (key.startsWith('section.')) { if (section) section[key.slice(8)] = joined.replace(/\n/g, ' '); }
+      else if (key.startsWith('contact.')) { data.contactDetails[key.slice(8)] = joined.replace(/\n/g, ' '); }
       else if (key === 'faq.question') { if (faq) faq.question = joined.replace(/\n/g, ' '); }
       else if (key === 'hero.stats') {
         data.hero.stats = joined.split('\n').map((line) => { const [label, value, icon] = line.split('|').map((p) => p.trim()); return { label: label || '', value: value || '', icon: icon || '' }; }).filter((s) => s.label && s.value);
@@ -358,11 +375,13 @@ export async function parseSeoPageDocument({ filename, mime, bytes }, options = 
     if (checked.ext === 'txt') {
       const rawText = Buffer.from(bytes).toString('utf8');
       const parsed = isNarrativeSeoBrief(rawText) ? narrativeSeoPage(rawText) : labelledSeoPage(rawText);
+      if (!Object.keys(parsed.data.contactDetails || {}).length) parsed.warnings.push('Contact Details section was not found. Review and complete the generated contact fields before publishing.');
       return { ok: true, source: 'txt', ...outcome(parsed.data, parsed.warnings, options) };
     }
     const converted = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) }, { includeDefaultStyleMap: true });
     const text = htmlToLines(converted.value);
     const parsed = isNarrativeSeoBrief(text) ? narrativeSeoPage(text) : labelledSeoPage(text);
+    if (!Object.keys(parsed.data.contactDetails || {}).length) parsed.warnings.push('Contact Details section was not found. Review and complete the generated contact fields before publishing.');
     return { ok: true, source: 'docx', ...outcome(parsed.data, [...parsed.warnings, ...converted.messages.map((item) => item.message)], options) };
   } catch (error) {
     const protectedFile = /password|encrypted/i.test(String(error?.message || error));
@@ -376,5 +395,6 @@ export function parsePastedSeoPageText(input, options = {}) {
   const looksHtml = /<\/?(?:p|h[1-6]|ul|ol|li|div|br|table|tr|td)\b/i.test(raw);
   const text = looksHtml ? htmlToLines(raw) : raw;
   const parsed = isNarrativeSeoBrief(text) ? narrativeSeoPage(text) : labelledSeoPage(text);
+  if (!Object.keys(parsed.data.contactDetails || {}).length) parsed.warnings.push('Contact Details section was not found. Review and complete the generated contact fields before publishing.');
   return { ok: true, source: 'paste', ...outcome(parsed.data, parsed.warnings, options) };
 }

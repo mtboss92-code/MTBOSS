@@ -11,6 +11,7 @@ const MIGRATIONS = [
   ['20261209_private_registration_coupons', './migrations/20261209_private_registration_coupons.sql'],
   ['20261211_product_variant_options', './migrations/20261211_product_variant_options.sql'],
   ['20261214_mobile_role_scoped_identity', './migrations/20261214_mobile_role_scoped_identity.sql'],
+  ['20261215_seo_contact_details', './migrations/20261215_seo_contact_details.sql'],
 ];
 
 const REQUIRED_TABLES = [
