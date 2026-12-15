@@ -127,14 +127,14 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
 
     {showConstructionServices && <Services />}
 
-    {showFreePlanningTool && <CalculatorCTA />}
-
     {links.length > 0 && <section className="sp-block"><div className="sp-wrap">
       <div className="sp-section-title"><h2>Related Links</h2></div>
       <div className="sp-links">
         {links.map((l, i) => <SmartLink key={i} className="sp-link" href={linkHref(l)}>{l.title || l.href || l.slug}<span>→</span></SmartLink>)}
       </div>
     </div></section>}
+
+    {showFreePlanningTool && <CalculatorCTA />}
 
     <style>{CSS}</style>
   </div>;

@@ -29,7 +29,7 @@ const HERO_FIELDS = [
 const INSTRUCTIONS = [
     'Do not remove the field labels. Replace only the text after each label.',
     'Use MTBoss services and cities in examples (waterproofing, construction, pest control, interiors).',
-    'Add more content headings and FAQ pairs as needed.',
+    'For each section, fill Section Heading with only its title and Section Content with its paragraphs. Repeat both rows for each new section.',
     'Upload the completed DOCX in SEO Workspace > Manage SEO Pages. Imports always save as drafts.',
 ];
 const DEFAULT_IMAGE_FIELDS = new Set(['Open Graph Image URL', 'Twitter Image URL', 'Featured Image URL', 'Hero Image URL']);
@@ -109,7 +109,6 @@ export async function createSeoPageDocxTemplate({ sample = false } = {}) {
             ['A: We serve Meerut, Moradabad, Bareilly, Rampur and nearby cities, subject to project requirements.'],
             ['Q: How can I request a consultation?'],
             ['A: Call +91 94584 10866 or use the enquiry form on the page to share your project details.'],
-            ['SERVICES: construction, interior-design, waterproofing, pest-control'],
             ['RELATED: /services/interior-design, /services/construction, /services/waterproofing'],
         ];
         const sampleDocument = new Document({
@@ -158,21 +157,15 @@ export async function createSeoPageDocxTemplate({ sample = false } = {}) {
                     })),
                 }),
                 sectionHeading('CONTENT SECTIONS'),
-                new Paragraph({ spacing: { before: 120, after: 60 }, children: [new TextRun({ text: sample ? 'H2: Why Choose MTBoss Waterproofing' : 'Section Heading: [Enter heading]', bold: true, color: '17365D' })] }),
-                new Paragraph({ children: [new TextRun({ text: sample ? 'Our certified team inspects the source of dampness, prepares the surface, and applies warranty-backed waterproofing systems for terraces, bathrooms and basements.' : '[Enter section paragraph]', color: sample ? '162033' : '667085' })] }),
-                new Paragraph({ spacing: { before: 160, after: 60 }, children: [new TextRun({ text: sample ? 'H3: Our Process' : 'Section Heading: [Enter heading]', bold: true, color: '17365D' })] }),
-                new Paragraph({ children: [new TextRun({ text: sample ? 'Inspection, surface preparation, membrane application, curing and quality checks.' : '[Enter section paragraph]', color: sample ? '162033' : '667085' })] }),
+                fieldsTable(['Section Heading', 'Section Content', 'Section Heading', 'Section Content']),
                 sectionHeading('FAQS'),
                 new Paragraph({ children: [new TextRun({ text: sample ? 'Question: How long does terrace waterproofing last?' : 'Question: [Enter question]', bold: true })] }),
                 new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: sample ? 'With proper surface preparation and maintenance, MTBoss systems are designed for multi-year protection backed by service warranty terms.' : '[Enter answer]', color: sample ? '162033' : '667085' })] }),
                 new Paragraph({ children: [new TextRun({ text: sample ? 'Question: Do you cover bathrooms and basements?' : 'Question: [Enter question]', bold: true })] }),
                 new Paragraph({ children: [new TextRun({ text: sample ? 'Yes. We handle terrace, bathroom, basement and exterior wall waterproofing across Moradabad, Bareilly, Rampur and nearby cities.' : '[Enter answer]', color: sample ? '162033' : '667085' })] }),
-                sectionHeading('RELATED SERVICES'),
-                fieldsTable(['Quick Home Services', 'Construction Services', 'Construction Budget Calculator', 'Final CTA', 'Footer', 'Related Service Slugs']),
                 sectionHeading('RELATED LINKS'),
-                fieldsTable(['Link Title', 'Link URL', 'Display Order']),
-                sectionHeading('SCHEMA JSON-LD'),
-                fieldsTable(['Schema JSON-LD']),
+                fieldText('Related Links:'),
+                fieldText('[Enter one Title | /path per line]'),
             ],
         }],
     });
@@ -212,24 +205,15 @@ Stat 2 Value: 500+
 Stat 3 Label: Service Warranty
 Stat 3 Value: Up to 5 Years
 
-RELATED SERVICES
-Quick Home Services: Yes
-Construction Services: Yes
-Construction Budget Calculator: Yes
-Final CTA: Yes
-Footer: Yes
-Related Service Slugs:
-
 RELATED LINKS
-Link Title:
-Link URL:
-Display Order:
+Related Links:
+Construction budget calculator | /construction-budget-calculator
 
 CONTENT SECTIONS
-H2: Why Choose MTBoss Waterproofing
-Our certified team inspects the source of dampness, prepares the surface, and applies warranty-backed waterproofing systems for terraces, bathrooms and basements.
-H3: Our Process
-Inspection, surface preparation, membrane application, curing and quality checks.
+Section Heading: Why Choose MTBoss Waterproofing
+Section Content: Our certified team inspects the source of dampness, prepares the surface, and applies warranty-backed waterproofing systems for terraces, bathrooms and basements.
+Section Heading: Our Process
+Section Content: Inspection, surface preparation, membrane application, curing and quality checks.
 
 FAQS
 Question: How long does terrace waterproofing last?

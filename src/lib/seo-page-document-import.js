@@ -45,6 +45,7 @@ export const FIELD_MAP = new Map([
     ['section cta link', 'section.ctaHref'],
     ['section background', 'section.background'],
     ['section content', 'section.html'],
+    ['section description', 'section.html'],
     // Tab 4 - FAQs (repeatable)
     ['faq question', 'faq.question'],
     ['question', 'faq.question'],
@@ -274,7 +275,7 @@ export function labelledSeoPage(text) {
   };
 
   for (const raw of String(text || '').replace(/\r/g, '').split('\n')) {
-    const line = raw.trim();
+    const line = raw.trim().replace(/^H[1-6]:\s*(?=section (?:heading|content|description):)/i, '');
     const label = line.replace(/^H[1-6]:\s*/i, '');
     if (BANNER.test(label) || /^(SEO & METADATA|HERO BANNER|RELATED SERVICES|RELATED LINKS|SCHEMA JSON-LD)$/i.test(label)) { flush(); continue; }
     // The Word template uses bold free-form headings such as "H2: ..."
