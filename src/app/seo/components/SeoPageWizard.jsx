@@ -154,7 +154,10 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     });
     const json = await readJson(response);
     setSaving(false);
-    if (!response.ok) return setMessage((json.errors || [json.error || 'Could not save.']).join(' '));
+    if (!response.ok) {
+      setMessage((json.errors || [json.error || 'Could not save.']).join(' '));
+      return null;
+    }
     if (!currentId && json.data?.id) {
       localStorage.removeItem(DRAFT_KEY('new'));
       router.replace(`/seo/pages/${json.data.id}`);
@@ -166,14 +169,18 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
 
   async function submit() {
     const saved = await saveDraft();
+    if (saved === null) return;
     const id = saved?.id || currentId;
     if (!id) return setMessage('Save the draft before submitting.');
     setSaving(true);
     const response = await fetch(`/api/seo/pages/${id}/submit`, { method: 'POST' });
     const json = await readJson(response);
     setSaving(false);
-    setMessage(response.ok ? 'Published successfully.' : (json.errors || [json.error || 'Could not publish.']).join(' '));
-    if (response.ok) setPage((prev) => ({ ...prev, status: 'PUBLISHED' }));
+    setMessage(response.ok ? 'Submitted for admin approval.' : (json.errors || [json.error || 'Could not submit for approval.']).join(' '));
+    if (response.ok) {
+      localStorage.removeItem(DRAFT_KEY(id));
+      router.replace('/seo/pages');
+    }
   }
 
   const filteredServices = useMemo(() => {
@@ -197,7 +204,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         <div className="cms-editor-actions">
           <button type="button" className="seo-btn outline" onClick={() => setPreview(true)}><Eye aria-hidden="true" />Preview</button>
           <button type="button" className="seo-btn secondary" disabled={saving} onClick={saveDraft}><Save aria-hidden="true" />{saving ? 'Saving…' : 'Save Draft'}</button>
-          <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
+          <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Submitting…' : 'Submit for Approval'}</button>
         </div>
       </header>
       {message && <div className={`seo-alert ${/saved|Submitted|restored/i.test(message) ? 'seo-success' : ''}`}>{message}</div>}
@@ -365,7 +372,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           {tab < TABS.length - 1 ? (
             <button type="button" className="seo-btn" onClick={() => setTab((value) => value + 1)}>Next<ChevronRight aria-hidden="true" /></button>
           ) : (
-            <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
+            <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Submitting…' : 'Submit for Approval'}</button>
           )}
         </div>
       </div>

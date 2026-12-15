@@ -533,17 +533,16 @@ export async function submitSeoPage(client, id, staff) {
         error.warnings = validated.warnings;
         throw error;
     }
-    const duplicate = await client.query(`SELECT 1 FROM seo_landing_pages WHERE slug = $1 AND id <> $2 AND deleted_at IS NULL AND status = 'PUBLISHED'`, [row.slug, id]);
-    if (duplicate.rows[0]) throw httpError('Another published page already uses this slug.', 409);
+    const duplicate = await client.query(`SELECT 1 FROM seo_landing_pages WHERE slug = $1 AND id <> $2 AND deleted_at IS NULL AND status IN ('PUBLISHED','PENDING_APPROVAL','APPROVED')`, [row.slug, id]);
+    if (duplicate.rows[0]) throw httpError('Another page already uses this slug and is awaiting approval or published.', 409);
     const updated = await client.query(
-        `UPDATE seo_landing_pages SET status = 'PUBLISHED', rejection_comment = NULL, updated_by_staff = $2,
-          published_by = $3, approved_by = COALESCE(approved_by, $4), approved_at = COALESCE(approved_at, NOW()),
-          published_at = NOW(), archived_at = NULL, updated_at = NOW() WHERE id = $1 RETURNING *`,
-        [id, staff?.id || null, staff?.id || null, staff?.id || null]
+        `UPDATE seo_landing_pages SET status = 'PENDING_APPROVAL', rejection_comment = NULL, updated_by_staff = $2,
+          published_by = NULL, approved_by = NULL, approved_at = NULL,
+          published_at = NULL, archived_at = NULL, updated_at = NOW() WHERE id = $1 RETURNING *`,
+        [id, staff?.id || null]
     );
     const saved = rowToSeoPage(updated.rows[0]);
-    await syncSeoRecordOnPublish(client, saved, staff?.id);
-    await saveSeoPageVersion(client, saved.id, saved, staff?.id, 'PUBLISHED');
+    await saveSeoPageVersion(client, saved.id, saved, staff?.id, 'PENDING_APPROVAL');
     return { id: saved.id, slug: saved.slug, status: saved.status, warnings: validated.warnings };
 }
 
