@@ -348,7 +348,7 @@ export function labelledSeoPage(text, richBodies = new Map()) {
     return {
       ...rest, id: `section-${index + 1}`,
       layout: LAYOUT_TYPES.includes(normalizedLayout) ? normalizedLayout : 'text',
-      headingLevel: Number(item.headingLevel) || 1,
+      headingLevel: Math.max(2, Math.min(6, Number(String(item.headingLevel || '').replace(/^h/i, '')) || 2)),
       cta: ctaText ? { text: ctaText, href: ctaHref || '' } : null,
     };
   });

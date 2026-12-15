@@ -35,6 +35,7 @@ const INSTRUCTIONS = [
     'Do not remove the field labels. Replace only the text after each label.',
     'Use MTBoss services and cities in examples (waterproofing, construction, pest control, interiors).',
     'Put only the title in Section Heading. In the adjacent value cell for Section Content, use Word paragraphs, bulleted or numbered lists, bold labels, links and comparison tables as appropriate. Repeat the two rows for each new section. Enter contact information in the dedicated Contact Details section.',
+    'Use the Hero Banner H1 for the page title. Each Section Heading starts a new H2. Within Section Content, use H3 for subtopics, a Word table for side-by-side comparisons, bullets for checklists and a numbered list for sequential steps.',
     'Complete the Contact Details section according to the Primary Keyword, service and target city. Do not copy the same contact heading and paragraph into every SEO page. Keep the provided MTBOSS phone, WhatsApp, email, website and office address unchanged unless an administrator officially updates them.',
     'Upload the completed DOCX in SEO Workspace > Manage SEO Pages. Imports always save as drafts.',
 ];
