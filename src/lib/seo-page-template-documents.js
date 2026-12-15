@@ -34,7 +34,7 @@ const CONTACT_FIELDS = [
 const INSTRUCTIONS = [
     'Do not remove the field labels. Replace only the text after each label.',
     'Use MTBoss services and cities in examples (waterproofing, construction, pest control, interiors).',
-    'For each section, fill Section Heading with only its title and Section Content with its paragraphs. Repeat both rows for each new section. Do not enter Contact Details as a normal content section; it has its own dedicated section below.',
+    'Put only the title in Section Heading. In the adjacent value cell for Section Content, use Word paragraphs, bulleted or numbered lists, bold labels, links and comparison tables as appropriate. Repeat the two rows for each new section. Enter contact information in the dedicated Contact Details section.',
     'Complete the Contact Details section according to the Primary Keyword, service and target city. Do not copy the same contact heading and paragraph into every SEO page. Keep the provided MTBOSS phone, WhatsApp, email, website and office address unchanged unless an administrator officially updates them.',
     'Upload the completed DOCX in SEO Workspace > Manage SEO Pages. Imports always save as drafts.',
 ];

@@ -1,4 +1,5 @@
 import mammoth from 'mammoth';
+import { DomUtils, parseDocument } from 'htmlparser2';
 import { emptySeoPage, LAYOUT_TYPES, sanitizeHtml, slugify, validateSeoPage } from './seo-landing-page.js';
 
 export const SEO_PAGE_DOCUMENT_MAX_BYTES = Math.max(1024, Number(process.env.SEO_PAGE_DOCUMENT_MAX_BYTES || 10 * 1024 * 1024));
@@ -206,7 +207,17 @@ export function narrativeSeoPage(text) {
     if ((match = line.match(/^META DESCRIPTION\s*:\s*(.+)$/i))) { data.metaDescription = match[1].trim(); continue; }
     if ((match = line.match(/^KEYWORDS\s*:\s*(.+)$/i))) { data.secondaryKeywords = match[1].trim(); data.focusKeyword = splitList(match[1])[0] || ''; continue; }
     if ((match = line.match(/^BADGE\s*:\s*(.+)$/i))) { data.hero.badge = match[1].trim(); continue; }
-    if ((match = line.match(/^H1\s*:\s*(.+)$/i))) { data.title = match[1].trim(); data.hero.h1 = match[1].trim(); continue; }
+    if ((match = line.match(/^H1\s*:\s*(.+)$/i))) {
+      if (!data.hero.h1) {
+        current = null;
+        data.title = data.hero.h1 = match[1].trim();
+      } else {
+        flush();
+        if (/^frequently asked questions$/i.test(match[1])) faqMode = true;
+        else current = { heading: match[1].trim(), headingLevel: 2, lines: [] };
+      }
+      continue;
+    }
     if ((match = line.match(/^SUBTITLE\s*:\s*(.+)$/i))) { data.hero.subtitle = match[1].trim(); continue; }
     if ((match = line.match(/^CHIPS\s*:\s*(.+)$/i))) {
       data.hero.stats = match[1].split(';').map((item) => {
@@ -233,7 +244,10 @@ export function narrativeSeoPage(text) {
     }
     if (faqMode && (match = line.match(/^A\s*:\s*(.+)$/i))) { addFaqAnswer(match[1]); continue; }
     if (faqMode && faq) { addFaqAnswer(line); continue; }
-    if ((match = line.match(/^Step\s*\d+\s*:\s*(.+)$/i)) && current) { current.lines.push(match[1]); continue; }
+    if ((match = line.match(/^Step\s*(\d+)\s*:\s*(.+)$/i)) && current) {
+      current.lines.push(`${match[1]}. ${match[2]}`);
+      continue;
+    }
     const currentHasBody = current?.lines?.some((item) => String(item).trim());
     const likelyBody = line.split(/\s+/).length > 12 || /[,;].+\s/.test(line);
     if (current && !currentHasBody && likelyBody) { current.lines.push(raw); continue; }
@@ -249,7 +263,7 @@ export function narrativeSeoPage(text) {
 }
 
 /** Parse labelled text into a raw page object (before normalize/validate). */
-export function labelledSeoPage(text) {
+export function labelledSeoPage(text, richBodies = new Map()) {
   const data = { hero: {}, contactDetails: {} };
   const sections = [];
   const faqs = [];
@@ -263,7 +277,7 @@ export function labelledSeoPage(text) {
     const lines = target.lines;
     const joined = lines.map((l) => l.trim()).filter((l) => l && !PLACEHOLDER.test(l)).join('\n');
     const key = target.key;
-    if (key === 'section.html') { if (section) section.html = linesToHtml(lines); }
+    if (key === 'section.html') { if (section) section.html = richBodies.get(joined) ?? linesToHtml(lines); }
     else if (key === 'faq.answer') { if (faq) faq.answerHtml = linesToHtml(lines); }
     else if (joined) {
       if (key.startsWith('section.')) { if (section) section[key.slice(8)] = joined.replace(/\n/g, ' '); }
@@ -368,6 +382,27 @@ export function htmlToLines(html) {
     .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 }
 
+function parseDocumentHtml(html) {
+  const doc = parseDocument(html);
+  const bodies = new Map();
+  const rows = DomUtils.findAll(node => node.name === 'tr', doc.children);
+  for (const row of rows) {
+    const cells = row.children.filter(node => node.name === 'td' || node.name === 'th');
+    if (cells.length !== 2) continue;
+    const label = normalizeLabel(DomUtils.textContent(cells[0]).replace(/:\s*$/, ''));
+    if (FIELD_MAP.get(label) !== 'section.html') continue;
+    const cell = cells[1];
+    const text = DomUtils.textContent(cell).trim();
+    if (PLACEHOLDER.test(text)) continue;
+    // Keep the entire value cell together, including any nested comparison table.
+    const marker = crypto.randomUUID();
+    bodies.set(marker, sanitizeHtml(DomUtils.getInnerHTML(cell)));
+    cell.children = parseDocument(marker).children;
+  }
+  const lines = htmlToLines(DomUtils.getInnerHTML(doc, { encodeEntities: 'utf8' }));
+  return bodies.size || !isNarrativeSeoBrief(lines) ? labelledSeoPage(lines, bodies) : narrativeSeoPage(lines);
+}
+
 export async function parseSeoPageDocument({ filename, mime, bytes }, options = {}) {
   const checked = validateSeoPageDocumentUpload({ filename, mime, bytes });
   if (!checked.ok) return checked;
@@ -379,8 +414,7 @@ export async function parseSeoPageDocument({ filename, mime, bytes }, options = 
       return { ok: true, source: 'txt', ...outcome(parsed.data, parsed.warnings, options) };
     }
     const converted = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) }, { includeDefaultStyleMap: true });
-    const text = htmlToLines(converted.value);
-    const parsed = isNarrativeSeoBrief(text) ? narrativeSeoPage(text) : labelledSeoPage(text);
+    const parsed = parseDocumentHtml(converted.value);
     if (!Object.keys(parsed.data.contactDetails || {}).length) parsed.warnings.push('Contact Details section was not found. Review and complete the generated contact fields before publishing.');
     return { ok: true, source: 'docx', ...outcome(parsed.data, [...parsed.warnings, ...converted.messages.map((item) => item.message)], options) };
   } catch (error) {
@@ -393,8 +427,7 @@ export function parsePastedSeoPageText(input, options = {}) {
   const raw = String(input || '');
   if (!raw.trim()) return { ok: false, error: 'Paste some page content first.' };
   const looksHtml = /<\/?(?:p|h[1-6]|ul|ol|li|div|br|table|tr|td)\b/i.test(raw);
-  const text = looksHtml ? htmlToLines(raw) : raw;
-  const parsed = isNarrativeSeoBrief(text) ? narrativeSeoPage(text) : labelledSeoPage(text);
+  const parsed = looksHtml ? parseDocumentHtml(raw) : isNarrativeSeoBrief(raw) ? narrativeSeoPage(raw) : labelledSeoPage(raw);
   if (!Object.keys(parsed.data.contactDetails || {}).length) parsed.warnings.push('Contact Details section was not found. Review and complete the generated contact fields before publishing.');
   return { ok: true, source: 'paste', ...outcome(parsed.data, parsed.warnings, options) };
 }
