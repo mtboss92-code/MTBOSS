@@ -571,12 +571,16 @@ export function seoRecordFields(page) {
 
 /** Writes seo_records live_fields. Only called on PUBLISH. */
 export async function syncSeoRecordOnPublish(client, page, adminId) {
+    const numericAdminId = Number(adminId);
+    const approver = Number.isInteger(numericAdminId) && numericAdminId > 0
+        ? (await client.query('SELECT id FROM users WHERE id = $1 LIMIT 1', [numericAdminId])).rows[0]?.id || null
+        : null;
     await client.query(
         `INSERT INTO seo_records (entity_type, entity_id, live_fields, page_path, approved_by, published_at, updated_at)
      VALUES ('PAGE', $1, $2::jsonb, $3, $4, NOW(), NOW())
      ON CONFLICT (entity_type, entity_id) DO UPDATE
        SET live_fields = EXCLUDED.live_fields, page_path = EXCLUDED.page_path,
-           approved_by = EXCLUDED.approved_by, published_at = NOW(), updated_at = NOW()`, [String(page.id), JSON.stringify(seoRecordFields(page)), seoPagePath(page.slug), adminId || null]
+           approved_by = EXCLUDED.approved_by, published_at = NOW(), updated_at = NOW()`, [String(page.id), JSON.stringify(seoRecordFields(page)), seoPagePath(page.slug), approver]
     );
 }
 
