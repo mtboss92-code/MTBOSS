@@ -94,7 +94,7 @@ export function slugify(value) {
 export function sanitizeHtml(html) {
     return sanitizeHtmlLibrary(String(html || ''), {
         allowedTags: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'pre', 'code', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'ul', 'ol', 'li', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'br', 'span', 'hr'],
-        allowedAttributes: { '*': ['style'], a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'title'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'] },
+        allowedAttributes: { '*': ['style'], a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'title', 'width', 'height'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'] },
         allowedStyles: { '*': { 'text-align': [/^(left|center|right|justify)$/] } },
         allowedSchemes: ['http', 'https', 'mailto', 'tel'],
         allowProtocolRelative: false,

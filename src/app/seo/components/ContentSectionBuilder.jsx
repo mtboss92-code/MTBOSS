@@ -1,6 +1,13 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { Editor } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import ImageExtension from '@tiptap/extension-image';
+import { TableKit } from '@tiptap/extension-table';
+import TextAlign from '@tiptap/extension-text-align';
+import DOMPurify from 'dompurify';
+import { MediaDialog } from './RichMediaDialog';
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Braces, ChevronDown, ChevronUp,
   Code2, Image as ImageIcon, Italic, Link2, List, ListOrdered, Plus, Quote, Redo2,
@@ -24,113 +31,131 @@ function sectionSlug(value) {
   return String(value || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 160);
 }
 
-function RichButton({ title, onClick, active = false, children }) {
-  return <button type="button" className={active ? 'on' : ''} title={title} aria-label={title} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>{children}</button>;
+function RichButton({ title, onClick, active, disabled = false, children }) {
+  return <button type="button" className={active ? 'on' : ''} disabled={disabled} aria-pressed={active} title={title} aria-label={title} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>{children}</button>;
 }
 
 export function ContentRichTextEditor({ html = '', onChange, label = 'Rich text editor' }) {
+  'use no memo';
   const editorRef = useRef(null);
-  const selectionRef = useRef(null);
+  const [editor, setEditor] = useState(null);
+  const instance = useRef(null);
+  const latest = useRef({ html, onChange });
+  const emitted = useRef(null);
+  const [, refresh] = useReducer((n) => n + 1, 0);
   const [htmlMode, setHtmlMode] = useState(false);
-  const [source, setSource] = useState(html || '');
+  const [source, setSource] = useState('');
+  const [media, setMedia] = useState('');
   const [tableOpen, setTableOpen] = useState(false);
   const [tableRows, setTableRows] = useState(3);
   const [tableColumns, setTableColumns] = useState(3);
   const [tableHeader, setTableHeader] = useState(true);
 
-  const rememberSelection = () => {
-    const selection = window.getSelection();
-    if (!selection?.rangeCount || !editorRef.current?.contains(selection.anchorNode)) return;
-    selectionRef.current = selection.getRangeAt(0).cloneRange();
-  };
+  useLayoutEffect(() => { latest.current = { html, onChange }; }, [html, onChange]);
+  useEffect(() => {
+    const editor = new Editor({
+      element: editorRef.current,
+      extensions: [StarterKit.configure({ link: { openOnClick: false } }), TableKit,
+        ImageExtension.configure({ inline: true }), TextAlign.configure({ types: ['heading', 'paragraph'] })],
+      content: DOMPurify.sanitize(latest.current.html),
+      editorProps: { attributes: { class: 'content-builder-editor cms-rich-editor', role: 'textbox',
+        'aria-label': label, 'aria-multiline': 'true' },
+        transformPastedHTML: (value) => DOMPurify.sanitize(value) },
+      onTransaction: refresh,
+      onCreate: ({ editor: created }) => setEditor(created),
+      onUpdate: ({ editor: current }) => {
+        emitted.current = current.getHTML();
+        latest.current.onChange(emitted.current);
+      },
+    });
+    instance.current = editor;
+    refresh();
+    return () => { instance.current = null; editor.destroy(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const restoreSelection = () => {
-    const selection = window.getSelection();
-    const range = selectionRef.current;
-    if (!selection || !range || !editorRef.current?.contains(range.commonAncestorContainer)) return;
-    selection.removeAllRanges();
-    selection.addRange(range);
-  };
-
-  const command = (name, value = null) => {
-    restoreSelection();
-    editorRef.current?.focus();
-    document.execCommand(name, false, value);
-    rememberSelection();
-    if (editorRef.current) {
-      const nextHtml = editorRef.current.innerHTML;
-      setSource(nextHtml);
-      onChange(nextHtml);
+  useEffect(() => {
+    const editor = instance.current;
+    if (editor && html !== emitted.current && editor.getHTML() !== html) {
+      editor.commands.setContent(DOMPurify.sanitize(html), { emitUpdate: false });
     }
+  }, [html]);
+  useEffect(() => { instance.current?.view.dom.setAttribute('aria-label', label); }, [label]);
+  const run = (action, ...args) => {
+    if (!editor) return;
+    const chain = editor.chain().focus();
+    const selection = editor.state.selection;
+    if (selection.empty && selection.$from.parent.isTextblock &&
+        ['toggleBold', 'toggleItalic', 'toggleUnderline', 'toggleStrike', 'unsetAllMarks'].includes(action)) {
+      chain.setTextSelection({ from: selection.$from.start(), to: selection.$from.end() });
+    }
+    return chain[action](...args).run();
   };
-
-  const promptCommand = (name, promptText) => {
-    const value = window.prompt(promptText);
-    if (value) command(name, value);
-  };
-
+  const active = (name) => editor?.isActive(name) || false;
   const insertTable = () => {
-    const rows = Math.min(20, Math.max(1, Number(tableRows) || 3));
-    const columns = Math.min(10, Math.max(1, Number(tableColumns) || 3));
-    const cells = (tag, row) => Array.from({ length: columns }, (_, index) => `<${tag}>${tag === 'th' ? `Header ${index + 1}` : `Cell (${row}, ${index + 1})`}</${tag}>`).join('');
-    const bodyRows = Array.from({ length: rows }, (_, index) => `<tr>${cells(tableHeader && index === 0 ? 'th' : 'td', index + 1)}</tr>`).join('');
-    command('insertHTML', `<table><tbody>${bodyRows}</tbody></table><p><br></p>`);
+    run('insertTable', { rows: Math.min(20, Math.max(1, Math.trunc(tableRows) || 3)),
+      cols: Math.min(10, Math.max(1, Math.trunc(tableColumns) || 3)), withHeaderRow: tableHeader });
     setTableOpen(false);
   };
-
   const toggleHtml = () => {
     if (htmlMode) {
-      onChange(source);
-      setHtmlMode(false);
-      return;
+      editor.commands.focus();
+    } else {
+      setSource(editor.getHTML());
     }
-    const current = editorRef.current?.innerHTML || html || '';
-    setSource(current);
-    onChange(current);
-    setHtmlMode(true);
+    setHtmlMode(!htmlMode);
   };
 
   return <div className="content-builder-rich cms-rich-wrap">
-    <div className="content-builder-toolbar cms-rich-toolbar" role="toolbar" aria-label="Content formatting toolbar">
-      <RichButton title="Bold" onClick={() => command('bold')}><Bold /></RichButton>
-      <RichButton title="Italic" onClick={() => command('italic')}><Italic /></RichButton>
-      <RichButton title="Underline" onClick={() => command('underline')}><Underline /></RichButton>
-      <RichButton title="Strikethrough" onClick={() => command('strikeThrough')}><Strikethrough /></RichButton>
+    <fieldset disabled={!editor} className="content-builder-toolbar cms-rich-toolbar" role="toolbar" aria-label="Content formatting toolbar">
+      <fieldset disabled={htmlMode} style={{ display: 'contents' }}>
+      <RichButton title="Bold" active={active('bold')} onClick={() => run('toggleBold')}><Bold /></RichButton>
+      <RichButton title="Italic" active={active('italic')} onClick={() => run('toggleItalic')}><Italic /></RichButton>
+      <RichButton title="Underline" active={active('underline')} onClick={() => run('toggleUnderline')}><Underline /></RichButton>
+      <RichButton title="Strikethrough" active={active('strike')} onClick={() => run('toggleStrike')}><Strikethrough /></RichButton>
       <span className="content-builder-divider" aria-hidden="true" />
-      <select className="content-builder-format" aria-label="Text style" defaultValue="" onChange={(event) => { if (event.target.value) command('formatBlock', event.target.value); event.target.value = ''; }}>
+      <select className="content-builder-format" aria-label="Text style" value={editor?.getAttributes('heading').level || 'p'} onChange={(event) => event.target.value === 'p' ? run('setParagraph') : run('setHeading', { level: Number(event.target.value) })}>
         <option value="" disabled>H Heading</option><option value="p">Paragraph</option>
-        {HEADING_LEVELS.map((level) => <option key={level} value={`h${level}`}>H{level} Heading</option>)}
+        {HEADING_LEVELS.map((level) => <option key={level} value={level}>H{level} Heading</option>)}
       </select>
       <span className="content-builder-divider" aria-hidden="true" />
-      <RichButton title="Bulleted list" onClick={() => command('insertUnorderedList')}><List /></RichButton>
-      <RichButton title="Numbered list" onClick={() => command('insertOrderedList')}><ListOrdered /></RichButton>
-      <RichButton title="Blockquote" onClick={() => command('formatBlock', 'blockquote')}><Quote /></RichButton>
-      <RichButton title="Code block" onClick={() => command('formatBlock', 'pre')}><Code2 /></RichButton>
-      <RichButton title="Insert table" onClick={() => { rememberSelection(); setTableOpen(true); }}><Table2 /></RichButton>
+      <RichButton title="Bulleted list" active={active('bulletList')} onClick={() => run('toggleBulletList')}><List /></RichButton>
+      <RichButton title="Numbered list" active={active('orderedList')} onClick={() => run('toggleOrderedList')}><ListOrdered /></RichButton>
+      <RichButton title="Blockquote" active={active('blockquote')} onClick={() => run('toggleBlockquote')}><Quote /></RichButton>
+      <RichButton title="Code block" active={active('codeBlock')} onClick={() => run('toggleCodeBlock')}><Code2 /></RichButton>
+      <RichButton title="Insert table" onClick={() => { setTableOpen(true); }}><Table2 /></RichButton>
       <span className="content-builder-divider" aria-hidden="true" />
       <div className="content-builder-align" aria-label="Text alignment">
-        <RichButton title="Align left" onClick={() => command('justifyLeft')}><AlignLeft /></RichButton>
-        <RichButton title="Align center" onClick={() => command('justifyCenter')}><AlignCenter /></RichButton>
-        <RichButton title="Align right" onClick={() => command('justifyRight')}><AlignRight /></RichButton>
-        <RichButton title="Justify" onClick={() => command('justifyFull')}><AlignJustify /></RichButton>
+        <RichButton title="Align left" active={active({ textAlign: 'left' })} onClick={() => run('setTextAlign', 'left')}><AlignLeft /></RichButton>
+        <RichButton title="Align center" active={active({ textAlign: 'center' })} onClick={() => run('setTextAlign', 'center')}><AlignCenter /></RichButton>
+        <RichButton title="Align right" active={active({ textAlign: 'right' })} onClick={() => run('setTextAlign', 'right')}><AlignRight /></RichButton>
+        <RichButton title="Justify" active={active({ textAlign: 'justify' })} onClick={() => run('setTextAlign', 'justify')}><AlignJustify /></RichButton>
       </div>
       <span className="content-builder-divider" aria-hidden="true" />
-      <RichButton title="Insert link" onClick={() => promptCommand('createLink', 'Enter link URL')}><Link2 /></RichButton>
-      <RichButton title="Insert image" onClick={() => promptCommand('insertImage', 'Enter image URL')}><ImageIcon /></RichButton>
-      <RichButton title="Clear formatting" onClick={() => command('removeFormat')}><RemoveFormatting /></RichButton>
+      <RichButton title="Insert link" onClick={() => setMedia('link')}><Link2 /></RichButton>
+      <RichButton title="Insert image" onClick={() => setMedia('image')}><ImageIcon /></RichButton>
+      <RichButton title="Clear formatting" onClick={() => run('unsetAllMarks')}><RemoveFormatting /></RichButton>
       <span className="content-builder-spacer" />
-      <RichButton title="Undo" onClick={() => command('undo')}><Undo2 /></RichButton>
-      <RichButton title="Redo" onClick={() => command('redo')}><Redo2 /></RichButton>
+      <RichButton title="Undo" disabled={!editor?.can().undo()} onClick={() => run('undo')}><Undo2 /></RichButton>
+      <RichButton title="Redo" disabled={!editor?.can().redo()} onClick={() => run('redo')}><Redo2 /></RichButton>
+      </fieldset>
       <RichButton title="HTML view" active={htmlMode} onClick={toggleHtml}><Braces /><span>HTML</span></RichButton>
-    </div>
-    {htmlMode
-      ? <textarea className="content-builder-source" aria-label={`${label} HTML source`} value={source} onChange={(event) => setSource(event.target.value)} onBlur={() => onChange(source)} />
-      : <div ref={editorRef} className="content-builder-editor cms-rich-editor" role="textbox" aria-label={label} aria-multiline="true" contentEditable suppressContentEditableWarning dangerouslySetInnerHTML={{ __html: html || '<p><br></p>' }} onKeyUp={rememberSelection} onMouseUp={rememberSelection} onInput={(event) => setSource(event.currentTarget.innerHTML)} onBlur={(event) => { rememberSelection(); onChange(event.currentTarget.innerHTML); }} />}
+    </fieldset>
+    <div ref={editorRef} hidden={htmlMode} />
+    {htmlMode && <textarea className="content-builder-source" aria-label={label + ' HTML source'} value={source}
+      onChange={(event) => {
+        const raw = event.target.value;
+        setSource(raw);
+        editor.commands.setContent(DOMPurify.sanitize(raw));
+      }} />}
+    {media && <MediaDialog kind={media} editor={editor} close={() => setMedia('')} />}
     {tableOpen && <div className="content-builder-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setTableOpen(false); }}>
       <div className="content-builder-table-modal" role="dialog" aria-modal="true" aria-labelledby="content-table-title">
         <button type="button" className="content-builder-modal-close" aria-label="Close table dialog" onClick={() => setTableOpen(false)}>×</button>
         <h3 id="content-table-title">Insert Dynamic Table</h3>
         <p>Specify rows, columns, and preview the table.</p>
+        {editor?.isActive('table') && <div className="content-builder-modal-actions">{[
+          ['Add row','addRowAfter'], ['Delete row','deleteRow'], ['Add column','addColumnAfter'], ['Delete column','deleteColumn']
+        ].map(([text, action]) => <button type="button" key={action} onClick={() => { run(action); setTableOpen(false); }}>{text}</button>)}</div>}
         <div className="content-builder-table-fields"><label>Columns<input type="number" min="1" max="10" value={tableColumns} onChange={(event) => setTableColumns(event.target.value)} /></label><label>Rows<input type="number" min="1" max="20" value={tableRows} onChange={(event) => setTableRows(event.target.value)} /></label></div>
         <label className="content-builder-table-header"><input type="checkbox" checked={tableHeader} onChange={(event) => setTableHeader(event.target.checked)} /> Include header row</label>
         <div className="content-builder-table-preview"><table><tbody>{Array.from({ length: Math.min(4, Number(tableRows) || 3) }, (_, row) => <tr key={row}>{Array.from({ length: Math.min(6, Number(tableColumns) || 3) }, (_, column) => row === 0 && tableHeader ? <th key={column}>Header {column + 1}</th> : <td key={column}>Cell ({row + 1}, {column + 1})</td>)}</tr>)}</tbody></table></div>
@@ -196,9 +221,9 @@ export default function ContentSectionBuilder({
               <select className="seo-select" value={layout} onChange={(event) => update(index, (current) => ({ ...current, layout: event.target.value }))}>{layoutOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
             </label>
           </div>
-          <label className="content-builder-body">Body Text / Explanation <span>(Blank lines represent paragraph breaks)</span>
+          <div className="content-builder-body">Body Text / Explanation <span>(Blank lines represent paragraph breaks)</span>
             <ContentRichTextEditor label={`Section ${index + 1} body`} html={getHtml(section)} onChange={(html) => update(index, (current) => withHtml(current, html))} />
-          </label>
+          </div>
         </section>;
       })}
     </div>
