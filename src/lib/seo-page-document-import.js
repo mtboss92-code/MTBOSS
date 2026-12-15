@@ -275,7 +275,8 @@ export function labelledSeoPage(text) {
 
   for (const raw of String(text || '').replace(/\r/g, '').split('\n')) {
     const line = raw.trim();
-    if (BANNER.test(line)) { flush(); continue; }
+    const label = line.replace(/^H[1-6]:\s*/i, '');
+    if (BANNER.test(label) || /^(SEO & METADATA|HERO BANNER|RELATED SERVICES|RELATED LINKS|SCHEMA JSON-LD)$/i.test(label)) { flush(); continue; }
     // The Word template uses bold free-form headings such as "H2: ..."
     // instead of the labelled Section Heading fields.
     const contentHeading = line.match(/^H([1-6]):\s*(.+)$/i);
@@ -299,7 +300,10 @@ export function labelledSeoPage(text) {
     }
     // In the document template the first paragraph after a Question is its
     // answer. Keep the question itself from absorbing the answer text.
-    if (target?.key === 'faq.question' && line) {
+    if (target?.key === 'section.heading' && line && target.lines.some(value => value.trim())) {
+      flush();
+      target = { key: 'section.html', lines: [raw] };
+    } else if (target?.key === 'faq.question' && line && target.lines.some(value => value.trim())) {
       if (faq) faq.question = target.lines.map((value) => value.trim()).filter(Boolean).join(' ');
       target = { key: 'faq.answer', lines: [raw] };
     } else if (target) target.lines.push(raw);

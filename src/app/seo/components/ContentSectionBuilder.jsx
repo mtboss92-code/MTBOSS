@@ -10,6 +10,7 @@ import {
 export const DEFAULT_SECTION_LAYOUTS = [
   { value: 'text', label: 'Standard Text (Paragraphs)' },
   { value: 'image-left', label: 'Image on Left' },
+  { value: 'highlight', label: 'Highlighted Section' },
   { value: 'image-right', label: 'Image on Right' },
   { value: 'full-width', label: 'Full Width' },
   { value: 'cards', label: 'Cards' },

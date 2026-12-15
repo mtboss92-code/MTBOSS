@@ -56,7 +56,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       <img src={bannerImage} alt={hero.imageAlt || p.featuredImageAlt || p.title || 'MTBOSS service'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_SEO_IMAGE; }} />
       <div className="sp-banner-overlay" style={{ '--sp-banner-color': hero.backgroundColor || '#0b1629' }} aria-label="SEO page actions">
         <div className="sp-wrap">
-          {hero.badge && <span className="sp-banner-badge">{hero.badge}</span>}
+          {hero.badge && !/^zentrix\s+infotech$/i.test(hero.badge.trim()) && <span className="sp-banner-badge">{hero.badge}</span>}
           <h1>{bannerTitle}</h1>
           {hero.subtitle && <p className="sp-banner-subtitle">{hero.subtitle}</p>}
           {(hero.description || p.shortDescription) && <p className="sp-banner-description">{hero.description || p.shortDescription}</p>}
@@ -86,7 +86,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
           const layout = s.layout || '';
           const imgSide = s.imageUrl && (layout === 'image-left' || s.imagePosition === 'left') ? 'left' : s.imageUrl && (layout === 'image-right' || s.imagePosition === 'right') ? 'right' : '';
           return <section key={s.id || i} id={s._anchor} className={`sp-sec ${imgSide ? 'with-img ' + imgSide : ''} ${layout === 'cta' ? 'is-cta' : ''}`}>
-            <div className="sp-sec-body">
+            <div className="sp-sec-body" style={layout === 'highlight' ? { background: '#ecf9f9', color: '#142d38', borderLeft: '4px solid #0f9289', padding: '1.25rem', borderRadius: '0.5rem' } : undefined}>
               {s.heading && <Tag>{s.heading}</Tag>}
               {s.html && <div className="sp-prose" dangerouslySetInnerHTML={{ __html: s.html }} />}
               {cta?.text && <SmartLink className="sp-btn small" href={cta.href || '#enquiry'}>{cta.text}</SmartLink>}

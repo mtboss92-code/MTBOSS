@@ -1,7 +1,7 @@
 import sanitizeHtmlLibrary from 'sanitize-html';
 
 export const PAGE_STATUSES = Object.freeze(['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'PUBLISHED', 'UNPUBLISHED', 'REJECTED', 'ARCHIVED', 'ERROR']);
-export const LAYOUT_TYPES = Object.freeze(['text', 'image-left', 'image-right', 'full-width', 'cards', 'list', 'cta']);
+export const LAYOUT_TYPES = Object.freeze(['text', 'highlight', 'image-left', 'image-right', 'full-width', 'cards', 'list', 'cta']);
 export const REVIEW_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'REQUEST_CHANGES', 'PUBLISH', 'UNPUBLISH', 'ARCHIVE', 'RESTORE']);
 export const CHANGE_FREQUENCIES = Object.freeze(['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never']);
 export const SEO_PAGE_PATH_PREFIX = '/landing';
