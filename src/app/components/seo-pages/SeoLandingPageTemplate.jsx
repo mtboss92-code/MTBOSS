@@ -26,12 +26,10 @@ function SmartLink({ href, className, children }) {
 
 export default function SeoLandingPageTemplate({ page, embedded = false }) {
   const [openFaq, setOpenFaq] = useState(0);
-  const [activeBannerButton, setActiveBannerButton] = useState(null);
   const p = page || {};
   const hero = p.hero || {};
   const h1 = hero.h1 || p.title || 'Untitled page';
   const bannerImage = hero.imageUrl || p.heroImageUrl || p.featuredImageUrl || p.openGraphImageUrl || p.metadata?.featuredImageUrl || p.metadata?.openGraphImageUrl || DEFAULT_SEO_IMAGE;
-  const bannerTitle = p.metaTitle || p.metadata?.metaTitle || h1;
   const sections = (Array.isArray(p.contentSections) ? p.contentSections : [])
     .filter((s) => s && (s.heading || s.html))
     .map((s, i) => ({ ...s, _anchor: s.anchorId || slugId(s.heading) || `section-${i + 1}` }));
@@ -48,32 +46,16 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
   return <div className="sp-root">
     {schema && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />}
 
-    <nav className="sp-crumbs" aria-label="Breadcrumb"><div className="sp-wrap">
-      <Link href="/">Home</Link><span>›</span><strong>{p.title || h1}</strong>
-    </div></nav>
-
     <section className="sp-banner" aria-label="SEO page banner">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={bannerImage} alt={hero.imageAlt || p.featuredImageAlt || p.title || 'MTBOSS service'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_SEO_IMAGE; }} />
-      <div className="sp-banner-overlay" style={{ '--sp-banner-color': hero.backgroundColor || '#0b1629' }} aria-label="SEO page actions">
-        <div className="sp-wrap">
-          {hero.badge && !/^zentrix\s+infotech$/i.test(hero.badge.trim()) && <span className="sp-banner-badge">{hero.badge}</span>}
-          <h1>{bannerTitle}</h1>
-          {hero.subtitle && <p className="sp-banner-subtitle">{hero.subtitle}</p>}
-          {(hero.description || p.shortDescription) && <p className="sp-banner-description">{hero.description || p.shortDescription}</p>}
-          <div className="sp-banner-actions">
-            <a className={`sp-banner-btn primary${activeBannerButton === 'appointment' ? ' is-active' : ''}`} href="#enquiry" onClick={() => setActiveBannerButton('appointment')}>Book an Appointment</a>
-            <a className={`sp-banner-btn secondary${activeBannerButton === 'call' ? ' is-active' : ''}`} href="tel:+919458410866" aria-label="Call MTBOSS at +91 94584 10866" onClick={() => setActiveBannerButton('call')}>
-              <svg className="sp-banner-phone-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 3.09 5.18 2 2 0 0 1 5.08 3h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.68 2.79a2 2 0 0 1-.45 2.11L9.04 10.9a16 16 0 0 0 4.06 4.06l1.28-1.27a2 2 0 0 1 2.11-.45c.89.33 1.83.56 2.79.68A2 2 0 0 1 22 16.92z" />
-              </svg>
-              <span>+91 94584 10866</span>
-            </a>
-          </div>
-        </div>
+      <div className="sp-banner-overlay" style={{ '--sp-banner-color': hero.backgroundColor || '#0b1629' }}>
+        <div className="sp-wrap"><h1>{h1}</h1></div>
       </div>
     </section>
-
+    <nav className="sp-crumbs" aria-label="Breadcrumb"><div className="sp-wrap">
+      <Link href="/">Home</Link><span>/</span><strong>{p.title || h1}</strong>
+    </div></nav>
     {stats.length > 0 && <section className="sp-stats"><div className="sp-wrap sp-stats-grid">
       {stats.map((s, i) => <div key={i} className="sp-stat"><strong>{s.value}</strong><span>{s.label}</span></div>)}
     </div></section>}
@@ -98,19 +80,6 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
             </div>}
           </section>;
         })}
-      </article>
-      <aside className="sp-aside">
-        <div id="enquiry" className="sp-appointment"><div className="sp-toc-card">
-          <h2>Book an Appointment</h2>
-          <LandingEnquiry landingPage={`${p.title || p.pageTitle || 'SEO page'} | /landing/${p.slug || 'seo-landing-page'}`} />
-        </div></div>
-        <div className="sp-toc"><div className="sp-toc-card">
-        <h2>On this page</h2>
-        <ol>{sections.filter((s) => s.heading).map((s, i) => <li key={i}><a href={`#${s._anchor}`}>{s.heading}</a></li>)}</ol>
-        </div></div>
-      </aside>
-    </div></section>
-
     {(contact.heading || contact.introduction) && <section className="sp-contact-block" aria-labelledby="seo-contact-heading"><div className="sp-wrap sp-contact-inner"><h2 id="seo-contact-heading">{contact.heading || 'Contact MTBOSS'}</h2>{contact.introduction && <p>{contact.introduction}</p>}<ul className="sp-contact-list">
       {contact.phone && <li><strong>Phone:</strong> <a href={`tel:${String(contact.phone).replace(/[^+\d]/g, '')}`}>{contact.phone}</a></li>}
       {contact.whatsappUrl && <li><strong>WhatsApp:</strong> <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer">Chat with MTBOSS on WhatsApp</a></li>}
@@ -136,6 +105,18 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
         })}
       </div>
     </div></section>}
+      </article>
+      <aside className="sp-aside">
+        <div id="enquiry" className="sp-appointment"><div className="sp-toc-card">
+          <h2>Book an Appointment</h2>
+          <LandingEnquiry landingPage={`${p.title || p.pageTitle || 'SEO page'} | /landing/${p.slug || 'seo-landing-page'}`} />
+        </div></div>
+        <div className="sp-toc"><div className="sp-toc-card">
+        <h2>On this page</h2>
+        <ol>{sections.filter((s) => s.heading).map((s, i) => <li key={i}><a href={`#${s._anchor}`}>{s.heading}</a></li>)}</ol>
+        </div></div>
+      </aside>
+    </div></section>
 
     {showQuickHomeServices && <QuickServices />}
 
@@ -174,11 +155,12 @@ const CSS = `
 .sp-btn.white{background:#fff;color:#1677ff;border-color:#b9d3ff}.sp-btn.white:hover{background:#1677ff;color:#fff;border-color:#1677ff}
 .sp-btn.small{padding:8px 18px;font-size:14px;margin-top:8px}
 .sp-hero-img img{width:100%;max-height:380px;object-fit:cover;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:block}
-.sp-banner{position:relative;width:100%;overflow:hidden;background:#eef2f7}
-.sp-banner img{display:block;width:100%;height:clamp(300px,38vw,520px);object-fit:cover;object-position:center}
-.sp-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--sp-banner-color,#0b1629) 88%,transparent),color-mix(in srgb,var(--sp-banner-color,#0b1629) 48%,transparent) 52%,rgba(5,20,38,.1));pointer-events:none}
-.sp-banner-overlay{position:absolute;z-index:1;inset:0;display:flex;align-items:center;color:#fff;transform:translateY(-18px)}.sp-banner-overlay .sp-wrap{width:100%}
-.sp-banner-overlay h1{max-width:none;margin:14px 0 14px;font-size:clamp(22px,3.15vw,52px);line-height:1.1;font-weight:800;white-space:nowrap;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.sp-banner{position:relative;width:100%;height:clamp(300px,30vw,450px);overflow:hidden;background:#172033}
+.sp-banner img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.sp-banner::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none}
+.sp-banner-overlay{position:absolute;z-index:1;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center}
+.sp-banner-overlay .sp-wrap{width:100%}
+.sp-banner-overlay h1{max-width:1200px;margin:0 auto;font-family:Georgia,"Times New Roman",serif;font-size:clamp(32px,4.8vw,64px);line-height:1.2;font-weight:400;letter-spacing:.035em;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.35);white-space:normal}
 .sp-banner-subtitle{max-width:820px;margin:0 0 8px;color:#f0f6ff;font-size:clamp(16px,2vw,25px);line-height:1.35;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.3)}
 .sp-banner-description{max-width:820px;margin:0 0 22px;color:#dce9f8;font-size:clamp(14px,1.35vw,19px);line-height:1.55;text-shadow:0 1px 6px rgba(0,0,0,.3)}
 .sp-banner-badge{display:inline-flex;align-items:center;padding:7px 16px;border:1px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(15,23,42,.35);font-weight:700;color:#fff}
@@ -195,7 +177,16 @@ const CSS = `
 .sp-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;padding-top:26px;padding-bottom:26px}
 .sp-stat{text-align:center}.sp-stat strong{display:block;font-size:30px;color:#1677ff;font-weight:800}.sp-stat span{color:#52627f;font-size:14px}
 .sp-main{padding:12px 0 48px}
- .sp-main-grid{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:44px;align-items:start}
+.sp-main-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start}
+.sp-content{min-width:0;padding:32px 24px 48px}
+.sp-content .sp-sec{margin-bottom:28px}
+.sp-content .sp-sec h2{font-size:clamp(24px,2.2vw,32px);line-height:1.3;margin:0 0 16px;color:#111827}
+.sp-content .sp-sec h3{font-size:clamp(20px,1.8vw,26px);line-height:1.35;margin:22px 0 12px;color:#111827}
+.sp-content .sp-prose{font-size:17px;line-height:1.75;color:#374151}
+.sp-content .sp-contact-block{padding:32px 0;background:#fff;border:0;border-top:1px solid #e5e7eb}
+.sp-content .sp-contact-inner{padding:0}
+.sp-content .sp-block.alt{padding:32px 0;background:#fff}
+.sp-content .sp-narrow{max-width:none;padding:0}
 .sp-sec{margin-bottom:34px;scroll-margin-top:90px}
 .sp-sec.with-img{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
 .sp-sec.with-img.left .sp-sec-img{order:-1}
@@ -244,8 +235,9 @@ const CSS = `
  .sp-aside{position:static;max-height:none;overflow:visible;order:2}.sp-sec.with-img.left .sp-sec-img{order:0}
  .sp-footer-grid{grid-template-columns:1fr 1fr}
  .sp-hero{padding:36px 0}
- .sp-banner img{height:clamp(260px,48vw,380px)}
- .sp-banner-overlay h1{font-size:clamp(17px,5vw,30px)}
+ .sp-banner{height:clamp(280px,55vw,380px)}
+ .sp-banner-overlay h1{font-size:clamp(30px,6vw,44px)}
+ .sp-content{padding:28px 12px 36px}
 }
 @container (max-width:520px){
  .sp-wrap{padding:0 14px}.sp-section-title h2,.sp-final h2{font-size:24px}.sp-sec h2{font-size:23px}
