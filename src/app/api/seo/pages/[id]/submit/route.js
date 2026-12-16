@@ -14,11 +14,12 @@ export async function POST(req, { params }) {
     const result = await submitSeoPage(client, id, staff);
     await client.query('COMMIT');
     await seoAudit({
-      actorType: 'SEO_STAFF', actorId: staff.id, action: 'SEO_PAGE_SUBMITTED',
+      actorType: 'SEO_STAFF', actorId: staff.id, action: 'SEO_PAGE_PUBLISHED',
       targetType: 'SEO_LANDING_PAGE', targetId: String(id), req,
       newValues: result,
     });
     if (result.slug) {
+      revalidatePath('/landing');
       revalidatePath(`/landing/${result.slug}`);
       revalidatePath('/sitemap.xml');
     }

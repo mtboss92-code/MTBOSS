@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import pool from '@/lib/db';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
 import { validateBlogRecord } from '@/lib/content-import';
@@ -23,6 +24,9 @@ export async function POST(req, { params }) {
     const published = await publishBlog(client, id, staff.id);
     await client.query('COMMIT');
     await seoAudit({ actorType: 'SEO_STAFF', actorId: staff.id, action: 'BLOG_PUBLISHED', targetType: 'BLOG', targetId: id, req, newValues: { slug: published.slug } });
+    revalidatePath('/blog');
+    if (published.slug) revalidatePath(`/blog/${published.slug}`);
+    revalidatePath('/sitemap.xml');
     return NextResponse.json({ success: true, status: 'PUBLISHED', data: { id: published.id, slug: published.slug } });
   } catch (error) {
     await client.query('ROLLBACK');

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import pool from '@/lib/db';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
 import { getSeoPageById, softDeleteSeoPage, updateSeoPageDraft } from '@/lib/seo-landing-page';
@@ -27,6 +28,8 @@ export async function PUT(req, { params }) {
       targetType: 'SEO_LANDING_PAGE', targetId: String(id), req,
       newValues: { slug: updated.slug, status: updated.status },
     });
+    if (updated?.slug) revalidatePath(`/landing/${updated.slug}`);
+    revalidatePath('/sitemap.xml');
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     await client.query('ROLLBACK');
@@ -55,6 +58,11 @@ export async function DELETE(req, { params }) {
       targetType: 'SEO_LANDING_PAGE', targetId: String(id), req,
       newValues: deleted,
     });
+    if (deleted?.slug) {
+      revalidatePath('/landing');
+      revalidatePath(`/landing/${deleted.slug}`);
+      revalidatePath('/sitemap.xml');
+    }
     return NextResponse.json({ success: true, data: deleted });
   } catch (error) {
     await client.query('ROLLBACK');

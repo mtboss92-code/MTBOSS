@@ -19,6 +19,7 @@ export async function GET(req) {
   const category = String(url.searchParams.get('category') || '').trim().toLowerCase();
   const author = String(url.searchParams.get('author') || '').trim().toLowerCase();
   if (status) { params.push(status); where.push(`status = $${params.length}`); }
+  else { where.push(`status <> 'ARCHIVED'`); }
   if (category) { params.push(category); where.push(`LOWER(COALESCE(category, '')) = $${params.length}`); }
   if (author) { params.push(`%${author}%`); where.push(`LOWER(COALESCE(author_name, '')) LIKE $${params.length}`); }
   if (search) {
@@ -26,7 +27,7 @@ export async function GET(req) {
     where.push(`(LOWER(title) LIKE $${params.length} OR LOWER(slug) LIKE $${params.length} OR LOWER(COALESCE(category, '')) LIKE $${params.length} OR LOWER(COALESCE(author_name, '')) LIKE $${params.length})`);
   }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const count = await pool.query(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status = 'DRAFT')::int AS drafts, COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL')::int AS pending, COUNT(*) FILTER (WHERE status = 'PUBLISHED')::int AS published, COUNT(*) FILTER (WHERE status = 'VALIDATION_FAILED')::int AS failed FROM blogs`);
+  const count = await pool.query(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status = 'DRAFT')::int AS drafts, COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL')::int AS pending, COUNT(*) FILTER (WHERE status = 'PUBLISHED')::int AS published, COUNT(*) FILTER (WHERE status = 'VALIDATION_FAILED')::int AS failed FROM blogs WHERE status <> 'ARCHIVED'`);
   const total = (await pool.query(`SELECT COUNT(*)::int AS total FROM blogs ${whereSql}`, params)).rows[0]?.total || 0;
   params.push(limit, (page - 1) * limit);
   const result = await pool.query(
@@ -46,7 +47,7 @@ export async function POST(req) {
   await ensureBlogSchema();
   const requestId = globalThis.crypto.randomUUID();
   const body = await req.json().catch(() => ({}));
-  const existing = await pool.query('SELECT id, slug, LOWER(title) AS title_key, status FROM blogs');
+  const existing = await pool.query(`SELECT id, slug, LOWER(title) AS title_key, status FROM blogs WHERE status <> 'ARCHIVED'`);
   const validated = validateBlogDraftRecord(body, { existingBySlug: new Map(existing.rows.map((row) => [row.slug, row])), defaultAuthor: staff.full_name, fallbackSlug: `draft-${staff.id}-${Date.now()}` });
   if (validated.errors.length) {
     const duplicate = Boolean(validated.fieldErrors.slug?.includes('different slug'));

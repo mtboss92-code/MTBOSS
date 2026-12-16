@@ -83,12 +83,11 @@ export default function SeoBlogsPage() {
     setMessage('Duplicated as a new draft. Review and save.');
   }
 
-  async function deleteDraft(row) {
-    if (row.status !== 'DRAFT') return;
-    if (!window.confirm(`Delete draft “${row.title || 'Untitled blog'}”?`)) return;
+  async function deleteBlog(row) {
+    if (!window.confirm(`Delete blog “${row.title || 'Untitled blog'}”?`)) return;
     const response = await fetch(`/api/seo/blogs/${row.id}`, { method: 'DELETE' });
     const json = await response.json().catch(() => ({}));
-    setMessage(response.ok ? 'Draft deleted.' : (json.error || 'Could not delete draft.'));
+    setMessage(response.ok ? 'Blog deleted.' : (json.error || 'Could not delete blog.'));
     if (response.ok) { if (blogId === row.id) { setEditor(null); setBlogId(null); } await load(); }
   }
 
@@ -145,7 +144,7 @@ export default function SeoBlogsPage() {
     <a className="content-action content-action-icon content-view-action" title={row.status === 'PUBLISHED' ? 'View published blog' : 'Preview blog draft'} aria-label={row.status === 'PUBLISHED' ? 'View published blog' : 'Preview blog draft'} href={row.status === 'PUBLISHED' ? `/blog/${row.slug}` : `/seo-blog-preview/${encodeURIComponent(row.id)}`} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" /></a>
     <button className="content-action content-action-icon content-edit-action" title="Edit blog" aria-label="Edit blog" type="button" onClick={() => openBlog(row.id)}><Pencil aria-hidden="true" /></button>
     <button className="content-action content-action-icon content-copy-action" title="Duplicate blog" aria-label="Duplicate blog" type="button" onClick={() => duplicateBlog(row.id)}><Copy aria-hidden="true" /></button>
-    {row.status === 'DRAFT' && <button className="content-action content-action-icon content-delete-action" title="Delete draft" aria-label="Delete draft" type="button" onClick={() => deleteDraft(row)}><Trash2 aria-hidden="true" /></button>}
+    <button className="content-action content-action-icon content-delete-action" title="Delete blog" aria-label="Delete blog" type="button" onClick={() => deleteBlog(row)}><Trash2 aria-hidden="true" /></button>
   </div>;
 
   if (allowed === false) return <main className="seo-content"><div className="seo-alert">You do not have permission to manage blogs.</div></main>;

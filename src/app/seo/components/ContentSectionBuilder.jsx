@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import { Editor } from '@tiptap/core';
+import { Editor, Node } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import ImageExtension from '@tiptap/extension-image';
 import { TableKit } from '@tiptap/extension-table';
@@ -10,7 +10,7 @@ import DOMPurify from 'dompurify';
 import { MediaDialog } from './RichMediaDialog';
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Braces, ChevronDown, ChevronUp,
-  Code2, Image as ImageIcon, Italic, Link2, List, ListOrdered, Plus, Quote, Redo2,
+  Code2, Image as ImageIcon, Italic, Link2, List, ListChecks, ListOrdered, Plus, Quote, Redo2,
   RemoveFormatting, Strikethrough, Table2, Trash2, Underline, Undo2,
 } from 'lucide-react';
 
@@ -26,6 +26,29 @@ export const DEFAULT_SECTION_LAYOUTS = [
 ];
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6];
+
+const CheckboxNode = Node.create({
+  name: 'checkbox',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: false,
+  addAttributes() {
+    return {
+      checked: {
+        default: false,
+        parseHTML: (element) => element.hasAttribute('checked'),
+        renderHTML: (attributes) => (attributes.checked ? { checked: 'checked' } : {}),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'input[type="checkbox"]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['input', { type: 'checkbox', ...HTMLAttributes }];
+  },
+});
 
 function sectionSlug(value) {
   return String(value || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 160);
@@ -55,11 +78,19 @@ export function ContentRichTextEditor({ html = '', onChange, label = 'Rich text 
   useEffect(() => {
     const editor = new Editor({
       element: editorRef.current,
-      extensions: [StarterKit.configure({ link: { openOnClick: false } }), TableKit,
+      extensions: [StarterKit.configure({ link: { openOnClick: false } }), TableKit, CheckboxNode,
         ImageExtension.configure({ inline: true }), TextAlign.configure({ types: ['heading', 'paragraph'] })],
       content: DOMPurify.sanitize(latest.current.html),
       editorProps: { attributes: { class: 'content-builder-editor cms-rich-editor', role: 'textbox',
         'aria-label': label, 'aria-multiline': 'true' },
+        handleClickOn: (view, _pos, node, nodePos, event) => {
+          if (node.type.name === 'checkbox') {
+            event.preventDefault();
+            view.dispatch(view.state.tr.setNodeMarkup(nodePos, undefined, { ...node.attrs, checked: !node.attrs.checked }));
+            return true;
+          }
+          return false;
+        },
         transformPastedHTML: (value) => DOMPurify.sanitize(value) },
       onTransaction: refresh,
       onCreate: ({ editor: created }) => setEditor(created),
@@ -96,6 +127,14 @@ export function ContentRichTextEditor({ html = '', onChange, label = 'Rich text 
     return chain.run();
   };
   const active = (name) => editor?.isActive(name) || false;
+  const insertCheckbox = () => {
+    if (!editor) return;
+    const chain = editor.chain().focus();
+    if (!editor.isActive('bulletList') && !editor.isActive('orderedList')) {
+      chain.toggleBulletList();
+    }
+    chain.insertContent([{ type: 'checkbox', attrs: { checked: false } }, { type: 'text', text: ' ' }]).run();
+  };
   const insertTable = () => {
     run('insertTable', { rows: Math.min(20, Math.max(1, Math.trunc(tableRows) || 3)),
       cols: Math.min(10, Math.max(1, Math.trunc(tableColumns) || 3)), withHeaderRow: tableHeader });
@@ -125,6 +164,7 @@ export function ContentRichTextEditor({ html = '', onChange, label = 'Rich text 
       <span className="content-builder-divider" aria-hidden="true" />
       <RichButton title="Bulleted list" active={active('bulletList')} onClick={() => run('toggleBulletList')}><List /></RichButton>
       <RichButton title="Numbered list" active={active('orderedList')} onClick={() => run('toggleOrderedList')}><ListOrdered /></RichButton>
+      <RichButton title="Insert checkbox" onClick={insertCheckbox}><ListChecks /></RichButton>
       <RichButton title="Blockquote" active={active('blockquote')} onClick={() => run('toggleBlockquote')}><Quote /></RichButton>
       <RichButton title="Code block" active={active('codeBlock')} onClick={() => run('toggleCodeBlock')}><Code2 /></RichButton>
       <RichButton title="Insert table" onClick={() => { setTableOpen(true); }}><Table2 /></RichButton>

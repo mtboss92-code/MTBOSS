@@ -134,20 +134,31 @@ export function linesToHtml(lines) {
     let list = null;
     const flushParagraph = () => { if (paragraph.length) { html.push(`<p>${inlineHtml(paragraph.join(' '))}</p>`);
             paragraph = []; } };
-    const flushList = () => { if (list) { html.push(`<${list.tag}>${list.items.map((item) => `<li>${inlineHtml(item)}</li>`).join('')}</${list.tag}>`); list = null; } };
+    const flushList = () => { if (list) { html.push(`<${list.tag}>${list.items.map((item) => {
+        if (typeof item === 'object') {
+            return `<li><input type="checkbox"${item.checked ? ' checked' : ''} disabled> ${inlineHtml(item.text)}</li>`;
+        }
+        return `<li>${inlineHtml(item)}</li>`;
+    }).join('')}</${list.tag}>`); list = null; } };
   for (const raw of lines) {
     const line = raw.trim();
     if (!line) { flushParagraph(); flushList(); continue; }
     if (PLACEHOLDER.test(line)) continue;
-    const bullet = line.match(/^[-*•]\s+(.*)$/);
+    const checkbox = line.match(/^(?:[-*•]\s+)?(?:\[([ xX])\]|(☐|☑))\s+(.*)$/);
+    const bullet = !checkbox ? line.match(/^[-*•]\s+(.*)$/) : null;
     const numbered = line.match(/^\d+[.)]\s+(.*)$/);
     const sub = line.match(/^#{2,4}\s+(.*)$/);
-    if (bullet || numbered) {
+    if (checkbox || bullet || numbered) {
       flushParagraph();
-      const tag = bullet ? 'ul' : 'ol';
+      const tag = checkbox || bullet ? 'ul' : 'ol';
       if (list && list.tag !== tag) flushList();
       list = list || { tag, items: [] };
-      list.items.push((bullet || numbered)[1]);
+      if (checkbox) {
+        const isChecked = checkbox[1] ? checkbox[1].toLowerCase() === 'x' : checkbox[2] === '☑';
+        list.items.push({ checked: isChecked, text: checkbox[3] });
+      } else {
+        list.items.push((bullet || numbered)[1]);
+      }
     } else if (sub) {
       flushParagraph(); flushList();
       html.push(`<h3>${inlineHtml(sub[1])}</h3>`);
