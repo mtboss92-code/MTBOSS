@@ -155,7 +155,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     const json = await readJson(response);
     setSaving(false);
     if (!response.ok) {
-      setMessage((json.errors || [json.error || 'Could not save.']).join(' '));
+      setMessage(json.errors?.length ? json.errors.join(' ') : (json.error || 'Could not save.'));
       return null;
     }
     if (!currentId && json.data?.id) {
@@ -176,7 +176,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     const response = await fetch(`/api/seo/pages/${id}/submit`, { method: 'POST' });
     const json = await readJson(response);
     setSaving(false);
-    setMessage(response.ok ? 'Submitted for admin approval.' : (json.errors || [json.error || 'Could not submit for approval.']).join(' '));
+    setMessage(response.ok ? 'Submitted for admin approval.' : (json.errors?.length ? json.errors.join(' ') : (json.error || 'Could not submit for approval.')));
     if (response.ok) {
       localStorage.removeItem(DRAFT_KEY(id));
       router.replace('/seo/pages');

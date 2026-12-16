@@ -484,6 +484,7 @@ const placeholders = (n, offset = 0) => Array.from({ length: n }, (_, i) => `$${
 /** Insert a staff draft. Status is always DRAFT. Throws pg 23505 on duplicate slug. */
 export async function insertSeoPageDraft(client, page, staffId) {
     const data = normalizeSeoPage(page);
+    if (!data.slug) throw httpError('Slug is required.', 400);
     // Deleted pages are no longer public and must not reserve their slug.
     // Retire the old slug before inserting a replacement (also handles legacy
     // databases whose unique index was created without a partial condition).
@@ -493,6 +494,16 @@ export async function insertSeoPageDraft(client, page, staffId) {
           WHERE slug = $1 AND deleted_at IS NOT NULL`,
         [data.slug]
     );
+    const existing = await client.query(
+        `SELECT id, status FROM seo_landing_pages WHERE slug = $1 AND deleted_at IS NULL LIMIT 1`,
+        [data.slug]
+    );
+    if (existing.rows[0]) {
+        throw httpError(
+            `Slug already exists: "/landing/${data.slug}" is already used by page #${existing.rows[0].id} (${existing.rows[0].status}). Change the URL Slug or edit that existing page.`,
+            409
+        );
+    }
     const values = pageValues(data);
     const casts = placeholders(COLUMNS.length).map((p, i) => (['hero_json', 'content_sections_json', 'contact_details_json', 'faqs_json', 'related_links_json', 'schema_json', 'enabled_default_sections_json'].includes(COLUMNS[i]) ? `${p}::jsonb` : COLUMNS[i] === 'related_service_ids' ? `${p}::bigint[]` : p));
     const result = await client.query(
@@ -509,6 +520,23 @@ export async function updateSeoPageDraft(client, id, page, staffId) {
     const current = await client.query('SELECT id, status FROM seo_landing_pages WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [id]);
     if (!current.rows[0]) throw httpError('Page not found.', 404);
     const data = normalizeSeoPage(page);
+    if (!data.slug) throw httpError('Slug is required.', 400);
+    await client.query(
+        `UPDATE seo_landing_pages
+            SET slug = LEFT(slug || '-deleted-' || id::text, 180), updated_at = NOW()
+          WHERE slug = $1 AND deleted_at IS NOT NULL`,
+        [data.slug]
+    );
+    const existing = await client.query(
+        `SELECT id, status FROM seo_landing_pages WHERE slug = $1 AND id <> $2 AND deleted_at IS NULL LIMIT 1`,
+        [data.slug, id]
+    );
+    if (existing.rows[0]) {
+        throw httpError(
+            `Slug already exists: "/landing/${data.slug}" is already used by page #${existing.rows[0].id} (${existing.rows[0].status}). Change the URL Slug or edit that existing page.`,
+            409
+        );
+    }
     const values = pageValues(data);
     const sets = COLUMNS.map((column, index) => {
         const cast = ['hero_json', 'content_sections_json', 'contact_details_json', 'faqs_json', 'related_links_json', 'schema_json', 'enabled_default_sections_json'].includes(column) ? '::jsonb' : column === 'related_service_ids' ? '::bigint[]' : '';
