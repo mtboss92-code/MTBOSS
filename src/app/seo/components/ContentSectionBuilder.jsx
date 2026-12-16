@@ -84,11 +84,16 @@ export function ContentRichTextEditor({ html = '', onChange, label = 'Rich text 
     if (!editor) return;
     const chain = editor.chain().focus();
     const selection = editor.state.selection;
-    if (selection.empty && selection.$from.parent.isTextblock &&
-        ['toggleBold', 'toggleItalic', 'toggleUnderline', 'toggleStrike', 'unsetAllMarks'].includes(action)) {
+    const expandBlock = selection.empty && selection.$from.parent.isTextblock &&
+      ['toggleBold', 'toggleItalic', 'toggleUnderline', 'toggleStrike', 'unsetAllMarks'].includes(action);
+    if (expandBlock) {
       chain.setTextSelection({ from: selection.$from.start(), to: selection.$from.end() });
     }
-    return chain[action](...args).run();
+    chain[action](...args);
+    if (expandBlock && selection.$from.parent.content.size > 0) {
+      chain.setTextSelection(selection.from);
+    }
+    return chain.run();
   };
   const active = (name) => editor?.isActive(name) || false;
   const insertTable = () => {
