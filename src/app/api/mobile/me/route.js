@@ -17,6 +17,7 @@ export async function GET(req) {
       role: user.role,
       status: user.status,
       phone: user.phone || user.mobile,
+      avatar_url: user.avatar_url,
     },
   });
 }

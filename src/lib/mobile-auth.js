@@ -78,7 +78,7 @@ const PHONE_MATCH_SQL = `RIGHT(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g
 async function findCustomerRowByMobile(mobile) {
   // 1) Match users.phone (any stored format: +91…, spaces, 0-prefix).
   const byPhone = await pool.query(
-    `SELECT id, email, name, phone, is_blocked
+    `SELECT id, email, name, phone, avatar_url, is_blocked
        FROM users
       WHERE ${PHONE_MATCH_SQL}
       ORDER BY id DESC
@@ -90,7 +90,7 @@ async function findCustomerRowByMobile(mobile) {
   // 2) Prior OTP session: mobile_users → users.entity_id (covers empty/corrupt phone).
   try {
     const byMobileUser = await pool.query(
-      `SELECT u.id, u.email, u.name, u.phone, u.is_blocked
+      `SELECT u.id, u.email, u.name, u.phone, u.avatar_url, u.is_blocked
          FROM mobile_users mu
          JOIN users u ON u.id = mu.entity_id
         WHERE mu.mobile = $1
@@ -236,6 +236,7 @@ async function resolveCustomerByMobile(mobile, { createIfMissing = false } = {})
       role: 'user',
       status: 'active',
       phone: user.phone || mobile,
+      avatar_url: user.avatar_url,
     },
   };
 }
@@ -717,7 +718,7 @@ export async function loadPartnerEntity(role, entityId) {
   if (role === 'user') {
     await ensureUserModerationSchema();
     const result = await pool.query(
-      `SELECT id, email, name, phone, is_blocked FROM users WHERE id = $1`,
+      `SELECT id, email, name, phone, avatar_url, is_blocked FROM users WHERE id = $1`,
       [entityId],
     );
     return result.rows[0] || null;
@@ -818,6 +819,7 @@ export async function requireMobileAuth(req, allowedRoles) {
       role,
       status: 'active',
       phone: entity.phone,
+      avatar_url: entity.avatar_url,
     },
   };
 }

@@ -52,6 +52,7 @@ function profileFromEntity(role, entity, mobileFallback) {
       role: 'user',
       status: 'active',
       phone: entity.phone || mobile,
+      avatar_url: entity.avatar_url,
     };
   }
   if (role === 'franchise') {

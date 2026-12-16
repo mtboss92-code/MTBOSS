@@ -1,7 +1,4 @@
 import { NextResponse } from 'next/server';
-import { writeFile, mkdir } from 'fs/promises';
-import { existsSync } from 'fs';
-import { join } from 'path';
 import pool from '@/lib/db';
 import { requireRole, unauthorized } from '@/lib/auth';
 import { createInitializationGuard, handleApiError } from '@/lib/api-utils';
@@ -11,34 +8,58 @@ const ensureAvatarColumn = createInitializationGuard(async () => {
   await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT NOW()');
 });
 
-const TYPES = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const MAX_BYTES = 5 * 1024 * 1024;
+
+function failure(error, status) {
+  return NextResponse.json({ success: false, error }, { status });
+}
+
+async function imageType(file) {
+  const header = Buffer.from(await file.slice(0, 12).arrayBuffer());
+  if (header.toString('hex', 0, 3) === 'ffd8ff') return 'image/jpeg';
+  if (header.toString('hex', 0, 8) === '89504e470d0a1a0a') return 'image/png';
+  if (header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
 
 export async function POST(req) {
   const decoded = requireRole(req, 'user');
   if (!decoded) return unauthorized();
 
   try {
-    const formData = await req.formData();
-    const file = formData.get('file');
-    if (!file || typeof file === 'string') {
-      return NextResponse.json({ success: false, error: 'Choose a photo to upload.' }, { status: 400 });
-    }
-    const ext = TYPES[file.type];
-    if (!ext) {
-      return NextResponse.json({ success: false, error: 'Only JPG, PNG or WEBP photos are allowed.' }, { status: 400 });
-    }
-    if (file.size > MAX_BYTES) {
-      return NextResponse.json({ success: false, error: 'Photo is too large. Max 5MB.' }, { status: 400 });
-    }
+    const form = await req.formData().catch(() => null);
+    const file = form?.get('file');
+    if (!file || typeof file === 'string' || !file.size) return failure('Choose a photo to upload.', 400);
+    if (file.size > MAX_BYTES) return failure('Photo is too large. Max 5 MB.', 413);
+    // Cropping can change the format without updating the picker filename.
+    const type = await imageType(file);
+    if (!type) return failure('Choose a JPG, PNG or WebP photo.', 415);
 
-    const uploadDir = join(process.cwd(), 'public', 'uploads', 'avatars');
-    if (!existsSync(uploadDir)) await mkdir(uploadDir, { recursive: true });
-    const filename = `user-${decoded.id}-${Date.now()}.${ext}`;
-    await writeFile(join(uploadDir, filename), Buffer.from(await file.arrayBuffer()));
-    const avatarUrl = `/uploads/avatars/${filename}`;
+    const cloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim();
+    const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET?.trim();
+    if (!cloud || !preset) return failure('Profile photo storage is not configured.', 503);
 
     await ensureAvatarColumn();
+    const body = new FormData();
+    body.append('file', file.slice(0, file.size, type), 'avatar.' + type.split('/')[1]);
+    body.append('upload_preset', preset);
+    body.append('folder', 'MTBOSS/avatars');
+
+    let avatarUrl;
+    try {
+      const response = await fetch('https://api.cloudinary.com/v1_1/' + encodeURIComponent(cloud) + '/image/upload', {
+        method: 'POST', body, signal: AbortSignal.timeout(45000),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || typeof data?.secure_url !== 'string' || !data.secure_url.startsWith('https://')) {
+        console.error('[avatar] Cloudinary rejected upload', response.status, data?.error?.message);
+        return failure('Photo storage could not save this image. Try another photo or retry later.', 502);
+      }
+      avatarUrl = data.secure_url;
+    } catch (error) {
+      if (error.name === 'TimeoutError') return failure('Photo storage timed out. Please retry.', 504);
+      return failure('Photo storage is temporarily unavailable. Please retry.', 502);
+    }
     const result = await pool.query(
       `UPDATE users SET avatar_url = $1, updated_at = NOW() WHERE id = $2
        RETURNING id, email, name, phone, avatar_url, created_at`,

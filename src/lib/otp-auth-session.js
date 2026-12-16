@@ -171,6 +171,7 @@ export async function issueSessionAfterOtp({ mobileDigits, role, createIfMissing
       role: partner.profile.role,
       status: partner.profile.status,
       phone: partner.profile.phone,
+      avatar_url: partner.profile.avatar_url,
     };
 
     const response = NextResponse.json({

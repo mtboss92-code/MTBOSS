@@ -6,6 +6,7 @@ export const BLOCKED_ACCOUNT_MESSAGE = 'Your account has been suspended. Contact
 
 export const ensureUserModerationSchema = createInitializationGuard(async () => {
   await pool.query(`ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS avatar_url TEXT,
     ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN NOT NULL DEFAULT FALSE,
     ADD COLUMN IF NOT EXISTS blocked_reason TEXT,
     ADD COLUMN IF NOT EXISTS blocked_at TIMESTAMPTZ,
