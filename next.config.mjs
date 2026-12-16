@@ -21,6 +21,8 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/api/admin/project-management/payments/route': ['./src/assets/invoice/**/*'],
     '/api/admin/project-management/payments/[id]/receipt/route': ['./src/assets/invoice/**/*'],
+    '/sitemap-feed.xml/route': ['./public/sitemap.xml'],
+    '/api/seo/sitemap/route': ['./public/sitemap.xml'],
   },
   /* config options here */
   allowedDevOrigins: ["10.221.79.102"],
@@ -98,18 +100,20 @@ const nextConfig = {
     ];
   },
   async rewrites() {
-    if (!process.env.API_PROXY_URL) {
-      return [];
+    const beforeFiles = [
+      {
+        source: '/sitemap.xml',
+        destination: '/sitemap-feed.xml',
+      },
+    ];
+    if (process.env.API_PROXY_URL) {
+      beforeFiles.push({
+        source: '/api/:path*',
+        destination: `${process.env.API_PROXY_URL}/api/:path*`,
+      });
     }
 
-    return {
-      beforeFiles: [
-        {
-          source: '/api/:path*',
-          destination: `${process.env.API_PROXY_URL}/api/:path*`,
-        },
-      ],
-    };
+    return { beforeFiles };
   },
 };
 

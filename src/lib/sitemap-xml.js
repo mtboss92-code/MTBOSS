@@ -1,4 +1,6 @@
-import pool from './db.js';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { queryReadWithRetry } from './db.js';
 import { BASE_SITEMAP_ENTRIES } from './base-sitemap-urls.js';
 import { PUBLIC_BLOG_WHERE } from './blogs-public.js';
 
@@ -26,27 +28,60 @@ function toIsoDate(value) {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
-export async function getSitemapEntries() {
+function readPublicSitemapEntries() {
+  try {
+    const xml = readFileSync(path.join(process.cwd(), 'public', 'sitemap.xml'), 'utf8');
+    const parsed = [...xml.matchAll(/<url\b[^>]*>([\s\S]*?)<\/url>/gi)]
+      .map((match) => {
+        const block = match[1];
+        const loc = block.match(/<loc>([^<]+)<\/loc>/i)?.[1]?.trim();
+        if (!loc) return null;
+        const lastmod = block.match(/<lastmod>([^<]+)<\/lastmod>/i)?.[1]?.trim();
+        const changefreq = block.match(/<changefreq>([^<]+)<\/changefreq>/i)?.[1]?.trim();
+        const priority = block.match(/<priority>([^<]+)<\/priority>/i)?.[1]?.trim();
+        return {
+          url: loc,
+          ...(lastmod ? { lastModified: lastmod } : {}),
+          changeFrequency: changefreq || 'weekly',
+          priority: priority ? Number(priority) : 0.7,
+        };
+      })
+      .filter(Boolean);
+    if (parsed.length) return parsed;
+  } catch {
+    // Fall back to the bundled static list if public/sitemap.xml cannot be read.
+  }
+  return BASE_SITEMAP_ENTRIES;
+}
+
+async function collectEntries({ includeBase = true } = {}) {
   const origin = configuredSitemapOrigin();
   const entries = new Map();
+  const baseUrls = new Set();
 
-  for (const item of BASE_SITEMAP_ENTRIES) {
+  for (const item of readPublicSitemapEntries()) {
     const url = normalizeUrl(item.url, origin);
     if (!url) continue;
-    entries.set(url, {
-      url,
-      changeFrequency: 'weekly',
-      priority: Number.isFinite(Number(item.priority)) ? Number(item.priority) : 0.7,
-    });
+    baseUrls.add(url);
+    if (includeBase) {
+      entries.set(url, {
+        url,
+        ...(item.lastModified ? { lastModified: item.lastModified } : {}),
+        changeFrequency: item.changeFrequency || 'weekly',
+        priority: Number.isFinite(Number(item.priority)) ? Number(item.priority) : 0.7,
+      });
+    }
   }
 
-  entries.set(origin, { url: origin, changeFrequency: 'weekly', priority: 1 });
-  entries.set(`${origin}/blog`, { url: `${origin}/blog`, changeFrequency: 'weekly', priority: 0.8 });
+  if (includeBase) {
+    if (!entries.has(origin)) entries.set(origin, { url: origin, changeFrequency: 'weekly', priority: 1 });
+    if (!entries.has(`${origin}/blog`)) entries.set(`${origin}/blog`, { url: `${origin}/blog`, changeFrequency: 'weekly', priority: 0.8 });
+  }
 
   const excludedUrls = new Set();
 
   try {
-    const blogs = await pool.query(
+    const blogs = await queryReadWithRetry(
       `SELECT slug, canonical_url, updated_at, publish_date, created_at,
               (${PUBLIC_BLOG_WHERE}) AS is_live
          FROM blogs
@@ -57,12 +92,17 @@ export async function getSitemapEntries() {
       const blogUrl = `${origin}/blog/${blog.slug}`;
       const canonical = normalizeUrl(blog.canonical_url, origin) || blogUrl;
       if (!blog.is_live) {
-        entries.delete(blogUrl);
-        entries.delete(canonical);
-        excludedUrls.add(blogUrl);
-        excludedUrls.add(canonical);
+        if (!baseUrls.has(blogUrl)) {
+          entries.delete(blogUrl);
+          excludedUrls.add(blogUrl);
+        }
+        if (!baseUrls.has(canonical)) {
+          entries.delete(canonical);
+          excludedUrls.add(canonical);
+        }
         continue;
       }
+      if (!includeBase && baseUrls.has(canonical)) continue;
       excludedUrls.delete(canonical);
       entries.set(canonical, {
         url: canonical,
@@ -76,7 +116,7 @@ export async function getSitemapEntries() {
   }
 
   try {
-    const pages = await pool.query(
+    const pages = await queryReadWithRetry(
       `SELECT slug, canonical_url, status, deleted_at, sitemap_include, sitemap_priority,
               change_frequency, published_at, updated_at
          FROM seo_landing_pages
@@ -88,12 +128,17 @@ export async function getSitemapEntries() {
       const canonical = normalizeUrl(page.canonical_url, origin) || landingUrl;
       const include = page.status === 'PUBLISHED' && !page.deleted_at && page.sitemap_include !== false;
       if (!include) {
-        entries.delete(landingUrl);
-        entries.delete(canonical);
-        excludedUrls.add(landingUrl);
-        excludedUrls.add(canonical);
+        if (!baseUrls.has(landingUrl)) {
+          entries.delete(landingUrl);
+          excludedUrls.add(landingUrl);
+        }
+        if (!baseUrls.has(canonical)) {
+          entries.delete(canonical);
+          excludedUrls.add(canonical);
+        }
         continue;
       }
+      if (!includeBase && baseUrls.has(canonical)) continue;
       excludedUrls.delete(canonical);
       const priority = Number.isFinite(Number(page.sitemap_priority))
         ? Math.min(1, Math.max(0, Number(page.sitemap_priority)))
@@ -111,14 +156,14 @@ export async function getSitemapEntries() {
   }
 
   try {
-    const records = await pool.query(
+    const records = await queryReadWithRetry(
       `SELECT DISTINCT live_fields->>'canonicalUrl' AS url
          FROM seo_records
         WHERE live_fields->>'canonicalUrl' ~ '^https?://'`
     );
     for (const row of records.rows) {
       const url = normalizeUrl(row.url, origin);
-      if (!url || excludedUrls.has(url) || entries.has(url)) continue;
+      if (!url || excludedUrls.has(url) || entries.has(url) || (!includeBase && baseUrls.has(url))) continue;
       entries.set(url, { url, changeFrequency: 'weekly', priority: 0.7 });
     }
   } catch {
@@ -126,6 +171,14 @@ export async function getSitemapEntries() {
   }
 
   return [...entries.values()];
+}
+
+export async function getSitemapEntries() {
+  return collectEntries({ includeBase: true });
+}
+
+export async function getDynamicSitemapEntries() {
+  return collectEntries({ includeBase: false });
 }
 
 export function renderSitemapXml(entries = []) {
