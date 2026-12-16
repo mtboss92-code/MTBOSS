@@ -1,3 +1,5 @@
+import dns from 'dns';
+import net from 'net';
 import path from 'path';
 import dotenv from 'dotenv';
 import { Pool, types } from 'pg';
@@ -61,11 +63,54 @@ const connectionTimeoutMillis = envInt(
 );
 const idleTimeoutMillis = envInt('DB_IDLE_TIMEOUT_MS', 30000);
 
+const dnsFallbackCache = new Map();
+
+function dnsLookupWithFallback(hostname, options, callback) {
+  const opts = typeof options === 'function' ? {} : (options || {});
+  const cb = typeof options === 'function' ? options : callback;
+  dns.lookup(hostname, opts, (err, address, family) => {
+    if (!err || !['ENOTFOUND', 'EAI_AGAIN', 'EREFUSED'].includes(err.code) || net.isIP(hostname) !== 0) {
+      return cb(err, address, family);
+    }
+    const cached = dnsFallbackCache.get(hostname);
+    if (cached && cached.expiresAt > Date.now()) {
+      return opts.all
+        ? cb(null, cached.addresses.map((addr) => ({ address: addr, family: 4 })))
+        : cb(null, cached.addresses[0], 4);
+    }
+    const resolver = new dns.Resolver();
+    resolver.setServers(['8.8.8.8', '1.1.1.1']);
+    resolver.resolve4(hostname, (resolveErr, addresses) => {
+      if (!resolveErr && addresses?.length) {
+        dnsFallbackCache.set(hostname, { addresses, expiresAt: Date.now() + 60_000 });
+        return opts.all
+          ? cb(null, addresses.map((addr) => ({ address: addr, family: 4 })))
+          : cb(null, addresses[0], 4);
+      }
+      return cb(err);
+    });
+  });
+}
+
+function createPgSocket() {
+  const socket = new net.Socket();
+  const baseConnect = socket.connect.bind(socket);
+  socket.connect = (portOrOptions, host, ...rest) => {
+    const port = Number(portOrOptions);
+    if (Number.isFinite(port) && typeof host === 'string') {
+      return baseConnect({ port, host, lookup: dnsLookupWithFallback }, ...rest);
+    }
+    return baseConnect(portOrOptions, host, ...rest);
+  };
+  return socket;
+}
+
 const poolConfig = cleanDatabaseUrl
   ? {
       connectionString: cleanDatabaseUrl,
       ...(databasePassword?.trim() ? { password: databasePassword } : {}),
       ssl: { rejectUnauthorized: false },
+      stream: createPgSocket,
       max: poolMax,
       idleTimeoutMillis,
       connectionTimeoutMillis,
@@ -79,6 +124,7 @@ const poolConfig = cleanDatabaseUrl
       user: process.env.DB_USER,
       password: databasePassword,
       database: process.env.DB_NAME,
+      stream: createPgSocket,
       max: poolMax,
       idleTimeoutMillis,
       connectionTimeoutMillis,
@@ -92,7 +138,7 @@ const poolConfig = cleanDatabaseUrl
  * Store the Pool AND its unbound native methods together so HMR never leaves
  * stale `bind()` pointers aimed at a disposed pool instance.
  */
-const GLOBAL_POOL_KEY = '__MTBOSS_pg_singleton_v3__';
+const GLOBAL_POOL_KEY = '__MTBOSS_pg_singleton_v4__';
 
 function createPoolSingleton() {
   const next = new Pool(poolConfig);

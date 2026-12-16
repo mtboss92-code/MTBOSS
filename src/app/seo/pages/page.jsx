@@ -39,6 +39,10 @@ export default function SeoPagesListing() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [createdBy, setCreatedBy] = useState('');
+  const [creators, setCreators] = useState([]);
+  const [hardcodedSummary, setHardcodedSummary] = useState(null);
+  const [showCreators, setShowCreators] = useState(true);
   const [allowed, setAllowed] = useState(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState({ type: '', text: '' });
@@ -51,6 +55,7 @@ export default function SeoPagesListing() {
     const params = new URLSearchParams({ page: String(page), limit: String(limit), sort: 'updated_at', order: 'desc' });
     if (search.trim()) params.set('search', search.trim());
     if (status) params.set('status', status);
+    if (createdBy) params.set('createdBy', createdBy);
     try {
       const response = await fetch(`/api/seo/pages?${params}`);
       const json = await readJson(response);
@@ -61,13 +66,15 @@ export default function SeoPagesListing() {
         setRows(list);
         setPagination(json.pagination || { page, limit, total: list.length, pages: 1 });
         setCounts(json.counts || {});
+        setCreators(Array.isArray(json.creators) ? json.creators : []);
+        setHardcodedSummary(json.hardcodedSummary || null);
       } else setMessage({ type: 'error', text: json.error || 'Could not load pages.' });
     } catch { setMessage({ type: 'error', text: 'Could not reach the server.' }); }
     finally { setLoading(false); }
-  }, [page, limit, search, status]);
+  }, [page, limit, search, status, createdBy]);
 
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
-  useEffect(() => { setPage(1); }, [search, status, limit]);
+  useEffect(() => { setPage(1); }, [search, status, createdBy, limit]);
 
   async function fetchFull(id) {
     const response = await fetch(`/api/seo/pages/${id}`);
@@ -142,14 +149,88 @@ export default function SeoPagesListing() {
     {message.text && <div className={`seo-alert ${message.type === 'ok' ? 'seo-success' : ''}`} style={{ marginBottom: 12 }} role="status">{message.text}</div>}
 
     <div className="cms-counts">
-      <button type="button" className={`cms-count ${!status ? 'on' : ''}`} onClick={() => setStatus('')}>All</button>
-      {Object.entries(counts).filter(([, n]) => n > 0).map(([key, n]) => <button type="button" key={key} className={`cms-count ${status === key ? 'on' : ''}`} onClick={() => setStatus(key)}>{statusMeta(key)[0]} ({n})</button>)}
+      {[
+        ['All', counts.total ?? pagination.total ?? 0, ''],
+        ['Drafts', counts.drafts || 0, 'DRAFT'],
+        ['Pending', counts.pending || 0, 'PENDING_APPROVAL'],
+        ['Published', counts.published || 0, 'PUBLISHED'],
+      ].map(([label, count, valueStatus]) => (
+        <button
+          type="button"
+          key={label}
+          className={`cms-count ${status === valueStatus ? 'on' : ''}`}
+          onClick={() => setStatus(valueStatus)}
+        >
+          {label} ({count})
+        </button>
+      ))}
     </div>
+
+    <section className="seo-card cms-creators-card" aria-label="SEO page creators and accounts">
+      <div className="cms-creators-head">
+        <div>
+          <strong>SEO Page Creators &amp; Accounts ({creators.length})</strong>
+          <span className="seo-muted">Click an account to filter pages by creator</span>
+        </div>
+        <div className="cms-creators-actions">
+          {createdBy && <button type="button" className="seo-btn sm secondary" onClick={() => setCreatedBy('')}>Show all creators</button>}
+          <button type="button" className="seo-btn sm outline" onClick={() => setShowCreators((v) => !v)}>{showCreators ? 'Hide' : 'Show'}</button>
+        </div>
+      </div>
+      {showCreators && <div className="cms-creators-grid">
+        {creators.map((creator) => {
+          const active = createdBy === String(creator.id);
+          return (
+            <button
+              type="button"
+              key={creator.id}
+              className={`cms-creator-card ${active ? 'on' : ''}`}
+              onClick={() => setCreatedBy(active ? '' : String(creator.id))}
+            >
+              <div className="cms-creator-top">
+                <strong title={creator.name}>{creator.name}</strong>
+                {creator.status !== 'ACTIVE' && <span className="cms-creator-badge">{creator.status}</span>}
+              </div>
+              <small title={creator.email || creator.login_id}>{creator.email || creator.login_id}</small>
+              <div className="cms-creator-stats">
+                <span><b>{creator.total_pages}</b> Total</span>
+                <span>{creator.published_pages} Pub</span>
+                <span>{creator.draft_pages} Draft</span>
+                {creator.pending_pages > 0 && <span>{creator.pending_pages} Pend</span>}
+              </div>
+            </button>
+          );
+        })}
+        {(hardcodedSummary?.total_pages || 0) > 0 && (
+          <button
+            type="button"
+            className={`cms-creator-card ${createdBy === 'hardcoded' ? 'on' : ''}`}
+            onClick={() => setCreatedBy(createdBy === 'hardcoded' ? '' : 'hardcoded')}
+          >
+            <div className="cms-creator-top"><strong>Hardcoded Pages</strong></div>
+            <small>Static / backfilled routes</small>
+            <div className="cms-creator-stats">
+              <span><b>{hardcodedSummary.total_pages}</b> Total</span>
+              <span>{hardcodedSummary.published_pages} Pub</span>
+              {hardcodedSummary.draft_pages > 0 && <span>{hardcodedSummary.draft_pages} Draft</span>}
+            </div>
+          </button>
+        )}
+        {!creators.length && !(hardcodedSummary?.total_pages > 0) && (
+          <p className="seo-muted" style={{ margin: 0 }}>No SEO staff accounts found.</p>
+        )}
+      </div>}
+    </section>
 
     <div className="seo-card">
       <div className="cms-controls cms-controls-pages">
         <label className="seo-muted">Show <select className="seo-select" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>{[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}</select> entries</label>
         <input className="seo-input grow" placeholder="Search title, slug or keyword" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select className="seo-select" aria-label="Filter by creator" value={createdBy} onChange={(e) => setCreatedBy(e.target.value)}>
+          <option value="">All creators ({creators.length} accounts)</option>
+          {creators.map((c) => <option key={c.id} value={String(c.id)}>{c.name} ({c.total_pages})</option>)}
+          {(hardcodedSummary?.total_pages || 0) > 0 && <option value="hardcoded">Hardcoded Pages ({hardcodedSummary.total_pages})</option>}
+        </select>
         <select className="seo-select" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option>{STATUS_OPTIONS.map((s) => <option key={s} value={s}>{statusMeta(s)[0]}</option>)}</select>
       </div>
 

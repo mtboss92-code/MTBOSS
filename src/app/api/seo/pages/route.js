@@ -11,6 +11,7 @@ export async function GET(req) {
     const result = await listSeoPages(pool, {
       search: searchParams.get('search') || '',
       status: searchParams.get('status') || '',
+      createdBy: searchParams.get('createdBy') || '',
       page: searchParams.get('page'),
       limit: searchParams.get('limit'),
       sort: searchParams.get('sort') || 'updated_at',
@@ -22,6 +23,8 @@ export async function GET(req) {
       rows: result.rows,
       pagination: result.pagination,
       counts: result.counts,
+      creators: result.creators,
+      hardcodedSummary: result.hardcodedSummary,
     });
   } catch (error) {
     console.error('List SEO pages error:', error);
