@@ -53,7 +53,7 @@ function ServiceCard({ service, index, isDark }) {
         transition: `opacity 0.6s ease ${index * 0.1}s, transform 0.6s ease ${index * 0.1}s`,
       }}
     >
-      <Link href={service.link} className="absolute inset-0 z-10" aria-label={`View details for ${service.title}`} />
+      <Link href={service.link} className="absolute inset-0 z-10" aria-label={`Open construction service form for ${service.title}`} />
 
       <Image
         src={service.image}
@@ -61,14 +61,14 @@ function ServiceCard({ service, index, isDark }) {
         fill
         sizes="(max-width: 1023px) 50vw, 33vw"
         loading="lazy"
-        className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110 opacity-80"
+        className="absolute inset-0 w-full h-full object-cover opacity-80"
       />
       
       {/* Dark gradient for default/mobile view */}
-      <div className={`absolute inset-0 bg-gradient-to-t ${isDark ? 'from-black via-black/60' : 'from-black/95 via-black/50'} to-transparent transition-opacity duration-300 lg:group-hover:opacity-0`} />
+      <div className={`absolute inset-0 bg-gradient-to-t ${isDark ? 'from-black via-black/60' : 'from-black/95 via-black/50'} to-transparent`} />
       
       {/* Mobile visible content & Desktop base content */}
-      <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8 flex flex-col justify-end transition-all duration-300 lg:group-hover:opacity-0 lg:group-hover:translate-y-4">
+      <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8 flex flex-col justify-end">
         <div className="w-12 h-0.5 bg-[var(--brand-blue)] mb-3" />
         <h3 className="text-2xl font-black text-white uppercase tracking-tighter leading-tight mb-2 drop-shadow-md">{service.title}</h3>
         {service.description && (
@@ -76,27 +76,8 @@ function ServiceCard({ service, index, isDark }) {
             {service.description}
           </p>
         )}
-        <div className="lg:hidden">
-          <span className="inline-flex items-center gap-2 px-5 py-2.5 bg-[var(--brand-blue)] text-black text-[10px] font-black uppercase tracking-[0.2em] shadow-lg rounded-none">
-            View Details
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-            </svg>
-          </span>
-        </div>
       </div>
 
-      {/* Desktop Hover Overlay */}
-      <div className="hidden lg:flex absolute inset-0 bg-[var(--brand-blue)] flex-col items-center justify-center text-center p-8 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-500 z-20 pointer-events-none">
-        <h3 className="text-2xl font-black text-black uppercase mb-4 tracking-tighter">{service.title}</h3>
-        <p className="text-sm text-black font-bold leading-relaxed mb-8">{service.description}</p>
-        
-        <span 
-          className="px-8 py-3 bg-black text-[var(--brand-blue)] text-[10px] font-black uppercase tracking-[0.2em] shadow-lg"
-        >
-          View Details
-        </span>
-      </div>
     </div>
   );
 }

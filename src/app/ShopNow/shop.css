@@ -13,6 +13,12 @@
   box-sizing: border-box
 }
 
+/* Embedded homepage carousels share the shop's button styling without its page height. */
+.shop-page.home-featured-carousel {
+  min-height: 0;
+  background: transparent;
+}
+
 .shop-page h1,
 .shop-page h2,
 .shop-page h3,
@@ -952,7 +958,7 @@
 .store-product-carousel-viewport {
   overflow-x: auto;
   overflow-y: hidden;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   scrollbar-width: none;
   cursor: grab;
   touch-action: pan-x pan-y;
@@ -983,6 +989,9 @@
 
 .store-product-carousel-item .store-product-card {
   height: 100%;
+  /* Repeated cards must already be painted when the loop changes copies. */
+  content-visibility: visible;
+  contain-intrinsic-size: none;
 }
 
 .store-carousel-arrow {
@@ -7924,3 +7933,9 @@ img[src*=".PNG"],
   .store-variant-row .store-visual { width: 62px; height: 62px; }
   .store-variant-action { grid-column: 1 / -1; min-width: 0; }
 }
+
+.store-all-products-grid { width:100%; }
+.store-all-products-viewport { overflow:visible; }
+.store-all-products-track { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr)); gap:16px; width:100%; align-items:stretch; }
+.store-all-products-track .store-product-carousel-item { width:100%; min-width:0; }
+

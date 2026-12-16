@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Grid3X3,
+  ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, CreditCard, Grid3X3,
   Hammer, Minus, Mountain, Package, PaintBucket, Percent, Plus,
   ShieldCheck, Truck, Wrench, X, Sparkles,
 } from "lucide-react";
@@ -566,24 +566,12 @@ const ProductCarousel = memo(function ProductCarousel({
   selectedCity,
   promotions,
   shippingSettings,
+  grid = false,
 }) {
-  const sectionRef = useRef(null);
   const railRef = useRef(null);
   const interactingRef = useRef(false);
   const resumeTimerRef = useRef(null);
   const scrollTimerRef = useRef(null);
-  const [canScroll, setCanScroll] = useState(false);
-
-  useEffect(() => {
-    const rail = railRef.current;
-    if (!rail) return;
-    const checkOverflow = () => {
-      setCanScroll(rail.scrollWidth > rail.clientWidth + 10);
-    };
-    checkOverflow();
-    window.addEventListener('resize', checkOverflow);
-    return () => window.removeEventListener('resize', checkOverflow);
-  }, [products.length]);
 
   const clearResumeTimer = useCallback(() => {
     if (resumeTimerRef.current) {
@@ -608,26 +596,47 @@ const ProductCarousel = memo(function ProductCarousel({
     if (firstItem) {
       const parent = firstItem.parentElement;
       const gap = parent ? (parseFloat(window.getComputedStyle(parent).gap) || 14) : 14;
-      return firstItem.offsetWidth + gap;
+      return firstItem.getBoundingClientRect().width + gap;
     }
     return 260;
   }, []);
+
+  const normalizeLoop = useCallback(() => {
+    const rail = railRef.current;
+    const items = rail?.querySelectorAll('.store-product-carousel-item');
+    if (!items?.[products.length]) return;
+    const cycle = items[products.length].getBoundingClientRect().left - items[0].getBoundingClientRect().left;
+    if (cycle <= 0) return;
+    const position = rail.scrollLeft;
+    // Keep a wide buffer between the two boundaries. Fractional card widths
+    // can round scrollLeft below a boundary and otherwise trigger endless resets.
+    const target = position < cycle * 0.5 ? position + cycle : position >= cycle * 2 - 1 ? position - cycle : position;
+    if (target !== position) {
+      // Rebase onto identical cards instantly; CSS smooth scrolling must never
+      // animate this bookkeeping movement backwards through the catalogue.
+      rail.scrollTo({ left: target, behavior: 'instant' });
+      if (rail.dataset.dragScroll) rail.dataset.dragScroll = String(Number(rail.dataset.dragScroll) + target - position);
+    }
+  }, [products.length]);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail || !products.length) return;
+    normalizeLoop();
+    const observer = new ResizeObserver(normalizeLoop);
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [normalizeLoop, products.length]);
 
   const scrollNextProduct = useCallback(() => {
     const rail = railRef.current;
     if (!rail || !products.length) return;
     if (interactingRef.current) return;
 
-    const maxScroll = rail.scrollWidth - rail.clientWidth;
-    if (maxScroll <= 5) return;
-
     const step = getCardStep();
-    if (rail.scrollLeft >= maxScroll - 10) {
-      rail.scrollTo({ left: 0, behavior: 'smooth' });
-    } else {
-      rail.scrollBy({ left: step, behavior: 'smooth' });
-    }
-  }, [getCardStep, products.length]);
+    normalizeLoop();
+    rail.scrollBy({ left: step, behavior: 'smooth' });
+  }, [getCardStep, products.length, normalizeLoop]);
 
   const stopAutoScroll = useCallback(() => {
     if (scrollTimerRef.current) {
@@ -638,7 +647,7 @@ const ProductCarousel = memo(function ProductCarousel({
 
   const startAutoScroll = useCallback(() => {
     const rail = railRef.current;
-    if (!rail || rail.scrollWidth <= rail.clientWidth + 10 || scrollTimerRef.current) return;
+    if (!rail || products.length < 2 || scrollTimerRef.current) return;
     let reducedMotion = false;
     try { reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* ignore */ }
     if (reducedMotion) return;
@@ -646,11 +655,11 @@ const ProductCarousel = memo(function ProductCarousel({
     // Start as soon as the shop opens, then keep moving one complete card at a time.
     scrollTimerRef.current = window.setInterval(() => {
       scrollNextProduct();
-    }, 2400);
-  }, [scrollNextProduct]);
+    }, 1500);
+  }, [products.length, scrollNextProduct]);
 
   useEffect(() => {
-    const startTimer = window.setTimeout(startAutoScroll, 900);
+    const startTimer = window.setTimeout(startAutoScroll, 1200);
     return () => window.clearTimeout(startTimer);
   }, [startAutoScroll]);
 
@@ -661,51 +670,43 @@ const ProductCarousel = memo(function ProductCarousel({
     };
   }, [stopAutoScroll, clearResumeTimer]);
 
-  const scrollByCard = useCallback((direction) => {
-    const rail = railRef.current;
-    if (!rail) return;
-    pauseAfterInteraction();
-
-    const maxScroll = rail.scrollWidth - rail.clientWidth;
-    if (maxScroll <= 5) return;
-
-    const step = getCardStep();
-    if (direction > 0) {
-      if (rail.scrollLeft >= maxScroll - 10) {
-        rail.scrollTo({ left: 0, behavior: 'smooth' });
-      } else {
-        rail.scrollBy({ left: step, behavior: 'smooth' });
-      }
-    } else {
-      if (rail.scrollLeft <= 10) {
-        rail.scrollTo({ left: maxScroll, behavior: 'smooth' });
-      } else {
-        rail.scrollBy({ left: -step, behavior: 'smooth' });
-      }
-    }
-  }, [getCardStep, pauseAfterInteraction]);
-
   if (!products.length) return null;
   return (
     <div
-      ref={sectionRef}
-      className="store-product-carousel"
+      className={grid ? "store-all-products-grid" : "store-product-carousel"}
     >
-      {canScroll && (
-        <button type="button" className="store-carousel-arrow store-carousel-arrow-left" aria-label="Scroll products left" onClick={() => scrollByCard(-1)}>
-          <ChevronLeft size={20} />
-        </button>
-      )}
       <div
         ref={railRef}
-        className="store-product-carousel-viewport"
-        onWheel={() => pauseAfterInteraction()}
+        className={grid ? "store-all-products-viewport" : "store-product-carousel-viewport"}
+        onWheel={(event) => {
+          pauseAfterInteraction();
+          if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+            event.currentTarget.scrollLeft += event.deltaY;
+          }
+        }}
+        onScroll={normalizeLoop}
+        onTouchStart={() => pauseAfterInteraction(1200)}
+        onPointerDown={(event) => {
+          if (event.pointerType !== 'mouse') return;
+          event.currentTarget.dataset.dragStart = String(event.clientX);
+          event.currentTarget.dataset.dragScroll = String(event.currentTarget.scrollLeft);
+        }}
+        onPointerMove={(event) => {
+          const start = Number(event.currentTarget.dataset.dragStart);
+          if (!Number.isFinite(start) || !event.currentTarget.dataset.dragStart) return;
+          if (event.buttons === 1) {
+            event.currentTarget.scrollLeft = Number(event.currentTarget.dataset.dragScroll) + start - event.clientX;
+            pauseAfterInteraction();
+          }
+        }}
+        onPointerUp={(event) => { delete event.currentTarget.dataset.dragStart; delete event.currentTarget.dataset.dragScroll; }}
+        onPointerLeave={(event) => { delete event.currentTarget.dataset.dragStart; delete event.currentTarget.dataset.dragScroll; }}
       >
-        <div className="store-product-carousel-track">
-          {products.map((product, index) => (
+        <div className={grid ? "store-all-products-track" : "store-product-carousel-track"}>
+          {(grid ? [0] : [0, 1, 2]).map((group) => products.map((product, index) => (
             <div
               className="store-product-carousel-item"
-              key={`${sectionId}-${product.id}-${index}`}
+              key={`${sectionId}-${group}-${product.id}-${index}`}
               onMouseEnter={stopAutoScroll}
               onMouseLeave={startAutoScroll}
             >
@@ -721,17 +722,12 @@ const ProductCarousel = memo(function ProductCarousel({
                 selectedCity={selectedCity}
                 promotions={promotions}
                 shippingSettings={shippingSettings}
-                priority={index < 2}
+                priority={group === 1 && index < 2}
               />
             </div>
-          ))}
+          )))}
         </div>
       </div>
-      {canScroll && (
-        <button type="button" className="store-carousel-arrow store-carousel-arrow-right" aria-label="Scroll products right" onClick={() => scrollByCard(1)}>
-          <ChevronRight size={20} />
-        </button>
-      )}
     </div>
   );
 });
@@ -860,6 +856,65 @@ function PriceSortPopover({ selectedPriceRanges = [], priceOptions = [], onToggl
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+export function HomeFeaturedCarousel({ products, loading, cart, onAdd, onChangeQty, onQuote, onBuy, selectedCity, promotions = [], shippingSettings, sectionId = "home-featured-products", title = "Featured Products", grid = false }) {
+  const [variantProduct, setVariantProduct] = useState(null);
+  const [variantOptions, setVariantOptions] = useState([]);
+  const [variantLoading, setVariantLoading] = useState(false);
+  const [variantError, setVariantError] = useState('');
+  const variantRequestRef = useRef(null);
+  const variantReturnFocusRef = useRef(null);
+  const closeVariantOptions = useCallback(() => {
+    variantRequestRef.current?.abort();
+    setVariantProduct(null);
+    setVariantOptions([]);
+    setVariantError('');
+  }, []);
+  const loadVariantOptions = useCallback(async (product) => {
+    if (!product) return;
+    variantRequestRef.current?.abort();
+    const controller = new AbortController();
+    variantRequestRef.current = controller;
+    setVariantLoading(true);
+    setVariantError('');
+    try {
+      const id = product.product_id || String(product.id).replace(/^supplier-/, '');
+      const response = await fetch(`/api/shop-products/${encodeURIComponent(id)}/variants`, { signal: controller.signal, cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok || !data?.success) throw new Error(data?.error || 'Could not load product options');
+      setVariantOptions(Array.isArray(data.data?.variants) ? data.data.variants : []);
+    } catch (error) {
+      if (error?.name !== 'AbortError') setVariantError(error?.message || 'Could not load product options');
+    } finally {
+      if (!controller.signal.aborted) setVariantLoading(false);
+    }
+  }, []);
+  const openVariantOptions = useCallback((product, event) => {
+    variantReturnFocusRef.current = event?.currentTarget || document.activeElement;
+    setVariantProduct(product);
+    setVariantOptions([]);
+    loadVariantOptions(product);
+  }, [loadVariantOptions]);
+
+  return (
+    <div className="shop-page home-featured-carousel">
+      {variantProduct && <VariantOptionsModal product={variantProduct} variants={variantOptions} loading={variantLoading} error={variantError} cart={cart} onRetry={() => loadVariantOptions(variantProduct)} onAdd={onAdd} onChangeQty={onChangeQty} onClose={closeVariantOptions} returnFocusRef={variantReturnFocusRef} />}
+      <section className="store-section" aria-labelledby={`${sectionId}-heading`}>
+        <div className="store-section-heading">
+          {/* <div><span className="store-section-kicker">HANDPICKED FOR YOU</span><h2 id="home-featured-products-heading">Featured Products</h2></div> */}
+          {/* <Link href="/ShopNow" className="store-section-note">Shop Now →</Link> */}
+        </div>
+        {loading ? (
+          <div className="store-product-carousel" aria-busy="true"><div className="store-product-carousel-track">{[1, 2, 3, 4, 5, 6].map((item) => <div className="store-product-carousel-item" key={item}><div className="store-product-card animate-pulse" style={{ minHeight: 300 }} /></div>)}</div></div>
+        ) : products.length ? (
+          <ProductCarousel products={products} sectionId={sectionId} cart={cart} canAdd={cart.length < 20} onAdd={onAdd} onChangeQty={onChangeQty} onOptions={openVariantOptions} onQuote={onQuote} onBuy={onBuy} selectedCity={selectedCity} promotions={promotions} shippingSettings={shippingSettings} grid={grid} />
+        ) : (
+          <div className="store-empty">{title} items are being updated. <Link href="/ShopNow">Browse all products →</Link></div>
+        )}
+      </section>
     </div>
   );
 }
@@ -1828,7 +1883,7 @@ export default function Storefront({ categories, products, offers = [], content,
                       <span className="store-section-kicker">{language === "HI" ? "वर्तमान ऑफर" : "CURRENT OFFERS"}</span>
                       <h2 id="store-deals-heading">{language === "HI" ? t("dealsOnMaterials") : content.deals_heading}</h2>
                     </div>
-                    <span className="store-section-note">Request today&apos;s best supplier quote</span>
+                    <Link href="/ShopNow/deals" className="store-section-note">View More →</Link>
                   </div>
                   <ProductCarousel
                     products={deals}
@@ -1854,7 +1909,7 @@ export default function Storefront({ categories, products, offers = [], content,
                       <span className="store-section-kicker">HANDPICKED FOR YOU</span>
                       <h2 id="store-featured-products-heading">Featured Products</h2>
                     </div>
-                    <span className="store-section-note">Admin-selected products</span>
+                    <Link href="/ShopNow/featured" className="store-section-note">View More →</Link>
                   </div>
                   <ProductCarousel
                     products={featured}
@@ -1890,7 +1945,7 @@ export default function Storefront({ categories, products, offers = [], content,
                       <span className="store-section-kicker">{language === "HI" ? "अभी जोड़े गए" : "JUST ADDED"}</span>
                       <h2 id="store-arrivals-heading">{language === "HI" ? t("newArrivals") : content.arrivals_heading}</h2>
                     </div>
-                    <span className="store-section-note">Recently added products</span>
+                    <Link href="/ShopNow/arrivals" className="store-section-note">View More →</Link>
                   </div>
                   <ProductCarousel
                     products={arrivals}
@@ -1905,6 +1960,7 @@ export default function Storefront({ categories, products, offers = [], content,
                     selectedCity={selectedCity}
                     promotions={promotions}
                     shippingSettings={shippingSettings}
+                    grid
                   />
                 </section>
               )}

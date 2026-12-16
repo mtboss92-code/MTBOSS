@@ -6,6 +6,7 @@ import Services from './components/home/Services';
 import QuickServices from './components/home/QuickServices';
 // import TestimonialsSection from './components/home/Testimonial';
 import DeferredHomeSections from './components/layout/DeferredHomeSections';
+import HomeFeaturedProducts from './components/home/HomeFeaturedProducts';
 import { fetchHomeHeroBanners, fetchHomeQuickServices } from '@/lib/homepage-data';
 
 // ---------- METADATA ----------
@@ -133,8 +134,10 @@ const Page = async () => {
 
             <Hero initialBanners={heroBanners} />
             {/* <AboutSection /> */}
-            <QuickServices initialServices={quickServices} />
+            <HomeFeaturedProducts />
             <Services />
+            <HomeFeaturedProducts section="deals" />
+            <QuickServices initialServices={quickServices} />
             <DeferredHomeSections />
             {/* <TestimonialsSection /> */}
         </div>
