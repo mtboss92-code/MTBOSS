@@ -176,11 +176,23 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     const response = await fetch(`/api/seo/pages/${id}/submit`, { method: 'POST' });
     const json = await readJson(response);
     setSaving(false);
-    setMessage(response.ok ? 'Submitted for admin approval.' : (json.errors?.length ? json.errors.join(' ') : (json.error || 'Could not submit for approval.')));
+    setMessage(response.ok ? 'Page published successfully.' : (json.errors?.length ? json.errors.join(' ') : (json.error || 'Could not publish page.')));
     if (response.ok) {
       localStorage.removeItem(DRAFT_KEY(id));
       router.replace('/seo/pages');
     }
+  }
+
+  async function deletePage() {
+    if (!currentId) return;
+    if (!window.confirm(`Delete SEO page “${page.title || 'Untitled page'}”?`)) return;
+    setSaving(true); setMessage('');
+    const response = await fetch(`/api/seo/pages/${currentId}`, { method: 'DELETE' });
+    const json = await readJson(response);
+    setSaving(false);
+    if (!response.ok) return setMessage(json.error || 'Could not delete page.');
+    localStorage.removeItem(DRAFT_KEY(currentId));
+    router.replace('/seo/pages');
   }
 
   const filteredServices = useMemo(() => {
@@ -204,10 +216,10 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         <div className="cms-editor-actions">
           <button type="button" className="seo-btn outline" onClick={() => setPreview(true)}><Eye aria-hidden="true" />Preview</button>
           <button type="button" className="seo-btn secondary" disabled={saving} onClick={saveDraft}><Save aria-hidden="true" />{saving ? 'Saving…' : 'Save Draft'}</button>
-          <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Submitting…' : 'Submit for Approval'}</button>
+          <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
         </div>
       </header>
-      {message && <div className={`seo-alert ${/saved|Submitted|restored/i.test(message) ? 'seo-success' : ''}`}>{message}</div>}
+      {message && <div className={`seo-alert ${/saved|Submitted|Published|restored/i.test(message) ? 'seo-success' : ''}`}>{message}</div>}
       {draftBanner && <div className="seo-draft-banner">
         <div><RotateCcw aria-hidden="true" /><span><strong>Unsaved local draft found</strong><small>Restore locally saved changes or continue with the current version.</small></span></div>
         <div><button type="button" className="seo-btn outline" onClick={restoreDraft}>Restore draft</button><button type="button" className="seo-draft-dismiss" onClick={() => setDraftDismissed(true)}>Not now</button></div>
@@ -379,13 +391,16 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
       </div>
 
       <div className="cms-wizard-footer seo-page-wizard-footer">
-        <Link className="seo-btn secondary" href="/seo/pages">Cancel</Link>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link className="seo-btn secondary" href="/seo/pages">Cancel</Link>
+          {currentId && <button type="button" className="seo-btn danger" disabled={saving} onClick={deletePage}><Trash2 aria-hidden="true" />Delete</button>}
+        </div>
         <div className="seo-import-actions">
           <button type="button" className="seo-btn secondary" disabled={tab === 0} onClick={() => setTab((value) => value - 1)}><ChevronLeft aria-hidden="true" />Previous</button>
           {tab < TABS.length - 1 ? (
             <button type="button" className="seo-btn" onClick={() => setTab((value) => value + 1)}>Next<ChevronRight aria-hidden="true" /></button>
           ) : (
-            <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Submitting…' : 'Submit for Approval'}</button>
+            <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
           )}
         </div>
       </div>

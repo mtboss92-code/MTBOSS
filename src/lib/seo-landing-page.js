@@ -95,12 +95,26 @@ export function slugify(value) {
 
 export function sanitizeHtml(html) {
     return sanitizeHtmlLibrary(String(html || ''), {
-        allowedTags: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'pre', 'code', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'ul', 'ol', 'li', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'br', 'span', 'hr'],
-        allowedAttributes: { '*': ['style'], a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'title', 'width', 'height'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'] },
+        allowedTags: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'pre', 'code', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'ul', 'ol', 'li', 'label', 'input', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'br', 'span', 'hr'],
+        allowedAttributes: { '*': ['style'], a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'title', 'width', 'height'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'], ul: ['data-type'], li: ['data-type', 'data-checked'], input: ['type', 'checked', 'disabled'] },
         allowedStyles: { '*': { 'text-align': [/^(left|center|right|justify)$/] } },
         allowedSchemes: ['http', 'https', 'mailto', 'tel'],
         allowProtocolRelative: false,
-        transformTags: { a: sanitizeHtmlLibrary.simpleTransform('a', { rel: 'noopener noreferrer' }, true) },
+        exclusiveFilter: (frame) => frame.tag === 'input' && String(frame.attribs?.type || '').toLowerCase() !== 'checkbox',
+        transformTags: {
+            a: sanitizeHtmlLibrary.simpleTransform('a', { rel: 'noopener noreferrer' }, true),
+            input: (tagName, attribs) => {
+                if (String(attribs.type || '').toLowerCase() !== 'checkbox') return { tagName, attribs };
+                return {
+                    tagName,
+                    attribs: {
+                        type: 'checkbox',
+                        disabled: 'disabled',
+                        ...(attribs.checked !== undefined ? { checked: 'checked' } : {}),
+                    },
+                };
+            },
+        },
     });
 }
 
@@ -568,7 +582,9 @@ export async function submitSeoPage(client, id, staff) {
     const current = await client.query('SELECT * FROM seo_landing_pages WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [id]);
     const row = current.rows[0];
     if (!row) throw httpError('Page not found.', 404);
-    if (!['DRAFT', 'REJECTED', 'ERROR', 'UNPUBLISHED'].includes(row.status)) throw httpError(`A page in ${row.status} status cannot be published.`, 409);
+    if (!['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'ERROR', 'UNPUBLISHED'].includes(row.status)) {
+        throw httpError(`A page in ${row.status} status cannot be published.`, 409);
+    }
     const validated = validateSeoPage(rowToSeoPage(row), { forSubmit: true });
     if (validated.errors.length) {
         const error = httpError(validated.errors[0], 400);
@@ -576,16 +592,17 @@ export async function submitSeoPage(client, id, staff) {
         error.warnings = validated.warnings;
         throw error;
     }
-    const duplicate = await client.query(`SELECT 1 FROM seo_landing_pages WHERE slug = $1 AND id <> $2 AND deleted_at IS NULL AND status IN ('PUBLISHED','PENDING_APPROVAL','APPROVED')`, [row.slug, id]);
-    if (duplicate.rows[0]) throw httpError('Another page already uses this slug and is awaiting approval or published.', 409);
+    const duplicate = await client.query(`SELECT 1 FROM seo_landing_pages WHERE slug = $1 AND id <> $2 AND deleted_at IS NULL AND status = 'PUBLISHED'`, [row.slug, id]);
+    if (duplicate.rows[0]) throw httpError('Another published page already uses this slug.', 409);
     const updated = await client.query(
-        `UPDATE seo_landing_pages SET status = 'PENDING_APPROVAL', rejection_comment = NULL, updated_by_staff = $2,
-          published_by = NULL, approved_by = NULL, approved_at = NULL,
-          published_at = NULL, archived_at = NULL, updated_at = NOW() WHERE id = $1 RETURNING *`,
+        `UPDATE seo_landing_pages SET status = 'PUBLISHED', rejection_comment = NULL, updated_by_staff = $2,
+          approved_at = COALESCE(approved_at, NOW()),
+          published_at = COALESCE(published_at, NOW()), archived_at = NULL, updated_at = NOW() WHERE id = $1 RETURNING *`,
         [id, staff?.id || null]
     );
     const saved = rowToSeoPage(updated.rows[0]);
-    await saveSeoPageVersion(client, saved.id, saved, staff?.id, 'PENDING_APPROVAL');
+    await syncSeoRecordOnPublish(client, saved, null);
+    await saveSeoPageVersion(client, saved.id, saved, staff?.id, 'PUBLISHED');
     return { id: saved.id, slug: saved.slug, status: saved.status, warnings: validated.warnings };
 }
 

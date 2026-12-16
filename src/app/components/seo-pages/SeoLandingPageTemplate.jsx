@@ -196,7 +196,16 @@ const CSS = `
 .sp-sec.is-cta{background:#f3f7ff;border:1px solid #cfe0ff;border-radius:14px;padding:22px}
 .sp-sec-body > h1{font-size:32px;color:#0b1629;margin:0 0 12px;font-weight:800}.sp-sec-body > h2{font-size:28px;color:#0b1629;margin:0 0 10px;font-weight:800}.sp-sec-body > h3{font-size:22px;color:#0b1629;margin:0 0 8px;font-weight:800}.sp-sec-body > h4{font-size:18px;color:#0b1629;margin:0 0 8px;font-weight:800}.sp-sec-body > h5,.sp-sec-body > h6{font-size:16px;color:#0b1629;margin:0 0 8px;font-weight:800}
 .sp-sec-img img{width:100%;border-radius:12px;display:block}
-.sp-prose{color:#33425e}.sp-prose p{margin:0 0 12px}.sp-prose ul,.sp-prose ol{padding-left:22px;margin:0 0 12px}
+.sp-prose{color:#33425e}.sp-prose p{margin:0 0 12px}
+.sp-prose ul{list-style-type:disc;padding-left:24px;margin:0 0 12px}
+.sp-prose ol{list-style-type:decimal;padding-left:24px;margin:0 0 12px}
+.sp-prose ul ul{list-style-type:circle;margin:6px 0}
+.sp-prose ul ul ul{list-style-type:square}
+.sp-prose ol ol{list-style-type:lower-alpha;margin:6px 0}
+.sp-prose li{margin:4px 0}
+.sp-prose ul[data-type="taskList"],.sp-prose ul:has(input[type="checkbox"]){list-style-type:none;padding-left:4px}
+.sp-prose li:has(> input[type="checkbox"]),.sp-prose li[data-type="taskItem"]{display:flex;align-items:flex-start;gap:8px}
+.sp-prose input[type="checkbox"]{width:16px;height:16px;margin:5px 6px 0 0;accent-color:#1677ff;flex:0 0 auto;cursor:default}
 .sp-prose :is(h1,h2,h3,h4,h5,h6){font-weight:400;line-height:1.35;color:#111827}
 .sp-prose h1{font-size:clamp(23px,2.1vw,29px);margin:24px 0 12px}
 .sp-prose h2{font-size:clamp(21px,1.9vw,26px);margin:22px 0 12px}

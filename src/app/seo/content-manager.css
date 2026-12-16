@@ -1,5 +1,8 @@
 /* Shared professional listing UI for SEO Pages and Blogs. */
 .cms-head {
+  position: sticky;
+  top: 68px;
+  z-index: 18;
   align-items: center;
   padding: 24px 28px;
   border-radius: 16px;
@@ -257,7 +260,12 @@
   padding-bottom: 52px;
 }
 .seo-page-wizard { width: 100%; }
-.seo-page-editor-head { margin-bottom: 14px; }
+.seo-page-editor-head {
+  position: sticky;
+  top: 68px;
+  z-index: 18;
+  margin-bottom: 14px;
+}
 .seo-page-editor-head .cms-editor-title { min-width: 0; }
 .seo-page-editor-head .cms-back {
   display: inline-flex;
@@ -568,6 +576,18 @@
 .content-builder-editor ol { padding-left: 24px; }
 .content-builder-editor ul { list-style-type: disc; }
 .content-builder-editor ol { list-style-type: decimal; }
+.content-builder-editor ul[data-type="taskList"],
+.content-builder-editor ul:has(input[type="checkbox"]) { list-style-type: none; padding-left: 4px; }
+.content-builder-editor li:has(> input[type="checkbox"]),
+.content-builder-editor li[data-type="taskItem"] { display: flex; align-items: flex-start; gap: 8px; }
+.content-builder-editor input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 4px 6px 0 0;
+  accent-color: #1677ff;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
 .content-builder-editor :is(h1,h2,h3,h4,h5,h6) { font-weight: 400; line-height: 1.3; }
 .content-builder-editor :is(b, strong) { font-weight: 700; }
 .content-builder-editor h1 { font-size: 2em; }
@@ -670,7 +690,7 @@
 }
 
 @media (max-width: 800px) {
-  .cms-head { padding: 20px; }
+  .cms-head { position: static; padding: 20px; }
   .cms-head-actions { width: 100%; }
   .cms-controls-pages,
   .cms-controls-blogs { grid-template-columns: 1fr; }
@@ -690,7 +710,7 @@
   .export-modal-foot { margin: 0 20px; padding: 16px 0 22px; }
   .export-modal-foot button { flex: 1; padding-inline: 12px; }
   .seo-editor-page { padding: 12px; padding-bottom: 32px; }
-  .seo-page-editor-head { align-items: stretch; }
+  .seo-page-editor-head { position: static; align-items: stretch; }
   .seo-page-editor-head .cms-editor-actions { max-width: none; }
   .seo-page-editor-head .cms-editor-actions .seo-btn { flex: 1 1 140px; }
   .seo-draft-banner { align-items: stretch; display: grid; }
