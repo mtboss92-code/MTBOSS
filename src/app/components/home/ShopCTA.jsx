@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
+
 function useDarkMode() {
   const [dark, setDark] = useState(false);
   useEffect(() => {
@@ -50,20 +51,20 @@ function CategoryCard({ cat, dark, idx, visible }) {
         transform: visible ? "translateY(0)" : "translateY(20px)",
         transition: `opacity 0.5s ease ${idx * 60}ms, transform 0.5s ease ${idx * 60}ms`,
       }}
-      className={`group flex flex-col border transition-all duration-300 overflow-hidden ${
+      className={`material-marketplace-card group flex flex-col border transition-all duration-300 overflow-hidden ${
         dark
           ? "bg-zinc-950 border-zinc-800 hover:border-[var(--brand-blue)]/60"
           : "bg-white border-zinc-100 hover:border-zinc-300 hover:shadow-lg"
       }`}
     >
       {/* Image or emoji banner */}
-      <div className={`relative overflow-hidden flex items-center justify-center ${dark ? "bg-zinc-900" : "bg-zinc-50"}`} style={{ height: 110 }}>
+      <div className={`material-marketplace-image relative overflow-hidden flex items-center justify-center ${dark ? "bg-zinc-900" : "bg-zinc-50"}`}>
         {cat.image && !imgError ? (
           <Image
             src={cat.image}
             alt={cat.name}
             fill
-            sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 180px"
+            sizes="(max-width: 639px) 50vw, (max-width: 1152px) 25vw, 280px"
             loading="lazy"
             onError={() => setImgError(true)}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-80"
@@ -145,10 +146,142 @@ export default function ShopCTA() {
       .finally(() => setLoading(false));
   }, []);
 
-  const display = (loading ? [] : (categories.length > 0 ? categories : FALLBACK)).slice(0, 6);
+  const display = (loading ? [] : (categories.length > 0 ? categories : FALLBACK)).slice(0, 4);
 
   return (
-    <section className={`py-12 px-6 transition-colors duration-500 ${dark ? "bg-zinc-950" : "bg-zinc-50"}`}>
+    <section data-theme={dark ? 'dark' : 'light'} className={`material-marketplace py-12 px-6 transition-colors duration-500 ${dark ? "bg-zinc-950" : "bg-zinc-50"}`}>
+      <style>{`
+.material-marketplace {
+  --material-strip-bg: #edf6ff;
+  --material-strip-border: #d8e8f6;
+  --material-strip-text: #203047;
+  --material-strip-accent: #087bd5;
+}
+
+.material-marketplace[data-theme="dark"] {
+  --material-strip-bg: #162536;
+  --material-strip-border: #30455c;
+  --material-strip-text: #f1f5f9;
+  --material-strip-accent: #70beff;
+}
+
+.material-steps-strip,
+.material-benefits-strip {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  padding: 14px 20px;
+  border: 1px solid var(--material-strip-border);
+  border-radius: 10px;
+  background: var(--material-strip-bg);
+  color: var(--material-strip-text);
+}
+
+.material-steps-strip {
+  margin-bottom: 24px;
+  overflow-x: auto;
+}
+
+.material-step {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.material-step-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--material-strip-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.material-step-label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.material-step-arrow {
+  margin-left: auto;
+  color: var(--material-strip-accent);
+}
+
+.material-step:last-child .material-step-arrow { display: none; }
+
+.material-marketplace-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.material-marketplace-card { min-width: 0; border-radius: 12px; }
+.material-marketplace-image { position: relative; height: 160px; min-height: 160px; flex-shrink: 0; overflow: hidden; }
+.material-marketplace-image img { object-fit: cover; }
+
+.material-benefits-strip {
+  justify-content: space-between;
+  border-color: #b5d8f7;
+  border-left: 4px solid #168fe5;
+  background: linear-gradient(110deg, #e4f2ff, #f5faff);
+  box-shadow: 0 6px 20px #168fe514;
+}
+
+.material-marketplace[data-theme="dark"] .material-benefits-strip {
+  border-color: #304f6f;
+  border-left-color: #70beff;
+  background: linear-gradient(110deg, #162536, #1c344e);
+}
+.material-benefits-list {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.material-benefits-list > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--material-strip-text);
+}
+
+.material-quote-link {
+  flex-shrink: 0;
+  border-radius: 8px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.material-benefits-strip .material-quote-link {
+  border-color: #168fe5;
+  background: #168fe5;
+  color: #fff !important;
+  box-shadow: 0 4px 12px #168fe52b;
+}
+
+.material-benefits-strip .material-quote-link:hover {
+  background: #087bd5;
+  box-shadow: 0 6px 16px #168fe53d;
+}
+
+@media (max-width: 640px) {
+  .material-marketplace-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .material-marketplace-image { height: 130px; min-height: 130px; }
+  .material-steps-strip, .material-benefits-strip { gap: 14px; padding: 12px; }
+  .material-benefits-strip { overflow-x: auto; }
+  .material-benefits-list { flex-shrink: 0; overflow-x: visible; }
+}
+`}</style>
       <div className="max-w-6xl mx-auto">
 
         {/* Header */}
@@ -183,19 +316,18 @@ export default function ShopCTA() {
         {/* How it works — 3 steps inline */}
         <div
           style={{ opacity: headVisible ? 1 : 0, transition: "opacity 0.5s ease 0.1s" }}
-          className={`flex items-center gap-0 mb-7 border ${dark ? "border-zinc-800" : "border-zinc-100"}`}
+          className="material-steps-strip"
+          aria-label="How it works"
         >
           {[
             { n: "1", label: "Pick a Material", icon: "📦" },
             { n: "2", label: "Fill Quick Form", icon: "📋" },
             { n: "3", label: "Supplier Contacts You", icon: "🚀" },
-          ].map((s, i) => (
-            <div key={s.n} className={`flex-1 flex items-center gap-2.5 py-3 px-4 border-r last:border-r-0 ${dark ? "border-zinc-800" : "border-zinc-100"}`}>
-              <span className="text-lg">{s.icon}</span>
-              <div>
-                <p className={`text-[7px] font-black uppercase tracking-widest ${dark ? "text-[var(--brand-blue)]" : "text-[var(--brand-blue-deep)]"}`}>Step {s.n}</p>
-                <p className={`text-[9px] font-black uppercase ${dark ? "text-white" : "text-zinc-800"}`}>{s.label}</p>
-              </div>
+          ].map((s) => (
+            <div key={s.n} className="material-step">
+              <span className="material-step-number" aria-label={`Step ${s.n}`}>{s.n}</span>
+              <span className="material-step-label">{s.label}</span>
+              <span className="material-step-arrow" aria-hidden="true">→</span>
             </div>
           ))}
         </div>
@@ -206,7 +338,7 @@ export default function ShopCTA() {
             Loading categories…
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+          <div className="material-marketplace-grid">
             {display.map((cat, i) => (
               <CategoryCard key={cat.id} cat={cat} dark={dark} idx={i} visible={headVisible} />
             ))}
@@ -216,16 +348,16 @@ export default function ShopCTA() {
         {/* Bottom CTA strip */}
         <div
           style={{ opacity: headVisible ? 1 : 0, transition: "opacity 0.8s ease 0.3s" }}
-          className={`flex flex-col sm:flex-row items-center justify-between gap-4 px-5 py-4 border ${dark ? "border-zinc-800 bg-black" : "border-zinc-200 bg-white"}`}
+          className="material-benefits-strip"
         >
-          <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+          <div className="material-benefits-list">
             {["✅ Verified Suppliers", "🚚 Pan-India Delivery", "💬 Expert Support", "🔒 Secure Enquiry"].map((t) => (
               <span key={t} className={`text-[10px] font-bold ${dark ? "text-zinc-400" : "text-zinc-500"}`}>{t}</span>
             ))}
           </div>
           <Link
             href="/ShopNow"
-            className={`shrink-0 px-6 py-2.5 text-[9px] font-black uppercase tracking-widest transition-all ${
+            className={`material-quote-link shrink-0 px-6 py-2.5 text-[9px] font-black uppercase tracking-widest transition-all ${
               dark ? "border border-[var(--brand-blue)] text-[var(--brand-blue)] hover:bg-[var(--brand-blue)] hover:text-black" : "border border-zinc-900 text-zinc-900 hover:bg-zinc-900 hover:text-white"
             }`}
           >

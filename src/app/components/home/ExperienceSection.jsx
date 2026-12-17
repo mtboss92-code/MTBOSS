@@ -1,5 +1,8 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
 const STATS = [
   { label: "Years of Excellence", value: "22+" },
@@ -35,16 +38,17 @@ export default function ExperienceSection() {
   return (
     <section
       ref={ref}
+      aria-labelledby="journey-heading"
       className={`py-12 px-6 transition-colors duration-500 ${isDark ? "bg-black" : "bg-white"}`}
     >
       <div className="max-w-6xl mx-auto">
 
         {/* Stats row */}
-        <div className={`grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 border mb-8 ${isDark ? "border-zinc-800 divide-zinc-800" : "border-zinc-100 divide-zinc-100"}`}>
+        <div className={`mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border lg:grid-cols-4 ${isDark ? "border-zinc-800 bg-zinc-800" : "border-blue-100 bg-blue-100"}`}>
           {STATS.map((s, i) => (
             <div
-              key={i}
-              className="py-5 px-6 text-center"
+              key={s.label}
+              className={`px-2 py-5 text-center ${isDark ? "bg-zinc-950" : "bg-sky-50"}`}
               style={{
                 opacity: visible ? 1 : 0,
                 transform: visible ? "translateY(0)" : "translateY(14px)",
@@ -54,59 +58,58 @@ export default function ExperienceSection() {
               <p className={`text-2xl sm:text-3xl font-black leading-none mb-1 ${isDark ? "text-white" : "text-zinc-900"}`}>
                 {s.value.replace(/[+M]/g, "")}<span className="text-[var(--brand-blue)]">{s.value.match(/[+M]+$/)?.[0]}</span>
               </p>
-              <p className={`text-[8px] uppercase font-black tracking-widest ${isDark ? "text-zinc-500" : "text-zinc-400"}`}>{s.label}</p>
+              <p className={`text-[11px] uppercase font-bold tracking-wide ${isDark ? "text-zinc-300" : "text-slate-600"}`}>{s.label}</p>
             </div>
           ))}
         </div>
 
         {/* Journey + Timeline */}
-        <div className={`grid grid-cols-1 lg:grid-cols-2 gap-0 border ${isDark ? "border-zinc-800" : "border-zinc-100"}`}
+        <div className={`grid grid-cols-1 overflow-hidden rounded-2xl border shadow-sm min-[901px]:grid-cols-[min(38%,380px)_1fr] ${isDark ? "border-zinc-800 bg-zinc-950" : "border-slate-200 bg-white"}`}
           style={{ opacity: visible ? 1 : 0, transform: visible ? "translateY(0)" : "translateY(16px)", transition: "opacity 0.6s ease 0.2s, transform 0.6s ease 0.2s" }}
         >
-          {/* Left */}
-          <div className={`p-7 border-b lg:border-b-0 lg:border-r ${isDark ? "border-zinc-800 bg-zinc-950" : "border-zinc-100 bg-zinc-50"}`}>
-            <p className="text-[9px] font-black uppercase tracking-[0.4em] mb-2 text-[var(--brand-blue)]">Our Journey</p>
-            <h2 className={`text-2xl sm:text-3xl font-black uppercase tracking-tighter leading-tight mb-3 ${isDark ? "text-white" : "text-zinc-900"}`}>
+          <Image
+            src="/construction-journey.png"
+            alt="Two engineers reviewing plans overlooking a city construction site"
+            width={1122}
+            height={1402}
+            sizes="(max-width: 900px) 260px, (max-width: 1048px) 38vw, 380px"
+            className="block h-auto w-full min-w-0 place-self-center max-[901px]:mt-4 max-[901px]:max-w-[min(100%,260px)] max-[901px]:rounded-xl"
+            style={{ filter: "none" }}
+          />
+          <div className="min-w-0 self-center px-5 py-4 sm:px-6">
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-[var(--brand-blue)]">Our Journey</p>
+            <h2 id="journey-heading" className={`text-2xl sm:text-3xl font-black uppercase tracking-tighter leading-tight mb-2 ${isDark ? "text-white" : "text-zinc-900"}`}>
               Two Decades of <span className="text-[var(--brand-blue)]">Unmatched</span> Achievements
             </h2>
-            <p className={`text-[11px] leading-relaxed mb-5 ${isDark ? "text-zinc-400" : "text-zinc-500"}`}>
+            <p className={`mb-4 text-sm leading-relaxed ${isDark ? "text-zinc-300" : "text-slate-600"}`}>
               From a local contractor to a national engineering powerhouse — every project a testament to our commitment to quality.
             </p>
-            <button className={`px-6 py-2.5 text-[9px] font-black uppercase tracking-widest transition-all ${
-              isDark ? "bg-[var(--brand-blue)] text-black hover:bg-[var(--brand-blue-light)]" : "bg-zinc-900 text-white hover:bg-[var(--brand-blue)] hover:text-black"
-            }`}>
-              Download Portfolio
-            </button>
-          </div>
-
-          {/* Right — compact timeline */}
-          <div className={`p-7 ${isDark ? "bg-zinc-950" : "bg-white"}`}>
-            <div className="relative space-y-0">
-              <div className={`absolute left-[22px] top-3 bottom-3 w-px ${isDark ? "bg-zinc-800" : "bg-zinc-100"}`} />
+            <ol className="mb-4">
               {MILESTONES.map((m, i) => (
-                <div
-                  key={i}
-                  className="relative flex gap-4 pb-5 last:pb-0"
+                <li
+                  key={m.year}
+                  className="relative pl-6 pb-2.5 last:pb-0"
                   style={{
                     opacity: visible ? 1 : 0,
                     transform: visible ? "translateY(0)" : "translateY(10px)",
                     transition: `opacity 0.4s ease ${i * 100 + 400}ms, transform 0.4s ease ${i * 100 + 400}ms`,
                   }}
                 >
-                  {/* Dot */}
-                  <div className="shrink-0 w-11 flex flex-col items-center pt-0.5 z-10">
-                    <div className={`w-2.5 h-2.5 rounded-full border-2 border-[var(--brand-blue)] ${isDark ? "bg-zinc-950" : "bg-white"}`} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-[var(--brand-blue)] text-[9px] font-black uppercase tracking-widest">{m.year}</span>
-                      <span className={`text-[10px] font-black uppercase tracking-tight ${isDark ? "text-white" : "text-zinc-900"}`}>{m.title}</span>
-                    </div>
-                    <p className={`text-[10px] leading-relaxed ${isDark ? "text-zinc-500" : "text-zinc-400"}`}>{m.desc}</p>
-                  </div>
-                </div>
+                  {i < MILESTONES.length - 1 && (
+                    <span aria-hidden="true" className="absolute left-[5px] top-2.5 h-full w-px bg-sky-300" />
+                  )}
+                  <span aria-hidden="true" className="absolute left-0 top-[5px] h-[11px] w-[11px] rounded-full bg-[var(--brand-blue)] ring-4 ring-sky-400/15" />
+                  <h3 className={`mb-0.5 flex flex-wrap items-baseline gap-x-3 text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                    <time className={isDark ? "text-sky-300" : "text-blue-700"}>{m.year}</time>
+                    {m.title}
+                  </h3>
+                  <p className={`text-[13px] leading-relaxed ${isDark ? "text-zinc-300" : "text-slate-600"}`}>{m.desc}</p>
+                </li>
               ))}
-            </div>
+            </ol>
+            <Link href="/FeaturedProjects/ProjectGallery" className="inline-flex items-center gap-3 rounded-lg bg-blue-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-800">
+              View Portfolio <ArrowRight size={16} aria-hidden="true" />
+            </Link>
           </div>
         </div>
 
