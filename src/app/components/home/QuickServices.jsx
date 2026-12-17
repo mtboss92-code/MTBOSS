@@ -152,7 +152,7 @@ export default function QuickServices({ className = "", initialServices }) {
   }, [initialServices]);
 
   const themeYellow = "var(--brand-blue)";
-  const visibleServices = services.slice(0, 20);
+  const visibleServices = services.slice(0, Math.floor(Math.min(services.length, 10) / 4) * 4);
 
   return (
     <>
@@ -310,7 +310,7 @@ export default function QuickServices({ className = "", initialServices }) {
           {/* Services Grid — exact same layout as before */}
           <div
             ref={gridRef}
-            className="grid grid-cols-2 min-[480px]:grid-cols-3 sm:grid-cols-5 lg:grid-cols-10 shadow-sm rounded-lg overflow-hidden"
+            className="grid grid-cols-2 min-[480px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-4 shadow-sm rounded-lg overflow-hidden"
             style={{ border: isDark ? "1px solid #3f3f46" : "1px solid #e5e7eb" }}
           >
             {loading

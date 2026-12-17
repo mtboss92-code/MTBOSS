@@ -139,6 +139,7 @@ const Page = async () => {
             <HomeShopCategories />
             <Services />
             <HomeFeaturedProducts section="deals" />
+            <HomeFeaturedProducts section="arrivals" />
             <QuickServices initialServices={quickServices} />
             <DeferredHomeSections />
             {/* <TestimonialsSection /> */}

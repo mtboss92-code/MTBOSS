@@ -101,7 +101,7 @@ export default function Services() {
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.data) && data.data.length) {
-          setServices(data.data.slice(0, 3).map((service) => ({
+          setServices(data.data.slice(0, Math.floor(Math.min(data.data.length, 10) / 4) * 4).map((service) => ({
             id: service.id,
             title: service.title,
             description: service.description,
@@ -124,7 +124,7 @@ export default function Services() {
           <div className="w-20 h-1.5 bg-[var(--brand-blue)] mx-auto rounded-full" />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
           {services.map((service, i) => (
             <ServiceCard key={service.id} service={service} index={i} isDark={isDark} />
           ))}

@@ -8,7 +8,8 @@ import { getCartLineKey } from "@/lib/shop-variants";
 
 export default function HomeFeaturedProducts({ section = "featured" }) {
   const isDeals = section === "deals";
-  const title = isDeals ? "Deal of the Week" : "Featured Products";
+  const isArrivals = section === "arrivals";
+  const title = isDeals ? "Deal of the Week" : isArrivals ? "New Arrivals" : "Featured Products";
   const selectedCity = "";
   const [featured, setFeatured] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,7 +19,7 @@ export default function HomeFeaturedProducts({ section = "featured" }) {
     const controller = new AbortController();
     let cancelled = false;
 
-    fetch(`/api/shop-material-options?section=${section}&limit=${section === "deals" ? 6 : 12}&sort=featured`, {
+    fetch(`/api/shop-material-options?section=${section}&limit=${section === "deals" ? 10 : 12}&sort=${isArrivals ? "newest" : "featured"}`, {
       signal: controller.signal,
       cache: "default",
     })
@@ -89,16 +90,17 @@ export default function HomeFeaturedProducts({ section = "featured" }) {
       <div className="home-featured-inner">
         <div className="home-featured-heading">
           <div>
-            <p className="home-featured-kicker">{isDeals ? "Current Offers" : "Handpicked for you"}</p>
+            <p className="home-featured-kicker">{isDeals ? "Current Offers" : isArrivals ? "Just Added" : "Handpicked for you"}</p>
             <h2 id={`home-${section}-products-heading`} className="home-featured-title">{title}</h2>
           </div>
-          <Link href={isDeals ? "/ShopNow/deals" : "/ShopNow/featured"} className="home-featured-link" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", backgroundColor: "#168fe5", color: "#fff", padding: "13px 20px", borderRadius: "8px", fontWeight: 800, textDecoration: "none" }}>View More →</Link>
+          <Link href={isDeals ? "/ShopNow/deals" : isArrivals ? "/ShopNow/arrivals" : "/ShopNow/featured"} className="home-featured-link" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", backgroundColor: "#168fe5", color: "#fff", padding: "13px 20px", borderRadius: "8px", fontWeight: 800, textDecoration: "none", boxShadow: "0 5px 14px rgba(22,143,229,.3)" }}>View All Products →</Link>
         </div>
 
         <HomeFeaturedCarousel
           sectionId={`home-${section}-products`}
           title={title}
-          products={featured}
+          products={featured.slice(0, Math.floor(Math.min(featured.length, 8) / 4) * 4)}
+          grid
           loading={loading}
           selectedCity={selectedCity}
           cart={cart}

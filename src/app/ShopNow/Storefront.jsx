@@ -647,7 +647,7 @@ const ProductCarousel = memo(function ProductCarousel({
 
   const startAutoScroll = useCallback(() => {
     const rail = railRef.current;
-    if (!rail || products.length < 2 || scrollTimerRef.current) return;
+    if (grid || !rail || products.length < 2 || scrollTimerRef.current) return;
     let reducedMotion = false;
     try { reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* ignore */ }
     if (reducedMotion) return;
@@ -656,7 +656,7 @@ const ProductCarousel = memo(function ProductCarousel({
     scrollTimerRef.current = window.setInterval(() => {
       scrollNextProduct();
     }, 1500);
-  }, [products.length, scrollNextProduct]);
+  }, [grid, products.length, scrollNextProduct]);
 
   useEffect(() => {
     const startTimer = window.setTimeout(startAutoScroll, 1200);
@@ -1058,6 +1058,12 @@ export default function Storefront({ categories, products, offers = [], content,
   const mainCategories = useMemo(() => {
     return getMainCategories(categories, products);
   }, [categories, products]);
+  const allAdminCategoryCards = useMemo(() => (
+    categories
+      .filter((category) => category?.is_active !== false && category?.name)
+      .filter((category) => category.shop_visibility !== 'hidden')
+      .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || Number(a.id) - Number(b.id))
+  ), [categories]);
 
   const currentParentCategory = useMemo(() => {
     if (!selectedParentNav || selectedParentNav === 'all') return null;
@@ -1842,10 +1848,11 @@ export default function Storefront({ categories, products, offers = [], content,
 
                 {loading ? (
                   <div className="store-loading">Loading categories...</div>
-                ) : mainCategories.length ? (
+                ) : allAdminCategoryCards.length ? (
                   <div className="store-category-grid">
-                    {mainCategories.map((mainCat) => {
+                    {allAdminCategoryCards.map((mainCat) => {
                       const { tone, Icon } = categoryStyle(mainCat.label || mainCat.name);
+                      const subcategoryCount = getSubcategoriesForParent(mainCat, categories, products).length;
                       // Use the same admin-managed cover image as the mobile
                       // storefront. Older records may fall back to images[0].
                       const catImgs = mainCat.image
@@ -1865,8 +1872,11 @@ export default function Storefront({ categories, products, offers = [], content,
                               <Icon size={37} strokeWidth={1.5} />
                             )}
                           </span>
-                          <strong>{localizeShopText(language, mainCat.label).toUpperCase()}</strong>
-                          <span>{language === "HI" ? "देखें" : "Explore"} <ArrowRight size={13} /></span>
+                          <strong>{localizeShopText(language, mainCat.label || mainCat.name).toUpperCase()}</strong>
+                          <span className="store-category-subcount">
+                            {subcategoryCount} {subcategoryCount === 1 ? "subcategory" : "subcategories"}
+                          </span>
+                          <span className="store-category-cta">Explore Now <ArrowRight size={14} /></span>
                         </button>
                       );
                     })}
@@ -1883,10 +1893,10 @@ export default function Storefront({ categories, products, offers = [], content,
                       <span className="store-section-kicker">{language === "HI" ? "वर्तमान ऑफर" : "CURRENT OFFERS"}</span>
                       <h2 id="store-deals-heading">{language === "HI" ? t("dealsOnMaterials") : content.deals_heading}</h2>
                     </div>
-                    <Link href="/ShopNow/deals" className="store-section-note">View More →</Link>
+                    <Link href="/ShopNow/deals" className="store-section-note store-view-more">View More →</Link>
                   </div>
                   <ProductCarousel
-                    products={deals}
+                    products={deals.slice(0, Math.floor(Math.min(deals.length, 8) / 4) * 4)}
                     sectionId="deals"
                     cart={cart}
                     canAdd={cart.length < 20}
@@ -1898,6 +1908,7 @@ export default function Storefront({ categories, products, offers = [], content,
                     selectedCity={selectedCity}
                     promotions={promotions}
                     shippingSettings={shippingSettings}
+                    grid
                   />
                 </section>
               )}
@@ -1909,10 +1920,10 @@ export default function Storefront({ categories, products, offers = [], content,
                       <span className="store-section-kicker">HANDPICKED FOR YOU</span>
                       <h2 id="store-featured-products-heading">Featured Products</h2>
                     </div>
-                    <Link href="/ShopNow/featured" className="store-section-note">View More →</Link>
+                    <Link href="/ShopNow/featured" className="store-section-note store-view-more">View More →</Link>
                   </div>
                   <ProductCarousel
-                    products={featured}
+                    products={featured.slice(0, Math.floor(Math.min(featured.length, 8) / 4) * 4)}
                     sectionId="featured-products"
                     cart={cart}
                     canAdd={cart.length < 20}
@@ -1924,6 +1935,7 @@ export default function Storefront({ categories, products, offers = [], content,
                     selectedCity={selectedCity}
                     promotions={promotions}
                     shippingSettings={shippingSettings}
+                    grid
                   />
                 </section>
               )}
@@ -1945,10 +1957,10 @@ export default function Storefront({ categories, products, offers = [], content,
                       <span className="store-section-kicker">{language === "HI" ? "अभी जोड़े गए" : "JUST ADDED"}</span>
                       <h2 id="store-arrivals-heading">{language === "HI" ? t("newArrivals") : content.arrivals_heading}</h2>
                     </div>
-                    <Link href="/ShopNow/arrivals" className="store-section-note">View More →</Link>
+                    <Link href="/ShopNow/arrivals" className="store-section-note store-view-more">View More →</Link>
                   </div>
                   <ProductCarousel
-                    products={arrivals}
+                    products={arrivals.slice(0, Math.floor(Math.min(arrivals.length, 8) / 4) * 4)}
                     sectionId="arrivals"
                     cart={cart}
                     canAdd={cart.length < 20}
