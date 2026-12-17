@@ -1,8 +1,8 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import QuickServiceIcon from './QuickServiceIcon';
 import ServiceIcon from './ServiceIcon';
+import './QuickServices.css';
 import { fallbackQuickServices } from "@/lib/public-fallbacks";
 
 function useInView(threshold = 0.1) {
@@ -151,137 +151,12 @@ export default function QuickServices({ className = "", initialServices }) {
     };
   }, [initialServices]);
 
-  const themeYellow = "var(--brand-blue)";
-  const visibleServices = services.slice(0, Math.floor(Math.min(services.length, 10) / 4) * 4);
+  const visibleServices = services.slice(0, Math.floor(Math.min(services.length, 8) / 4) * 4);
 
   return (
     <>
-      <style>{`
-        @keyframes shimmer {
-          0% { background-position: -200% center; }
-          100% { background-position: 200% center; }
-        }
-        @keyframes float-up {
-          0%   { opacity: 0; transform: translateY(20px); }
-          100% { opacity: 1; transform: translateY(0); }
-        }
-        .qs-card {
-          position: relative;
-          overflow: hidden;
-          cursor: pointer;
-          transition: all 0.3s ease;
-          border: 1px solid ${isDark ? '#3f3f46' : '#e5e7eb'};
-          background: ${isDark ? '#18181b' : '#ffffff'};
-        }
-        .qs-card:hover {
-          background: ${themeYellow};
-          transform: scale(1.07);
-          z-index: 10;
-          box-shadow: 0 8px 32px ${isDark ? 'color-mix(in srgb, var(--brand-blue) 20%, transparent)' : 'color-mix(in srgb, var(--brand-blue) 25%, transparent)'};
-          border-color: ${themeYellow};
-        }
-        .qs-card::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,0.4) 50%, transparent 70%);
-          background-size: 200% 100%;
-          opacity: 0;
-        }
-        .qs-card:hover::before {
-          opacity: 1;
-          animation: shimmer 0.7s ease forwards;
-        }
-        .qs-icon {
-          font-size: 1.5rem;
-          display: block;
-          transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1), color 0.2s ease, filter 0.2s ease;
-        }
-        .qs-card:hover .qs-icon {
-          transform: scale(1.25) rotate(-6deg);
-          color: #ffffff !important;
-          filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
-        }
-        .qs-label {
-          font-size: 0.7rem;
-          font-weight: 800;
-          letter-spacing: 0.04em;
-          color: ${isDark ? '#ffffff' : '#1f2937'};
-          transition: color 0.3s;
-          text-align: center;
-          line-height: 1.2;
-        }
-        .qs-card:hover .qs-label {
-          color: #000000;
-        }
-        .qs-grid-item {
-          animation: float-up 0.5s ease both;
-        }
-        /* Skeleton pulse */
-        @keyframes qs-pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.4; }
-        }
-        .qs-skeleton {
-          animation: qs-pulse 1.5s ease infinite;
-          background: ${isDark ? '#27272a' : '#f3f4f6'};
-        }
-        .qs-calculator-strip {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 1rem;
-          margin-bottom: 2rem;
-          padding: 1rem 1.25rem;
-          border: 1px solid ${isDark ? '#3f3f46' : '#f3f4f6'};
-          background: ${isDark ? '#18181b' : '#fafafa'};
-          border-radius: 8px;
-        }
-        .qs-calculator-title {
-          margin: 0;
-          font-size: 0.95rem;
-          font-weight: 900;
-          color: ${isDark ? '#ffffff' : '#18181b'};
-        }
-        .qs-calculator-text {
-          margin: 0.2rem 0 0;
-          font-size: 0.78rem;
-          color: ${isDark ? '#a1a1aa' : '#52525b'};
-          line-height: 1.45;
-        }
-        .qs-calculator-btn {
-          flex-shrink: 0;
-          display: inline-flex;
-          align-items: center;
-          gap: 0.45rem;
-          padding: 0.7rem 1rem;
-          border-radius: 999px;
-          background: var(--brand-blue);
-          color: #000;
-          font-size: 0.75rem;
-          font-weight: 900;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-          text-decoration: none;
-          transition: transform 0.2s ease, background 0.2s ease;
-        }
-        .qs-calculator-btn:hover {
-          background: var(--brand-blue-dark);
-          transform: translateY(-1px);
-        }
-        @media(max-width: 640px) {
-          .qs-calculator-strip {
-            align-items: flex-start;
-            flex-direction: column;
-          }
-          .qs-calculator-btn {
-            width: 100%;
-            justify-content: center;
-          }
-        }
-      `}</style>
 
-      <section className={`transition-colors duration-500 ${className || 'py-12 px-4 sm:px-6'} ${isDark ? 'bg-black' : 'bg-white'}`}>
+      <section data-theme={isDark ? 'dark' : 'light'} className={`qs-services transition-colors duration-500 ${className || 'py-12 px-4 sm:px-6'} ${isDark ? 'bg-black' : 'bg-white'}`}>
         <div className="max-w-6xl mx-auto">
 
 
@@ -307,38 +182,45 @@ export default function QuickServices({ className = "", initialServices }) {
             </p>
           </div>
 
-          {/* Services Grid — exact same layout as before */}
+          {/* Service cards */}
           <div
             ref={gridRef}
-            className="grid grid-cols-2 min-[480px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-4 shadow-sm rounded-lg overflow-hidden"
-            style={{ border: isDark ? "1px solid #3f3f46" : "1px solid #e5e7eb" }}
+            className="qs-services-grid"
+            aria-busy={loading}
           >
             {loading
-              ? /* Skeleton — 20 placeholder cells matching the grid */
-                Array.from({ length: 20 }).map((_, i) => (
+              ? /* Loading cards match the two-row preview. */
+                Array.from({ length: 8 }).map((_, i) => (
                   <div
                     key={i}
-                    className="flex flex-col items-center justify-center gap-1.5 py-4 px-2"
-                    style={{ border: `1px solid ${isDark ? '#3f3f46' : '#e5e7eb'}` }}
+                    className="qs-card qs-loading-card"
+                    aria-hidden="true"
                   >
-                    <div className="qs-skeleton rounded" style={{ width: 28, height: 28 }} />
-                    <div className="qs-skeleton rounded" style={{ width: 44, height: 10 }} />
+                    <div className="qs-service-art qs-skeleton" />
+                    <div className="qs-service-body">
+                      <div className="qs-skeleton" style={{ width: '75%', height: 20 }} />
+                      <div className="qs-skeleton" style={{ width: '100%', height: 38 }} />
+                    </div>
                   </div>
                 ))
               : visibleServices.map((service, i) => (
                   <Link
                     key={service.id}
                     href={`/quick/${slugFromService(service)}`}
-                    className="qs-card qs-grid-item flex flex-col items-center justify-center gap-1.5 py-4 px-2"
+                    className="qs-card qs-grid-item"
                     style={{
-                      animationDelay: gridVisible ? `${i * 0.04}s` : "none",
+                      animationDelay: `${i * 0.04}s`,
                       animationPlayState: gridVisible ? "running" : "paused",
                       textDecoration: 'none',
                     }}
                   >
-                    <ServiceIcon service={service} size={32}
-                      className="qs-icon text-[var(--brand-blue)]" imageClassName="w-8 h-8 object-contain" />
-                    <span className="qs-label">{service.label}</span>
+                    <span className="qs-service-art">
+                      <ServiceIcon service={service} size={96} className="qs-icon" fillImage />
+                    </span>
+                    <span className="qs-service-body">
+                      <span className="qs-label">{service.label || service.title || service.name}</span>
+                      <span className="qs-card-action">View Service <span aria-hidden="true">→</span></span>
+                    </span>
                   </Link>
                 ))
             }

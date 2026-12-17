@@ -1,6 +1,6 @@
 import * as Lucide from 'lucide-react';
 
-export function ServiceIcon({ service, size = 40, className = '', imageClassName = '' }) {
+export function ServiceIcon({ service, size = 40, className = '', imageClassName = '', fillImage = false }) {
   if (!service) return null;
 
   // Determine iconType, iconName, iconUrl
@@ -28,7 +28,7 @@ export function ServiceIcon({ service, size = 40, className = '', imageClassName
     return (
       <span
         className={className}
-        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}
+        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', ...(fillImage ? { width: '100%', height: '100%' } : {}) }}
       >
         <img
           src={iconUrl}
@@ -36,7 +36,7 @@ export function ServiceIcon({ service, size = 40, className = '', imageClassName
           width={size}
           height={size}
           className={imageClassName}
-          style={{ width: size, height: size, objectFit: 'contain' }}
+          style={{ display: 'block', width: fillImage ? '100%' : size, height: fillImage ? '100%' : size, objectFit: fillImage ? 'cover' : 'contain' }}
         />
       </span>
     );
