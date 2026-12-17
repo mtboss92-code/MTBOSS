@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import GlobalSearch from "../shared/GlobalSearch";
-import { MapPin, ChevronDown, UserRound, Package, ShoppingCart, Sun, Moon, Globe2, Menu, X } from "lucide-react";
+import { MapPin, ChevronDown, UserRound, Package, ShoppingCart, Sun, Moon, Globe2, Menu, X, Bell, LayoutDashboard, LogOut, ClipboardList, Wallet } from "lucide-react";
 import { useShopLocation } from "@/hooks/useShopLocation";
 import { useCities } from "@/hooks/useCities";
 import { getDashboardPath, resolveWebAuthUser, syncWebLogout } from "@/lib/client-session";
@@ -143,17 +143,18 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
   };
   const orders = "/material-orders?role=user";
   const role = user?.role;
-  const profile = role === "user" ? "/userdashboard?tab=profile" : dashboard + "?tab=profile";
+  const profile = role === "user" ? "/userdashboard?tab=profile" : role === "admin" ? "/dashboard?tab=profile" : `${dashboard}?tab=profile`;
   const loggedLink = href => user ? href : "/login?redirect=" + encodeURIComponent(href);
-  const adminHeader = user?.role === 'admin' ? (
-    <div className={styles.adminHeader}>
-      <span className={styles.adminAvatar}>A</span>
-      <span className={styles.adminDetails}>
-        <strong>Admin</strong>
-        <small>Admin</small>
-      </span>
-      <button type="button" className={styles.adminButton} onClick={handleDashboard}>Dashboard</button>
-      <button type="button" className={styles.adminButton} onClick={() => void handleLogout()}>Logout</button>
+  const accountMenu = user ? (
+    <div className={styles.adminMenuWrap}>
+      <button type="button" className={styles.adminMenuTrigger} onClick={() => toggle("account-menu")} aria-label={`Open ${user.role} account menu`} aria-expanded={panel === "account-menu"} title="Account">
+        <span className={styles.adminAvatar}>{String(user.name || user.full_name || user.role || "U").charAt(0).toUpperCase()}</span>
+      </button>
+      {panel === "account-menu" && <div className={`${styles.popup} ${styles.adminMenu}`}>
+        <strong>{user.name || user.full_name || user.role}</strong><small>{user.role}</small>
+        <button type="button" onClick={() => { close(); handleDashboard(); }}><LayoutDashboard size={16}/> Dashboard</button>
+        <button type="button" onClick={() => { close(); void handleLogout(); }}><LogOut size={16}/> Logout</button>
+      </div>}
     </div>
   ) : null;
 
@@ -185,22 +186,9 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
           <button type="button" className={`${styles.siteTheme} no-global-btn`} onClick={toggleTheme} aria-label="Toggle theme">
             {isDarkMode ? <Sun size={18}/> : <Moon size={18}/>}
           </button>
-          {user ? (
-            user.role === 'admin' ? adminHeader : <div className={styles.siteAuth}>
-              <button type="button" className={styles.siteAccount} onClick={handleDashboard}>Dashboard</button>
-              <button type="button" className={styles.siteLogout} onClick={() => void handleLogout()}>Logout</button>
-            </div>
-          ) : (
+          {user ? accountMenu : (
             <Link href="/login" className={styles.siteAccount}>{t("signIn")}</Link>
           )}
-          {user && user.role !== "admin" && <button
-            type="button"
-            className={styles.mobileProfileControl}
-            onClick={() => toggleMobileMenu()}
-            aria-label="Open profile and account menu"
-          >
-            <UserRound size={19} aria-hidden="true" />
-          </button>}
           <Link href="/ShopNow" onClick={close} className={styles.mobileShopLink} aria-label="Shop Now">
             <ShoppingCart size={16} aria-hidden="true" /> <span>Shop Now</span>
           </Link>
@@ -228,7 +216,13 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             </button>
             {publicLinks.map(([href, label]) => <Link key={href} href={href} role="menuitem" onClick={close}>{label}</Link>)}
             {user ? <>
-              <Link href={profile} role="menuitem" onClick={close}>Profile</Link>
+              <button type="button" role="menuitem" aria-expanded={panel === "profile-info"} onClick={() => setPanel(current => current === "profile-info" ? "mobile-menu" : "profile-info")}>
+                {user.name || user.full_name || user.username || user.role || "Account"}
+              </button>
+              {panel === "profile-info" && <div className={styles.mobileProfileInfo}>
+                <strong>{user.name || user.full_name || user.username || "Account"}</strong>
+                <span>{user.role}</span>
+              </div>}
               <Link href={dashboard} role="menuitem" onClick={close}>Dashboard</Link>
               <button type="button" role="menuitem" onClick={() => { close(); void handleLogout(); }}>Logout</button>
             </> : <Link href="/login" role="menuitem" onClick={close}>{t("signIn")}</Link>}
@@ -249,15 +243,11 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
         </div>
         <div className={`${styles.search} ${styles.shopSearch}`} onFocus={close}><GlobalSearch key={inShop ? "shop" : "site"} inShop={inShop} user={user} isDarkMode={isDarkMode}/></div>
         <div className={`${styles.account} ${styles.shopAccount}`}>
-          {user ? user.role === 'admin' ? adminHeader : <div className={styles.shopAuth}>
-              <Link href={dashboard} onClick={close}>Dashboard</Link>
-              <button onClick={() => { close(); void handleLogout(); }}>Logout</button>
-            </div>
-            : <Link href="/login"><UserRound size={18}/>{t("signIn")}</Link>}
+          {user ? accountMenu : <Link href="/login"><UserRound size={18}/>{t("signIn")}</Link>}
         </div>
         <div className={`${styles.language} ${styles.shopLanguage}`}>
-          <button type="button" aria-expanded={panel === "language"} onClick={() => toggle("language")}>
-            <Globe2 size={17}/><b>{language}</b><ChevronDown size={13}/>
+          <button type="button" aria-label={`Language: ${language}`} aria-expanded={panel === "language"} onClick={() => toggle("language")}>
+            <Globe2 size={19}/><span className={styles.iconTooltip}>Language</span>
           </button>
           {panel === "language" && <div className={styles.popup}>
             <strong className={styles.popupTitle}>{t("chooseLanguage")}</strong>
@@ -271,12 +261,13 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             ))}
           </div>}
         </div>
-        <Link className={`${styles.orders} ${styles.shopOrders}`} href={loggedLink(orders)}><Package size={18}/>Returns &amp; Orders</Link>
-        <Link className={`${styles.cart} ${styles.shopCart}`} href="/ShopNow/cart" data-cart-target="shared-cart" aria-label={`Cart (${cartCount})`}><ShoppingCart size={19}/><span>Cart</span><b>{cartCount}</b></Link>
+        <Link className={`${styles.orders} ${styles.shopOrders}`} href={loggedLink(orders)} aria-label="Returns and Orders"><ClipboardList size={21}/><span className={styles.ordersLabel}>Returns &amp; Orders</span></Link>
+        <Link className={`${styles.orders} ${styles.shopOrders} ${styles.shopWallet}`} href={loggedLink("/wallet")} aria-label="Wallet"><Wallet size={21}/><span className={styles.ordersLabel}>Wallet</span></Link>
+        <Link className={`${styles.cart} ${styles.shopCart}`} href="/ShopNow/cart" data-cart-target="shared-cart" aria-label={`Cart (${cartCount})`}><ShoppingCart size={20}/><span className={styles.cartTooltip}>Cart</span><span className={styles.cartCount}>{cartCount}</span></Link>
         <button type="button" className={styles.shopMobileMenuButton} onClick={() => setPanel(current => current === "shop-mobile-menu" ? "" : "shop-mobile-menu")} aria-label={panel === "shop-mobile-menu" ? "Close ShopNow menu" : "Open ShopNow menu"} aria-expanded={panel === "shop-mobile-menu"} aria-controls="shop-mobile-menu">
           {panel === "shop-mobile-menu" ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
         </button>
-        <div id="shop-mobile-menu" className={`${styles.shopMobileMenu} ${panel === "shop-mobile-menu" ? styles.mobileMenuOpen : ""}`} aria-hidden={panel !== "shop-mobile-menu"}>
+        <div id="shop-mobile-menu" className={`${styles.shopMobileMenu} ${["shop-mobile-menu", "mobile-language"].includes(panel) ? styles.mobileMenuOpen : ""}`} aria-hidden={!(["shop-mobile-menu", "mobile-language"].includes(panel))}>
           <div className={styles.mobileMenuSearch}><GlobalSearch inShop user={user} isDarkMode={isDarkMode} /></div>
           <button type="button" className={styles.shopMobileLocation} onClick={() => setShopLocationOpen(value => !value)}>
             <MapPin size={17} aria-hidden="true" /> {selectedCity || t("selectLocation")} <ChevronDown size={14} aria-hidden="true" />
@@ -285,10 +276,13 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             <DeliveryPicker onSelect={city => { setSelectedCity(city); setShopLocationOpen(false); close(); }} />
           </div>
           <div className={styles.shopMobileLanguage}>
-            <strong><Globe2 size={17} aria-hidden="true" /> Language</strong>
-            {["EN", "HI", "TA", "TE"].map(code => <button key={code} type="button" aria-pressed={language === code} onClick={() => setLanguage(code)}>{code}</button>)}
+            <button type="button" className={styles.shopMobileLanguageTrigger} aria-expanded={panel === "mobile-language"} onClick={() => setPanel(current => current === "mobile-language" ? "shop-mobile-menu" : "mobile-language")}><Globe2 size={17} aria-hidden="true" /> Language <span>{language}</span><ChevronDown size={14} aria-hidden="true" /></button>
+            {panel === "mobile-language" && <div className={styles.shopMobileLanguageOptions}>
+              {[["EN", "English"], ["HI", "Hindi"], ["TA", "Tamil"], ["TE", "Telugu"]].map(([code, name]) => <button key={code} type="button" aria-pressed={language === code} onClick={() => { setLanguage(code); setPanel("shop-mobile-menu"); }}>{name} ({code})</button>)}
+            </div>}
           </div>
           <Link href={loggedLink(orders)} onClick={close}><Package size={17}/> Returns &amp; Orders</Link>
+          <Link href={loggedLink("/wallet")} onClick={close}><Wallet size={17}/> Wallet</Link>
           <Link href="/ShopNow/cart" onClick={close}><ShoppingCart size={17}/> Cart <b>{cartCount}</b></Link>
           {user ? <>
             <Link href={dashboard} onClick={close}>Dashboard</Link>
