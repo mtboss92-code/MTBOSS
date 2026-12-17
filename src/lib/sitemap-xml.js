@@ -124,8 +124,11 @@ async function collectEntries({ includeBase = true } = {}) {
         LIMIT 5000`
     );
     for (const page of pages.rows) {
-      const landingUrl = `${origin}/landing/${page.slug}`;
-      const canonical = normalizeUrl(page.canonical_url, origin) || landingUrl;
+      const landingUrl = `${origin}/${page.slug}`;
+      const storedCanonical = normalizeUrl(page.canonical_url, origin);
+      const canonical = storedCanonical?.startsWith(`${origin}/landing/`)
+        ? storedCanonical.replace(`${origin}/landing/`, `${origin}/`)
+        : storedCanonical || landingUrl;
       const include = page.status === 'PUBLISHED' && !page.deleted_at && page.sitemap_include !== false;
       if (!include) {
         if (!baseUrls.has(landingUrl)) {

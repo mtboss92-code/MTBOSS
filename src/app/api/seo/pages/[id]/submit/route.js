@@ -20,7 +20,7 @@ export async function POST(req, { params }) {
     });
     if (result.slug) {
       revalidatePath('/landing');
-      revalidatePath(`/landing/${result.slug}`);
+      revalidatePath(`/${result.slug}`);
       revalidatePath('/sitemap.xml');
     }
     return NextResponse.json({ success: true, data: result, warnings: result.warnings || [] });

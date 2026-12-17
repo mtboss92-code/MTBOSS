@@ -74,7 +74,7 @@ export async function GET(req) {
     const records = result.rows.map((row) => {
       const publicPath = String(row.external_id || '').startsWith('hardcoded:/')
         ? String(row.external_id).slice('hardcoded:'.length)
-        : `/landing/${row.slug}`;
+        : `/${row.slug}`;
       return { title: row.title, url: row.canonical_url || `${origin}${publicPath}` };
     });
     return csvResponse(records, 'mtboss-seo-pages.csv');

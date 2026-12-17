@@ -28,7 +28,7 @@ export default function SeoPageLivePreview({ page, onClose }) {
   return <div role="dialog" aria-modal="true" aria-label="Live preview" style={{ position: 'fixed', inset: 0, zIndex: 3000, background: '#0b1629', display: 'flex', flexDirection: 'column' }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', background: '#fff', borderBottom: '1px solid #dbe6fb', flexWrap: 'wrap' }}>
       <strong style={{ color: '#0b1629' }}>Live Preview</strong>
-      <span className="seo-muted" style={{ flex: 1, minWidth: 120 }}>/landing/{data.slug || 'your-slug'}</span>
+      <span className="seo-muted" style={{ flex: 1, minWidth: 120 }}>/{data.slug || 'your-slug'}</span>
       <div className="cms-tabs" style={{ margin: 0 }}>
         {DEVICES.map((d) => <button key={d.key} type="button" className={device === d.key ? 'on' : ''} onClick={() => setDevice(d.key)}>{d.label}</button>)}
       </div>

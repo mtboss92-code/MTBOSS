@@ -149,7 +149,7 @@ export default function SeoStaffAdmin() {
   }
 
   const workItems = useMemo(() => [
-    ...pageReviews.map((item) => ({ key: `page-${item.id}`, kind: 'PAGE', label: 'SEO Page', id: item.id, title: item.title, slug: `/landing/${item.slug}`, status: item.status, staff: item.created_by_name || 'SEO staff', updatedAt: item.updated_at, raw: item })),
+    ...pageReviews.map((item) => ({ key: `page-${item.id}`, kind: 'PAGE', label: 'SEO Page', id: item.id, title: item.title, slug: `/${item.slug}`, status: item.status, staff: item.created_by_name || 'SEO staff', updatedAt: item.updated_at, raw: item })),
     ...blogReviews.map((item) => ({ key: `blog-${item.id}`, kind: 'BLOG', label: 'Blog', id: item.id, title: item.title, slug: item.slug, status: item.version_status || item.status, staff: item.submitted_by_name || 'SEO staff', updatedAt: item.updated_at, raw: item })),
     ...reviews.map((item) => ({ key: `other-${item.id}`, kind: 'OTHER', label: 'Other SEO', id: item.id, title: `${item.entity_type}: ${item.entity_id}`, slug: '', status: item.status, staff: item.submitted_by_name || item.submitted_by_login || 'SEO staff', updatedAt: item.updated_at, raw: item })),
   ], [pageReviews, blogReviews, reviews]);

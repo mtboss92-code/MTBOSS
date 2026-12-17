@@ -28,7 +28,7 @@ export async function PUT(req, { params }) {
       targetType: 'SEO_LANDING_PAGE', targetId: String(id), req,
       newValues: { slug: updated.slug, status: updated.status },
     });
-    if (updated?.slug) revalidatePath(`/landing/${updated.slug}`);
+    if (updated?.slug) revalidatePath(`/${updated.slug}`);
     revalidatePath('/sitemap.xml');
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
@@ -59,8 +59,7 @@ export async function DELETE(req, { params }) {
       newValues: deleted,
     });
     if (deleted?.slug) {
-      revalidatePath('/landing');
-      revalidatePath(`/landing/${deleted.slug}`);
+      revalidatePath(`/${deleted.slug}`);
       revalidatePath('/sitemap.xml');
     }
     return NextResponse.json({ success: true, data: deleted });

@@ -200,7 +200,7 @@ Meta Title: Waterproofing Contractor in Moradabad | MTBOSS
 Meta Description: Hire MTBoss for leak-proof terrace, bathroom and basement waterproofing in Moradabad with warranty-backed workmanship.
 Primary Keyword: waterproofing contractor moradabad
 Secondary Keywords: terrace waterproofing, bathroom waterproofing, basement sealing
-Canonical URL: https://www.MTBOSS.in/landing/waterproofing-contractor-moradabad
+Canonical URL: https://www.MTBOSS.in/waterproofing-contractor-moradabad
 Open Graph Image URL: ${DEFAULT_SEO_IMAGE}
 Twitter Image URL: ${DEFAULT_SEO_IMAGE}
 Featured Image URL: ${DEFAULT_SEO_IMAGE}

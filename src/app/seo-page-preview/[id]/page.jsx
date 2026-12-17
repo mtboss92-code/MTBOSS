@@ -21,6 +21,17 @@ export default function SeoPageStandalonePreview() {
       setLoading(true);
       setError('');
       try {
+        const previewKey = new URLSearchParams(window.location.search).get('preview');
+        if (previewKey && /^[a-z0-9-]+$/i.test(previewKey)) {
+          const storageKey = `mtboss-seo-preview-${previewKey}`;
+          const draft = localStorage.getItem(storageKey);
+          if (draft) {
+            localStorage.removeItem(storageKey);
+            setPage(normalizePage(JSON.parse(draft)));
+            setLoading(false);
+            return;
+          }
+        }
         const response = await fetch(`/api/seo/pages/${encodeURIComponent(id)}`, { signal: controller.signal });
         const json = await readJson(response);
         if (!response.ok || json.success === false) throw new Error(json.error || 'Could not load this SEO page.');
@@ -46,7 +57,7 @@ export default function SeoPageStandalonePreview() {
       <div className="preview-heading">
         <span className="preview-kicker">SEO page preview</span>
         <strong>{page.title || 'Untitled page'}</strong>
-        <span className="preview-path">/landing/{page.slug}</span>
+        <span className="preview-path">/{page.slug}</span>
       </div>
       <div className="preview-actions">
         <span className={`preview-status ${statusTone}`}>{statusLabel}</span>

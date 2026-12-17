@@ -26,7 +26,7 @@ export function slugify(value = '') {
 }
 
 export function emptyHero() {
-  return { badge: '', h1: '', subtitle: '', description: '', imageUrl: DEFAULT_SEO_IMAGE, imageAlt: '', backgroundColor: '#0b1629', primaryCtaText: 'Get Free Quote', primaryCtaHref: '/contact', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] };
+  return { badge: '', h1: '', subtitle: '', description: '', imageUrl: DEFAULT_SEO_IMAGE, imageAlt: '', backgroundColor: '#0b1629', primaryCtaText: 'Get Free Quote', primaryCtaHref: '#enquiry', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] };
 }
 
 export function emptySection() {
@@ -59,7 +59,7 @@ export function normalizePage(input) {
   page.ogImageUrl = page.ogImageUrl || DEFAULT_SEO_IMAGE;
   page.twitterImageUrl = page.twitterImageUrl || DEFAULT_SEO_IMAGE;
   page.hero.imageUrl = page.hero.imageUrl || DEFAULT_SEO_IMAGE;
-  if (!String(page.canonicalUrl || '').trim() && page.slug) page.canonicalUrl = `https://www.MTBOSS.in/landing/${slugify(page.slug)}`;
+  if (!String(page.canonicalUrl || '').trim() && page.slug) page.canonicalUrl = `https://www.MTBOSS.in/${slugify(page.slug)}`;
   page.hero.stats = Array.isArray(page.hero.stats) ? page.hero.stats : [];
   page.contentSections = (Array.isArray(src.contentSections) ? src.contentSections : base.contentSections).map((s) => ({ ...emptySection(), ...s, id: s.id || uid('sec') }));
   page.faqs = (Array.isArray(src.faqs) ? src.faqs : []).map((f) => ({ ...emptyFaq(), ...f, id: f.id || uid('faq') }));

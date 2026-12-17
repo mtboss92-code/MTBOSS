@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Braces, ChevronLeft, ChevronRight, Eye, FileSearch, FileText, Image as ImageIcon, Link2, RotateCcw, Save, Send, Trash2, Wrench } from 'lucide-react';
 import ContentSectionBuilder, { ContentRichTextEditor } from './ContentSectionBuilder';
-import SeoPageLivePreview from './SeoPageLivePreview';
 import {
   emptyFaq, emptyPage, emptySection, normalizePage, readJson, schemaToText, slugify, statusMeta, toPayload, uid,
 } from './seoPageShared';
@@ -56,7 +55,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   const [page, setPage] = useState(() => normalizePage(initialMapped || emptyPage()));
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
-  const [preview, setPreview] = useState(false);
   const [draftDismissed, setDraftDismissed] = useState(false);
   const [services, setServices] = useState([]);
   const [serviceSearch, setServiceSearch] = useState('');
@@ -71,8 +69,8 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
 
   const setField = (key, value) => setPage((prev) => {
     const next = { ...prev, [key]: value };
-    if (key === 'slug' && !String(prev.canonicalUrl || '').trim()) next.canonicalUrl = `https://www.MTBOSS.in/landing/${slugify(value)}`;
-    if (key === 'title' && !String(prev.slug || '').trim() && !String(prev.canonicalUrl || '').trim()) next.canonicalUrl = `https://www.MTBOSS.in/landing/${slugify(value)}`;
+    if (key === 'slug' && !String(prev.canonicalUrl || '').trim()) next.canonicalUrl = `https://www.MTBOSS.in/${slugify(value)}`;
+    if (key === 'title' && !String(prev.slug || '').trim() && !String(prev.canonicalUrl || '').trim()) next.canonicalUrl = `https://www.MTBOSS.in/${slugify(value)}`;
     return next;
   });
   const setHero = (key, value) => setPage((prev) => ({ ...prev, hero: { ...prev.hero, [key]: value } }));
@@ -118,7 +116,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
       ]);
       const readSettled = async (result) => result.status === 'fulfilled' ? readJson(result.value).catch(() => ({})) : {};
       const [pagesJson, blogsJson] = await Promise.all([readSettled(pagesResult), readSettled(blogsResult)]);
-      const pages = (pagesJson.data || pagesJson.rows || []).map((item) => ({ type: 'page', id: item.id, title: item.title || item.slug, slug: item.slug, href: `/landing/${item.slug}` }));
+      const pages = (pagesJson.data || pagesJson.rows || []).map((item) => ({ type: 'page', id: item.id, title: item.title || item.slug, slug: item.slug, href: `/${item.slug}` }));
       const blogs = (blogsJson.data || []).map((item) => ({ type: 'blog', id: item.id, title: item.title || item.slug, slug: item.slug, href: `/blog/${item.slug}` }));
       setLinkResults([...pages, ...blogs].filter((item) => String(item.id) !== String(currentId)));
     }, 250);
@@ -142,6 +140,20 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     setDraftDismissed(true);
     setMessage('Local draft discarded.');
   };
+
+  function openPreviewInNewTab() {
+    const previewKey = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      localStorage.setItem(`mtboss-seo-preview-${previewKey}`, JSON.stringify(normalizePage({ ...page, schemaJson: schemaText })));
+      const opened = window.open(`/seo-page-preview/draft?preview=${encodeURIComponent(previewKey)}`, '_blank');
+      if (!opened) {
+        localStorage.removeItem(`mtboss-seo-preview-${previewKey}`);
+        setMessage('Preview could not open. Allow pop-ups for this site and try again.');
+      } else opened.opener = null;
+    } catch {
+      setMessage('Could not prepare the preview. Please save the draft and try again.');
+    }
+  }
 
   async function saveDraft() {
     setSaving(true); setMessage('');
@@ -200,7 +212,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     return (services || []).filter((item) => !term || `${item.label || item.title || ''} ${item.slug || ''}`.toLowerCase().includes(term));
   }, [services, serviceSearch]);
 
-  const pathPreview = `/landing/${page.slug || '[slug]'}`;
+  const pathPreview = `/${page.slug || '[slug]'}`;
   const [statusLabel, statusTone] = statusMeta(page.status);
 
   return (
@@ -214,7 +226,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           </div>
         </div>
         <div className="cms-editor-actions">
-          <button type="button" className="seo-btn outline" onClick={() => setPreview(true)}><Eye aria-hidden="true" />Preview</button>
+          <button type="button" className="seo-btn outline" onClick={openPreviewInNewTab}><Eye aria-hidden="true" />Preview</button>
           <button type="button" className="seo-btn secondary" disabled={saving} onClick={saveDraft}><Save aria-hidden="true" />{saving ? 'Saving…' : 'Save Draft'}</button>
           <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
         </div>
@@ -237,7 +249,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           <div className="cms-section-heading"><h2>Search Engine Optimization & Indexing</h2><p>Set the page identity, search snippet, keywords and indexing preferences.</p></div>
           <div className="seo-row">
             <label>Page Title<input className="seo-input" placeholder="e.g. Interior Design Services in Moradabad" value={page.title} onChange={(e) => { setField('title', e.target.value); if (!page.slug) setField('slug', slugify(e.target.value)); }} /></label>
-            <label>URL Slug *<div className="cms-slug-input"><span>/landing/</span><input className="seo-input" placeholder="interior-design-moradabad" value={page.slug} onChange={(e) => setField('slug', slugify(e.target.value))} /></div></label>
+            <label>URL Slug *<div className="cms-slug-input"><span>/</span><input className="seo-input" placeholder="interior-design-moradabad" value={page.slug} onChange={(e) => setField('slug', slugify(e.target.value))} /></div></label>
           </div>
           <label>Short Description<textarea className="seo-textarea tall" placeholder="Write a short summary used in page listings and previews." value={page.shortDescription} onChange={(e) => setField('shortDescription', e.target.value)} /></label>
           <hr className="cms-divider" />
@@ -275,8 +287,9 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           </div>
           <div className="seo-row">
             <label>Primary Button Text<input className="seo-input" value={page.hero.primaryCtaText} onChange={(e) => setHero('primaryCtaText', e.target.value)} /></label>
-            <label>Primary Button Link<input className="seo-input" value={page.hero.primaryCtaHref} onChange={(e) => setHero('primaryCtaHref', e.target.value)} /></label>
+            <label>Primary Button Action<select className="seo-select" value={page.hero.primaryCtaHref === '#enquiry' ? 'appointment' : 'custom'} onChange={(e) => setHero('primaryCtaHref', e.target.value === 'appointment' ? '#enquiry' : (page.hero.primaryCtaHref === '#enquiry' ? '' : page.hero.primaryCtaHref))}><option value="appointment">Scroll to Book an Appointment form on this page</option><option value="custom">Open a custom URL</option></select></label>
           </div>
+          {page.hero.primaryCtaHref !== '#enquiry' && <label>Custom Primary Button Link<input className="seo-input" placeholder="/contact or https://example.com" value={page.hero.primaryCtaHref} onChange={(e) => setHero('primaryCtaHref', e.target.value)} /></label>}
           <div className="seo-row">
             <label>Secondary Button Text<input className="seo-input" value={page.hero.secondaryCtaText} onChange={(e) => setHero('secondaryCtaText', e.target.value)} /></label>
             <label>Secondary Button Link<input className="seo-input" value={page.hero.secondaryCtaHref} onChange={(e) => setHero('secondaryCtaHref', e.target.value)} /></label>
@@ -405,7 +418,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </div>
       </div>
 
-      {preview && <SeoPageLivePreview page={normalizePage({ ...page, schemaJson: schemaText })} onClose={() => setPreview(false)} />}
     </div>
   );
 }

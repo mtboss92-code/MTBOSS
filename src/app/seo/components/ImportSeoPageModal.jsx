@@ -134,7 +134,7 @@ export default function ImportSeoPageModal({ onClose, onOpenEditor, onSaved }) {
 
         <div className="document-review-form seo-form">
           {reviewTab === 0 && <>
-            <label>Target URL Slug * <span className="import-path">/landing/{mapped.slug || '[slug]'}</span><input className="seo-input" value={mapped.slug || ''} onChange={(event) => setField('slug', slugify(event.target.value))} /></label>
+            <label>Target URL Slug * <span className="import-path">/{mapped.slug || '[slug]'}</span><input className="seo-input" value={mapped.slug || ''} onChange={(event) => setField('slug', slugify(event.target.value))} /></label>
             <label>Meta Title <CharCount value={mapped.metaTitle} max={60} /><input className="seo-input" value={mapped.metaTitle || ''} onChange={(event) => setField('metaTitle', event.target.value)} /></label>
             <label>Meta Description <CharCount value={mapped.metaDescription} max={160} /><textarea className="seo-textarea" value={mapped.metaDescription || ''} onChange={(event) => setField('metaDescription', event.target.value)} /></label>
             <div className="seo-row"><label>Primary Keyword<input className="seo-input" value={mapped.focusKeyword || ''} onChange={(event) => setField('focusKeyword', event.target.value)} /></label><label>Secondary Keywords<input className="seo-input" value={mapped.secondaryKeywords || ''} onChange={(event) => setField('secondaryKeywords', event.target.value)} /></label></div>

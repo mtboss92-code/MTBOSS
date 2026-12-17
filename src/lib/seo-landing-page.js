@@ -5,7 +5,7 @@ export const PAGE_STATUSES = Object.freeze(['DRAFT', 'PENDING_APPROVAL', 'APPROV
 export const LAYOUT_TYPES = Object.freeze(['text', 'highlight', 'image-left', 'image-right', 'full-width', 'cards', 'list', 'cta']);
 export const REVIEW_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'REQUEST_CHANGES', 'PUBLISH', 'UNPUBLISH', 'ARCHIVE', 'RESTORE']);
 export const CHANGE_FREQUENCIES = Object.freeze(['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never']);
-export const SEO_PAGE_PATH_PREFIX = '/landing';
+export const SEO_PAGE_PATH_PREFIX = '';
 export const DEFAULT_SEO_IMAGE = 'https://www.MTBOSS.in/og-top-interior-designer-in-meerut.jpg';
 export const DEFAULT_ENABLED_SECTIONS = Object.freeze({
     quickHomeServices: true,
@@ -16,7 +16,7 @@ export const DEFAULT_ENABLED_SECTIONS = Object.freeze({
 });
 
 export function seoPagePath(slug) {
-    return `${SEO_PAGE_PATH_PREFIX}/${slug}`;
+    return `/${slug}`;
 }
 
 function siteUrl() {
@@ -132,6 +132,11 @@ export function normalizeSeoPage(input = {}) {
     const base = emptySeoPage();
     const src = input && typeof input === 'object' ? input : {};
     const hero = src.hero && typeof src.hero === 'object' ? src.hero : {};
+    const rawCanonicalUrl = text(src.canonicalUrl ?? src.canonical_url, 2000);
+    const canonicalUrl = rawCanonicalUrl.replace(
+        /^(https?:\/\/(?:www\.)?mtboss\.in)?\/landing\/([^/?#]+)\/?$/i,
+        (_match, origin, oldSlug) => `${origin || ''}/${oldSlug}`
+    );
     const page = {
         ...base,
         id: src.id ?? null,
@@ -146,7 +151,7 @@ export function normalizeSeoPage(input = {}) {
         metaDescription: text(src.metaDescription, 600),
         focusKeyword: text(src.focusKeyword, 200),
         secondaryKeywords: Array.isArray(src.secondaryKeywords) ? src.secondaryKeywords.join(', ') : text(src.secondaryKeywords, 1000),
-    canonicalUrl: text(src.canonicalUrl, 2000) || (src.slug ? `${siteUrl()}/landing/${slugify(src.slug)}` : ''),
+    canonicalUrl: canonicalUrl || (src.slug ? `${siteUrl()}/${slugify(src.slug)}` : ''),
         ogTitle: text(src.ogTitle, 300),
         ogDescription: text(src.ogDescription, 600),
         ogImageUrl: text(src.ogImageUrl, 2000) || DEFAULT_SEO_IMAGE,
@@ -561,7 +566,7 @@ export async function insertSeoPageDraft(client, page, staffId) {
     );
     if (existing.rows[0]) {
         throw httpError(
-            `Slug already exists: "/landing/${data.slug}" is already used by page #${existing.rows[0].id} (${existing.rows[0].status}). Change the URL Slug or edit that existing page.`,
+            `Slug already exists: "/${data.slug}" is already used by page #${existing.rows[0].id} (${existing.rows[0].status}). Change the URL Slug or edit that existing page.`,
             409
         );
     }
@@ -594,7 +599,7 @@ export async function updateSeoPageDraft(client, id, page, staffId) {
     );
     if (existing.rows[0]) {
         throw httpError(
-            `Slug already exists: "/landing/${data.slug}" is already used by page #${existing.rows[0].id} (${existing.rows[0].status}). Change the URL Slug or edit that existing page.`,
+            `Slug already exists: "/${data.slug}" is already used by page #${existing.rows[0].id} (${existing.rows[0].status}). Change the URL Slug or edit that existing page.`,
             409
         );
     }
@@ -749,5 +754,5 @@ export async function reviewSeoPage(client, id, action, admin, body = {}) {
 }
 
 export function seoPagePublicationPaths(slug) {
-    return ['/sitemap.xml', SEO_PAGE_PATH_PREFIX, ...(slug ? [seoPagePath(slug)] : [])];
+    return ['/sitemap.xml', ...(slug ? [seoPagePath(slug)] : [])];
 }

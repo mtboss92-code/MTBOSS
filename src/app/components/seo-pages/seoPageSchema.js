@@ -6,7 +6,7 @@ export function stripTags(html = '') {
 
 /** Minimal client-safe WebPage + Breadcrumb + FAQ graph for MT BOSS landing pages. */
 export function buildAutoSchema(page = {}) {
-  const url = page.canonicalUrl || `${SITE}/landing/${page.slug || ''}`;
+  const url = page.canonicalUrl || `${SITE}/${page.slug || ''}`;
   const name = page.metaTitle || page.hero?.h1 || page.title || 'MT BOSS';
   const graph = [
     {
