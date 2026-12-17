@@ -10,6 +10,11 @@ const PUBLIC_RESULTS = [
   { title: "Professional Services", subtitle: "Architects, engineers and consultants", href: "/Services/professionals", keywords: "professional architect engineer consultant" },
   { title: "Budget Calculator", subtitle: "Estimate construction cost", href: "/calculator", keywords: "calculator estimate budget boq cost" },
   { title: "Shop Now", subtitle: "Browse shop categories", href: "/ShopNow", keywords: "shop material products store" },
+  { title: "All Categories", subtitle: "Browse material categories", href: "/categories", keywords: "categories materials subcategories" },
+  { title: "Featured Products", subtitle: "Shop featured products", href: "/ShopNow/featured", keywords: "featured products" },
+  { title: "Deals of the Week", subtitle: "Shop current offers", href: "/ShopNow/deals", keywords: "deals discounts offers sale" },
+  { title: "New Arrivals", subtitle: "Latest products", href: "/ShopNow/arrivals", keywords: "new arrivals latest products" },
+  { title: "Project Portfolio", subtitle: "Explore completed projects", href: "/FeaturedProjects/ProjectGallery", keywords: "portfolio projects gallery construction" },
   { title: "Become an Agent", subtitle: "Apply as MTBOSS agent", href: "/agent", keywords: "agent apply lead work" },
   { title: "Franchise", subtitle: "Apply for franchise", href: "/franchise", keywords: "franchise partner business" },
   { title: "Careers", subtitle: "Open job roles", href: "/careers", keywords: "career jobs hiring" },
@@ -72,22 +77,22 @@ function serviceSlug(service) {
   return service.slug || normalize(service.label).trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
-export default function GlobalSearch({ user, isDarkMode, onNavigate, inShop = false }) {
+export default function GlobalSearch({ user, isDarkMode, onNavigate }) {
   const router = useRouter();
   const wrapRef = useRef(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [quickServices, setQuickServices] = useState([]);
-
-  const [scope, setScope] = useState(inShop ? "products" : "services");
+  const [directoryItems, setDirectoryItems] = useState([]);
   const [matches, setMatches] = useState({ query: "", items: [] });
   const term = query.trim();
+  const showSuggestions = open && Boolean(term);
   useEffect(() => {
-    if (!open || !term || scope === "services") return;
+    if (!open || !term) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/shop-material-options?q=${encodeURIComponent(term)}&limit=4`, { signal: controller.signal });
+        const res = await fetch(`/api/shop-material-options?q=${encodeURIComponent(term)}&limit=8`, { signal: controller.signal });
         const data = await res.json();
         if (!res.ok || controller.signal.aborted) return;
         const items = (data.data?.products || []).map(product => ({
@@ -98,7 +103,7 @@ export default function GlobalSearch({ user, isDarkMode, onNavigate, inShop = fa
       } catch { /* The catalogue link remains available if suggestions fail. */ }
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [open, scope, term]);
+  }, [open, term]);
 
   const role = user?.role || "guest";
 
@@ -114,6 +119,43 @@ export default function GlobalSearch({ user, isDarkMode, onNavigate, inShop = fa
       .catch(() => {
         servicesRequested.current = false;
       });
+  };
+
+  const directoryRequested = useRef(false);
+  const loadDirectory = () => {
+    loadQuickServices();
+    if (directoryRequested.current) return;
+    directoryRequested.current = true;
+    const sources = [
+      { url: "/api/shop-categories?fields=lite", map: (category) => {
+        if (category.is_active === false || category.shop_visibility === "hidden") return [];
+        const href = `/ShopNow?category=${encodeURIComponent(category.name)}`;
+        const subcategories = Array.isArray(category.subcategories) ? category.subcategories : [];
+        return [{ title: category.name, subtitle: "Category", href, keywords: category.name },
+          ...subcategories.map(sub => {
+            const name = typeof sub === "string" ? sub : sub.name || sub.label;
+            return name ? { title: name, subtitle: category.name, href: `${href}&subcategory=${encodeURIComponent(name)}`, keywords: `subcategory ${category.name}` } : null;
+          }).filter(Boolean)];
+      } },
+      { url: "/api/primary-services", map: (service) => service.slug ? [{
+        title: service.title || service.name, subtitle: "Construction service",
+        href: `/Services/all/${encodeURIComponent(service.slug)}`, keywords: service.description || "",
+      }] : [] },
+      { url: "/api/professional-services", map: (professional) => [{
+        title: professional.name, subtitle: professional.title || "Professional",
+        href: `/Services/professionals/${encodeURIComponent(professional.id)}`,
+        keywords: `${professional.category || ""} ${professional.city || ""}`,
+      }] },
+    ];
+    Promise.allSettled(sources.map(async source => {
+      const response = await fetch(source.url);
+      if (!response.ok) throw new Error("Directory unavailable");
+      const data = await response.json();
+      return Array.isArray(data.data) ? data.data.flatMap(source.map).filter(item => item.title) : [];
+    })).then(outcomes => {
+      setDirectoryItems(outcomes.flatMap(outcome => outcome.status === "fulfilled" ? outcome.value : []));
+      if (outcomes.some(outcome => outcome.status === "rejected")) directoryRequested.current = false;
+    });
   };
 
   useEffect(() => {
@@ -134,15 +176,15 @@ export default function GlobalSearch({ user, isDarkMode, onNavigate, inShop = fa
 
     const roleItems = ROLE_RESULTS[role] || [];
     const userItems = role === "guest" ? [] : ROLE_RESULTS.user;
-    const publicItems = [...PUBLIC_RESULTS, ...serviceResults];
+    const publicItems = [...PUBLIC_RESULTS, ...serviceResults, ...directoryItems];
 
     if (role === "user" || role === "guest") return [...publicItems, ...userItems];
     return [...roleItems, ...publicItems];
-  }, [quickServices, role]);
+  }, [quickServices, directoryItems, role]);
 
   const siteResults = useMemo(() => {
     const q = normalize(query).trim();
-    if (!q) return searchItems.slice(0, 6);
+    if (!q) return [];
 
     return searchItems
       .map((item) => {
@@ -156,11 +198,9 @@ export default function GlobalSearch({ user, isDarkMode, onNavigate, inShop = fa
       .slice(0, 8);
   }, [query, searchItems]);
 
-  const catalogue = term ? { title: `Search products for "${term}"`, subtitle: "Shop", href: `/ShopNow?q=${encodeURIComponent(term)}` } :
-    { title: "Browse products", subtitle: "Shop", href: "/ShopNow" };
+  const catalogue = term ? { title: `Search all products for "${term}"`, subtitle: "Shop", href: `/ShopNow?q=${encodeURIComponent(term)}` } : null;
   const products = matches.query === term ? matches.items : [];
-  const results = scope === "services" ? siteResults : scope === "products" ? [...products, catalogue] :
-    [...products, ...siteResults.slice(0, 5), catalogue];
+  const results = term ? [...products, ...siteResults, catalogue].filter(Boolean) : [];
 
   function goTo(item) {
     setQuery("");
@@ -183,24 +223,24 @@ export default function GlobalSearch({ user, isDarkMode, onNavigate, inShop = fa
           onChange={(event) => {
             setQuery(event.target.value);
             setOpen(true);
-            loadQuickServices();
+            loadDirectory();
           }}
           onFocus={() => {
             setOpen(true);
-            loadQuickServices();
+            loadDirectory();
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && results[0]) goTo(scope === "products" ? catalogue : results[0]);
+            if (event.key === "Enter" && results[0]) goTo(results[0]);
             if (event.key === "Escape") setOpen(false);
           }}
           aria-label="Search MTBOSS"
-          placeholder={scope === "products" ? "Search products..." : scope === "services" ? "Search services..." : "Search products and services..."}
+          placeholder="Search products, services, categories..."
           className="min-w-0 w-full bg-transparent outline-none text-sm placeholder:text-zinc-400"
         />
       </div>
 
-      {open && (
-        <div className={`absolute left-0 right-0 top-full mt-2 rounded-md border shadow-xl z-[140] overflow-hidden ${
+      {showSuggestions && (
+        <div className={`absolute left-0 right-0 top-full mt-2 rounded-md border shadow-xl z-[140] max-h-[65vh] overflow-y-auto ${
           isDarkMode ? "bg-zinc-950 border-zinc-800" : "bg-white border-gray-100"
         }`}>
           {results.length > 0 ? (
@@ -209,7 +249,7 @@ export default function GlobalSearch({ user, isDarkMode, onNavigate, inShop = fa
                 key={`${item.href}-${item.title}`}
                 type="button"
                 onClick={() => goTo(item)}
-                className={`global-search-result w-full text-left px-4 py-3 border-b last:border-b-0 transition-colors ${
+                className={`no-global-btn global-search-result w-full text-left px-4 py-3 border-b last:border-b-0 transition-colors ${
                   isDarkMode ? "border-zinc-900 hover:bg-zinc-900" : "border-gray-100 hover:bg-gray-50"
                 }`}
               >

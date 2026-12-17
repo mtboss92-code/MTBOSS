@@ -182,7 +182,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             <Link href="/ShopNow" className={styles.siteShop}><ShoppingCart size={17}/> {t("shopNow")}</Link>
           </div>
           <div className={styles.siteSearch}><GlobalSearch user={user} isDarkMode={isDarkMode} /></div>
-          <button type="button" className={styles.siteTheme} onClick={toggleTheme} aria-label="Toggle theme">
+          <button type="button" className={`${styles.siteTheme} no-global-btn`} onClick={toggleTheme} aria-label="Toggle theme">
             {isDarkMode ? <Sun size={18}/> : <Moon size={18}/>}
           </button>
           {user ? (
@@ -223,7 +223,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             <div className={styles.mobileMenuSearch}>
               <GlobalSearch user={user} isDarkMode={isDarkMode} />
             </div>
-            <button type="button" role="menuitem" className={styles.mobileThemeItem} onClick={() => { toggleTheme(); close(); }}>
+            <button type="button" role="menuitem" className={`${styles.mobileThemeItem} ${styles.themeWhite} no-global-btn`} onClick={() => { toggleTheme(); close(); }}>
               {isDarkMode ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />} {isDarkMode ? "Light mode" : "Dark mode"}
             </button>
             {publicLinks.map(([href, label]) => <Link key={href} href={href} role="menuitem" onClick={close}>{label}</Link>)}
@@ -294,7 +294,7 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
             <Link href={dashboard} onClick={close}>Dashboard</Link>
             <button type="button" onClick={() => { close(); void handleLogout(); }}>Logout</button>
           </> : <Link href="/login" onClick={close}><UserRound size={17}/> {t("signIn")}</Link>}
-          <button type="button" onClick={() => { toggleTheme(); close(); }}>{isDarkMode ? <Sun size={17}/> : <Moon size={17}/>} {isDarkMode ? "Light mode" : "Dark mode"}</button>
+          <button type="button" className={`${styles.themeWhite} no-global-btn`} onClick={() => { toggleTheme(); close(); }}>{isDarkMode ? <Sun size={17}/> : <Moon size={17}/>} {isDarkMode ? "Light mode" : "Dark mode"}</button>
         </div>
       </div>
     </nav>

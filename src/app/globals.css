@@ -186,17 +186,27 @@ button[aria-disabled="true"],
 }
 
 .global-search-result {
-  background: #111 !important;
+  background: #fff !important;
   background-image: none !important;
-  color: #fff !important;
+  color: #18181b !important;
   transform: none !important;
   box-shadow: none !important;
 }
 
 .global-search-result:hover {
-  background: var(--brand-blue) !important;
-  color: #111 !important;
+  background: #eff6ff !important;
+  color: #18181b !important;
   transform: none !important;
+}
+
+.dark-mode .global-search-result {
+  background: #09090b !important;
+  color: #fafafa !important;
+}
+
+.dark-mode .global-search-result:hover {
+  background: #27272a !important;
+  color: #fff !important;
 }
 
 .global-search-result > div,
@@ -205,7 +215,11 @@ button[aria-disabled="true"],
 }
 
 .global-search-result:hover > div:last-child {
-  color: #3f3f46 !important;
+  color: #52525b !important;
+}
+
+.dark-mode .global-search-result:hover > div:last-child {
+  color: #a1a1aa !important;
 }
 
 .site-navbar .nav-control {
