@@ -268,7 +268,6 @@ export default function Navbar({ isDarkMode, toggleTheme }) {
           {panel === "shop-mobile-menu" ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
         </button>
         <div id="shop-mobile-menu" className={`${styles.shopMobileMenu} ${["shop-mobile-menu", "mobile-language"].includes(panel) ? styles.mobileMenuOpen : ""}`} aria-hidden={!(["shop-mobile-menu", "mobile-language"].includes(panel))}>
-          <div className={styles.mobileMenuSearch}><GlobalSearch inShop user={user} isDarkMode={isDarkMode} /></div>
           <button type="button" className={styles.shopMobileLocation} onClick={() => setShopLocationOpen(value => !value)}>
             <MapPin size={17} aria-hidden="true" /> {selectedCity || t("selectLocation")} <ChevronDown size={14} aria-hidden="true" />
           </button>

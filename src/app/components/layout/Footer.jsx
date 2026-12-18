@@ -95,10 +95,10 @@ export default function Footer() {
 
   return (
     <footer className={`transition-colors duration-500 border-t ${isDark ? "bg-black border-zinc-900" : "bg-white border-zinc-100"}`}>
-      <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16 py-16">
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-12">
+      <div className="max-w-7xl mx-auto px-4 py-8 sm:px-10 sm:py-12 lg:px-16 lg:py-16">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:gap-8 xl:grid-cols-6">
 
-          <div className="space-y-6">
+          <div className="col-span-2 space-y-3 sm:space-y-5 xl:col-span-1">
             <div className="flex items-center gap-3">
               <span className={`text-xl font-black tracking-wider uppercase ${isDark ? "text-white" : "text-zinc-900"}`}>
                 MTBOSS
@@ -109,7 +109,7 @@ export default function Footer() {
               Leading the industry in premium commercial, hotel, residential, and industrial construction across India with precision and excellence.
             </p>
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-2 pt-1 sm:gap-3 sm:pt-2">
               {socialLinks.map((s) => (
                 <a
                   key={s.label}
@@ -129,10 +129,10 @@ export default function Footer() {
           </div>
 
           <div>
-            <h3 className={`text-xs font-black uppercase tracking-[0.2em] mb-6 ${isDark ? "text-white" : "text-zinc-900"}`}>
+            <h3 className={`text-[11px] font-black uppercase tracking-[0.16em] mb-3 sm:mb-5 ${isDark ? "text-white" : "text-zinc-900"}`}>
               Navigation
             </h3>
-            <ul className="space-y-3.5">
+            <ul className="space-y-2 sm:space-y-3">
               {quickLinks.map((link) => (
                 <li key={link.label}>
                   {link.isReviewAction ? (
@@ -158,7 +158,7 @@ export default function Footer() {
                   )}
                 </li>
               ))}
-              <li className={`text-sm font-medium ${isDark ? "text-zinc-400" : "text-zinc-600"}`}>
+              <li className={`col-span-2 text-sm font-medium sm:col-span-1 ${isDark ? "text-zinc-400" : "text-zinc-600"}`}>
                 <details>
                   <summary className="cursor-pointer hover:text-[var(--brand-blue)]">Property</summary>
                   <ul className="mt-2 space-y-2 pl-4">
@@ -182,7 +182,7 @@ export default function Footer() {
             <h3 className={`text-xs font-black uppercase tracking-[0.2em] mb-6 ${isDark ? "text-white" : "text-zinc-900"}`}>
               Solutions
             </h3>
-            <ul className="space-y-4">
+            <ul className="space-y-2 sm:space-y-3">
               {serviceLinks.map((link) => (
                 <li key={link.label}>
                   <a
@@ -201,7 +201,7 @@ export default function Footer() {
             <h3 className={`text-xs font-black uppercase tracking-[0.2em] mb-6 ${isDark ? "text-white" : "text-zinc-900"}`}>
               Legal
             </h3>
-            <ul className="space-y-3.5">
+            <ul className="space-y-2 sm:space-y-3">
               {legalLinks.map((link) => (
                 <li key={link.href}>
                   <a
@@ -219,7 +219,7 @@ export default function Footer() {
             <h3 className={`text-xs font-black uppercase tracking-[0.2em] mb-6 ${isDark ? "text-white" : "text-zinc-900"}`}>
               Partner With Us
             </h3>
-            <ul className="space-y-3.5">
+            <ul className="space-y-2 sm:space-y-3">
               {partnerLinks.map((link) => (
                 <li key={link.href}>
                   <a
@@ -233,11 +233,11 @@ export default function Footer() {
             </ul>
           </div>
 
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <h3 className={`text-xs font-black uppercase tracking-[0.2em] mb-6 ${isDark ? "text-white" : "text-zinc-900"}`}>
               Office
             </h3>
-            <div className="space-y-5">
+            <div className="space-y-3 sm:space-y-4">
               <div className="flex items-start gap-4">
                 <div className="w-1 h-10 rounded-full shrink-0" style={{ backgroundColor: themeYellow }} />
                 <p className={`text-sm font-medium leading-relaxed ${isDark ? "text-zinc-400" : "text-zinc-600"}`}>
@@ -264,7 +264,7 @@ export default function Footer() {
       </div>
 
       <div className={`py-6 px-6 border-t ${isDark ? "border-zinc-900 bg-zinc-950" : "border-zinc-100 bg-zinc-50"}`}>
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
+        <div className="max-w-7xl mx-auto flex flex-row flex-wrap items-center justify-between gap-2 text-center md:text-left">
           <p className={`text-[10px] font-black uppercase tracking-widest ${isDark ? "text-zinc-500" : "text-zinc-400"}`}>
             (c) {new Date().getFullYear()} MTBOSS - built with precision
           </p>

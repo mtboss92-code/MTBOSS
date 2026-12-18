@@ -1044,8 +1044,8 @@
     }
     .bar {
         padding: 6px 10px;
-        grid-template-columns: minmax(0, 1fr) auto auto auto;
-        grid-template-areas: "logo wallet cart shopmenu";
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        grid-template-areas: "logo search cart shopmenu";
         gap: 6px 8px;
         max-width: 100%;
     }
@@ -1061,7 +1061,6 @@
     .bar .cart {
         grid-area: cart
     }
-    .bar .shopWallet { grid-area: wallet; }
     .bar .location {
         grid-area: location
     }
@@ -1113,16 +1112,17 @@
         padding: 6px 5px;
         font-size: 11px
     }
-    .bar :is(.shopLocation, .shopSearch, .shopAccount, .shopLanguage, .shopOrders) {
+    .bar :is(.shopLocation, .shopAccount, .shopLanguage) {
         display: none
     }
-    .bar .shopWallet {
-        display:grid !important;
-        grid-area:wallet;
-        width:40px;
-        min-width:40px;
-        height:40px;
-        min-height:40px;
+    .bar .shopSearch {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+    .bar > .shopOrders,
+    .bar > .shopWallet {
+        display: none !important;
     }
     .bar .shopCart {
         display: inline-flex;

@@ -195,9 +195,7 @@ export default function MobileStorefront({
       || resolvedMainCategories[0] || null;
   }, [resolvedMainCategories, categories, activeCategoryId]);
 
-  const displayedHomeCategories = useMemo(() => {
-    return showAllCategories ? resolvedMainCategories : resolvedMainCategories.slice(0, 8);
-  }, [resolvedMainCategories, showAllCategories]);
+  const displayedHomeCategories = resolvedMainCategories;
 
   useEffect(() => {
     if (mobileView === "listing") {
@@ -283,7 +281,7 @@ export default function MobileStorefront({
     filters: mobileCatalogueFilters,
   });
 
-  const { deals: mobileDeals, arrivals: mobileArrivals } = useShopSections(
+  const { deals: mobileDeals, featured: mobileFeatured, arrivals: mobileArrivals } = useShopSections(
     categories,
     mobileView === "home" && !debouncedMobileSearch,
   );
@@ -291,9 +289,12 @@ export default function MobileStorefront({
   // Products belonging to the active category / search (server-paginated)
   const categoryProducts = mobilePagedProducts;
   const searchResults = debouncedMobileSearch ? mobilePagedProducts : [];
-  const homeFeedProducts = catalog.length
-    ? catalog
-    : [...mobileDeals, ...mobileArrivals];
+  const { products: homeFeedProducts } = useShopCatalogue({
+    categories,
+    enabled: mobileView === "home" && !debouncedMobileSearch,
+    pageSize: 4,
+    filters: { sort: "featured" },
+  });
 
   useEffect(() => {
     const node = mobileLoadMoreRef.current;
@@ -435,21 +436,7 @@ export default function MobileStorefront({
                       <span className="mobile-section-kicker">EXPLORE MATERIALS</span>
                       <h2 className="mobile-section-heading">Shop by Category</h2>
                     </div>
-                    {resolvedMainCategories.length > 8 ? (
-                      <button
-                        type="button"
-                        className="mobile-category-header-view-all"
-                        onClick={() => setShowAllCategories(!showAllCategories)}
-                      >
-                        {showAllCategories ? (
-                          <>View less <ChevronUp size={14} /></>
-                        ) : (
-                          <>View all ({resolvedMainCategories.length}) <ChevronRight size={14} /></>
-                        )}
-                      </button>
-                    ) : (
-                      <span className="mobile-section-tag">8 Departments</span>
-                    )}
+                    <span className="mobile-section-tag">{resolvedMainCategories.length} Departments</span>
                   </div>
 
                   {loading ? (
@@ -502,41 +489,26 @@ export default function MobileStorefront({
                         })}
                       </div>
 
-                      {resolvedMainCategories.length > 8 && (
-                        <div className="mobile-category-view-all-wrap">
-                          <button
-                            type="button"
-                            className="mobile-category-view-all-btn"
-                            onClick={() => setShowAllCategories(!showAllCategories)}
-                          >
-                            {showAllCategories ? (
-                              <>
-                                View less <ChevronUp size={15} />
-                              </>
-                            ) : (
-                              <>
-                                View more <ChevronDown size={15} />
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      )}
                     </>
                   )}
                 </section>
 
-                {/* Popular Quick-Order Materials */}
-                <section className="mobile-quick-picks-section">
+                {[
+                  { key: "featured", title: "Featured Products", products: mobileFeatured },
+                  { key: "deals", title: "Deals on Materials", products: mobileDeals },
+                  { key: "arrivals", title: "New Arrivals", products: mobileArrivals },
+                ].map((section) => (
+                <section key={section.key} className="mobile-quick-picks-section">
                   <div className="mobile-section-title-row">
                     <div>
                       <span className="mobile-section-kicker">POPULAR ON SITES</span>
-                      <h2 className="mobile-section-heading">Trending Materials</h2>
+                      <h2 className="mobile-section-heading">{section.title}</h2>
                     </div>
-                    <span className="text-xs text-[#E4572E] font-bold">Fastest Dispatch</span>
+                    <Link href={`/ShopNow/collections/${section.key}`} className="text-xs text-[#E4572E] font-bold">View more</Link>
                   </div>
 
                   <div className="mobile-product-feed">
-                    {homeFeedProducts.slice(0, 5).map((product, index) => {
+                    {section.products.slice(0, 4).map((product, index) => {
                       const cartProduct = Number(product.variant_count) === 1 && product.default_variant ? applyVariantToProduct(product, product.default_variant) : product;
                       const cartItem = cart.find((item) => getCartLineKey(item.product) === getCartLineKey(cartProduct));
                       const quantity = cartItem?.quantity || 0;
@@ -564,6 +536,7 @@ export default function MobileStorefront({
                     })}
                   </div>
                 </section>
+                ))}
 
                 {/* Quick Home Services (At Your Doorstep) */}
                 <Suspense fallback={<div className="mobile-product-skeleton" style={{ margin: '12px 16px', minHeight: 160 }} aria-hidden="true" />}>
