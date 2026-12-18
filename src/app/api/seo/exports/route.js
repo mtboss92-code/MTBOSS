@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireSeoStaff } from '@/lib/seo-auth';
+import { seoPageVisibility, seoRecordVisibility } from '@/lib/seo-page-access';
 import { BLOG_COLUMNS, SEO_COLUMNS } from '@/lib/content-import';
 import { writeWorkbook } from '@/lib/spreadsheet';
 import { ensureBlogSchema } from '@/lib/blog-schema';
@@ -67,8 +68,10 @@ export async function GET(req) {
       }));
       return csvResponse(records, 'mtboss-blogs.csv');
     }
+    if (!staff.permissions.includes('seo.page.view')) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    const scope = seoPageVisibility(staff, range.values, searchParams.get('createdBy'));
     const result = await pool.query(
-      `SELECT p.title, p.slug, p.canonical_url, p.external_id FROM seo_landing_pages p WHERE p.deleted_at IS NULL${whereDates} ORDER BY p.created_at DESC, p.id DESC`,
+      `SELECT p.title, p.slug, p.canonical_url, p.external_id FROM seo_landing_pages p WHERE ${scope}${whereDates} ORDER BY p.created_at DESC, p.id DESC`,
       range.values,
     );
     const records = result.rows.map((row) => {
@@ -100,7 +103,11 @@ export async function GET(req) {
     const permission = { PAGE: 'seo.page.view', BLOG: 'seo.blog.view', PRODUCT: 'seo.product.view', SERVICE: 'seo.service.view' }[item];
     return staff.permissions.includes('seo.export') || staff.permissions.includes(permission);
   });
-  const rows = allowed.length ? await pool.query('SELECT * FROM seo_records WHERE entity_type = ANY($1::text[]) ORDER BY updated_at DESC LIMIT 1000', [allowed]) : { rows: [] };
+  const params = [allowed];
+  const scope = seoRecordVisibility(staff, params);
+  const rows = allowed.length ? await pool.query(
+    `SELECT r.* FROM seo_records r WHERE r.entity_type = ANY($1::text[]) AND ${scope} ORDER BY r.updated_at DESC LIMIT 1000`, params
+  ) : { rows: [] };
   const records = rows.rows.map((row) => {
     const fields = row.live_fields || {};
     return {

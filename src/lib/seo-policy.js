@@ -1,6 +1,7 @@
 export const SEO_PERMISSIONS = Object.freeze([
   'seo.dashboard.view',
   'seo.page.view',
+  'seo.page.view_all',
   'seo.page.edit',
   'seo.page.create',
   'seo.page.import',
@@ -29,6 +30,7 @@ export const SEO_PERMISSIONS = Object.freeze([
 
 export const CONTENT_PERMISSIONS = Object.freeze({
   SEO_PAGE_VIEW: 'seo.page.view',
+  SEO_PAGE_VIEW_ALL: 'seo.page.view_all',
   SEO_PAGE_EDIT: 'seo.page.edit',
   SEO_PAGE_CREATE: 'seo.page.create',
   SEO_PAGE_IMPORT: 'seo.page.import',
@@ -87,6 +89,15 @@ export function sanitizePermissions(input) {
 
 export function hasSeoPermission(user, permission) {
   return Array.isArray(user?.permissions) && user.permissions.includes(permission);
+}
+
+export function canViewAllSeoPages(staff) {
+  return hasSeoPermission(staff, CONTENT_PERMISSIONS.SEO_PAGE_VIEW)
+    && hasSeoPermission(staff, CONTENT_PERMISSIONS.SEO_PAGE_VIEW_ALL);
+}
+
+export function ownsSeoPage(staff, creatorId) {
+  return !!staff?.id && creatorId != null && String(staff.id) === String(creatorId);
 }
 
 export function entityPermission(entityType, operation = 'view') {

@@ -12,6 +12,7 @@ export default function SeoPageStandalonePreview() {
   const [page, setPage] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [canEdit, setCanEdit] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -23,7 +24,11 @@ export default function SeoPageStandalonePreview() {
       try {
         const previewKey = new URLSearchParams(window.location.search).get('preview');
         if (previewKey && /^[a-z0-9-]+$/i.test(previewKey)) {
-          const storageKey = `mtboss-seo-preview-${previewKey}`;
+          const session = await fetch('/api/seo/auth/session', { signal: controller.signal, cache: 'no-store' });
+          const { user } = await readJson(session);
+          if (!session.ok || !user?.id) throw new Error('Sign in to view this draft.');
+          if (controller.signal.aborted) return;
+          const storageKey = `mtboss-seo-preview-${user.id}-${previewKey}`;
           const draft = localStorage.getItem(storageKey);
           if (draft) {
             localStorage.removeItem(storageKey);
@@ -35,6 +40,7 @@ export default function SeoPageStandalonePreview() {
         const response = await fetch(`/api/seo/pages/${encodeURIComponent(id)}`, { signal: controller.signal });
         const json = await readJson(response);
         if (!response.ok || json.success === false) throw new Error(json.error || 'Could not load this SEO page.');
+        setCanEdit(json.canEdit === true);
         setPage(normalizePage(json.data));
       } catch (loadError) {
         if (loadError.name !== 'AbortError') setError(loadError.message || 'Could not load this SEO page.');
@@ -61,7 +67,7 @@ export default function SeoPageStandalonePreview() {
       </div>
       <div className="preview-actions">
         <span className={`preview-status ${statusTone}`}>{statusLabel}</span>
-        <Link className="preview-button secondary" href={`/seo/pages/${id}`}>Edit page</Link>
+        {canEdit && <Link className="preview-button secondary" href={`/seo/pages/${id}`}>Edit page</Link>}
         <button className="preview-button" type="button" onClick={() => window.close()}>Close tab</button>
       </div>
     </header>

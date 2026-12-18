@@ -17,7 +17,7 @@ function dateOffset(days) {
   return inputDate(date);
 }
 
-export default function ExportContentModal({ type, onClose }) {
+export default function ExportContentModal({ type, createdBy, onClose }) {
   const label = type === 'blog' ? 'Blogs' : 'SEO Pages';
   const [fromDate, setFromDate] = useState(() => dateOffset(7));
   const [toDate, setToDate] = useState(() => dateOffset(0));
@@ -47,6 +47,7 @@ export default function ExportContentModal({ type, onClose }) {
     }
     const params = new URLSearchParams({ type, format: 'csv' });
     if (type === 'seo') params.set('entity', 'PAGE');
+    if (type === 'seo' && createdBy) params.set('createdBy', createdBy);
     if (fromDate) params.set('fromDate', fromDate);
     if (toDate) params.set('toDate', toDate);
     const anchor = document.createElement('a');

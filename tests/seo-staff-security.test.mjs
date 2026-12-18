@@ -1,9 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DEFAULT_SEO_PERMISSIONS, SEO_PERMISSIONS, sanitizePermissions, sanitizeSeoFields } from '../src/lib/seo-policy.js';
+import { DEFAULT_SEO_PERMISSIONS, SEO_PERMISSIONS, canViewAllSeoPages, ownsSeoPage, sanitizePermissions, sanitizeSeoFields } from '../src/lib/seo-policy.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('all-account page viewing is opt-in, requires page access and never transfers ownership', () => {
+  const staff = { id: '13', permissions: DEFAULT_SEO_PERMISSIONS };
+  assert.equal(canViewAllSeoPages(staff), false);
+  staff.permissions = sanitizePermissions(['seo.page.view_all', 'seo.export', 'seo_staff.manage']);
+  assert.equal(canViewAllSeoPages(staff), false);
+  staff.permissions = sanitizePermissions([...staff.permissions, 'seo.page.view']);
+  assert.equal(canViewAllSeoPages(staff), true);
+  assert.equal(ownsSeoPage(staff, 13), true);
+  assert.equal(ownsSeoPage(staff, '14'), false);
+  assert.equal(ownsSeoPage(staff, null), false);
+  staff.permissions = sanitizePermissions(['seo.page.view', 'seo.page.edit', 'seo.publish']);
+  assert.equal(canViewAllSeoPages(staff), false);
+});
 
 test('default SEO staff permissions include publishing but exclude administration', () => {
   assert.equal(DEFAULT_SEO_PERMISSIONS.includes('seo.publish'), true);

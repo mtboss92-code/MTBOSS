@@ -34,7 +34,7 @@ test('validateSeoPage requires title and sanitizes HTML', () => {
   assert.equal(valid.errors.length, 0);
   assert.match(valid.data.contentSections[0].html, /Hello/);
   assert.doesNotMatch(valid.data.contentSections[0].html, /script/i);
-  assert.equal(seoPagePath('waterproofing-in-moradabad'), '/landing/waterproofing-in-moradabad');
+  assert.equal(seoPagePath('waterproofing-in-moradabad'), '/waterproofing-in-moradabad');
 });
 
 test('pasted SEO page text maps metadata, content and FAQs', () => {

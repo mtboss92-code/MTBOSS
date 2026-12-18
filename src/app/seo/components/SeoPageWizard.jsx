@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { SeoStaffContext } from './SeoStaffContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Braces, ChevronLeft, ChevronRight, Eye, FileSearch, FileText, Image as ImageIcon, Link2, RotateCcw, Save, Send, Trash2, Wrench } from 'lucide-react';
@@ -19,7 +20,7 @@ const TABS = [
 ];
 const TAB_ICONS = [FileSearch, ImageIcon, FileText, Wrench, Link2, Braces];
 
-const DRAFT_KEY = (id) => `mtboss-seo-page-draft-${id || 'new'}`;
+const draftKey = (staffId, id) => `mtboss-seo-page-draft-${staffId}-${id || 'new'}`;
 
 async function uploadSeoImage(file) {
   const form = new FormData();
@@ -37,10 +38,6 @@ function readDraftFlag(key) {
   try { return Boolean(typeof window !== 'undefined' && localStorage.getItem(key)); } catch { return false; }
 }
 
-function subscribeDraft(_onStoreChange) {
-  return () => {};
-}
-
 function CharCount({ value, max, softMin, softMax }) {
   const len = String(value || '').length;
   const warn = (softMin && len && len < softMin) || (softMax && len > softMax);
@@ -49,8 +46,7 @@ function CharCount({ value, max, softMin, softMax }) {
 
 export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   const router = useRouter();
-  const draftStorageKey = DRAFT_KEY(pageId || 'new');
-  const hasLocalDraft = useSyncExternalStore(subscribeDraft, () => readDraftFlag(draftStorageKey), () => false);
+  const staff = useContext(SeoStaffContext);
   const [tab, setTab] = useState(0);
   const [page, setPage] = useState(() => normalizePage(initialMapped || emptyPage()));
   const [message, setMessage] = useState('');
@@ -65,6 +61,9 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     return schemaToText(n.schemaJson || n.schema);
   });
   const currentId = pageId || page.id || null;
+  const draftStorageKey = draftKey(staff?.id, currentId);
+  const ready = !!staff && (!pageId || String(page.id) === String(pageId));
+  const hasLocalDraft = useMemo(() => ready && readDraftFlag(draftStorageKey), [draftStorageKey, ready]);
   const draftBanner = hasLocalDraft && !draftDismissed && !initialMapped;
 
   const setField = (key, value) => setPage((prev) => {
@@ -76,27 +75,32 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   const setHero = (key, value) => setPage((prev) => ({ ...prev, hero: { ...prev.hero, [key]: value } }));
 
   useEffect(() => {
-    if (initialMapped || !pageId) return undefined;
+    if (!staff?.id || initialMapped || !pageId) return undefined;
     let cancelled = false;
     (async () => {
       const response = await fetch(`/api/seo/pages/${pageId}`);
       const json = await readJson(response);
       if (cancelled) return;
       if (response.ok) {
+        if (!json.canEdit) {
+          router.replace(`/seo-page-preview/${encodeURIComponent(pageId)}`);
+          return;
+        }
         const loaded = normalizePage(json.data);
         setPage(loaded);
         setSchemaText(schemaToText(loaded.schemaJson || loaded.schema));
       } else setMessage(json.error || 'Could not load the page.');
-    })();
+    })().catch(() => { if (!cancelled) setMessage('Could not load the page.'); });
     return () => { cancelled = true; };
-  }, [pageId, initialMapped]);
+  }, [pageId, initialMapped, router, staff?.id]);
 
   useEffect(() => {
+    if (!ready || draftBanner) return;
     const timer = setTimeout(() => {
-      try { localStorage.setItem(DRAFT_KEY(currentId || 'new'), JSON.stringify(page)); } catch { /* ignore */ }
+      try { localStorage.setItem(draftStorageKey, JSON.stringify(page)); } catch { /* ignore */ }
     }, 500);
     return () => clearTimeout(timer);
-  }, [page, currentId]);
+  }, [page, draftStorageKey, ready, draftBanner]);
 
   useEffect(() => {
     if (tab !== 3) return;
@@ -125,7 +129,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
 
   const restoreDraft = () => {
     try {
-      const raw = localStorage.getItem(DRAFT_KEY(currentId || 'new'));
+      const raw = localStorage.getItem(draftStorageKey);
       if (!raw) return;
       const loaded = normalizePage(JSON.parse(raw));
       setPage(loaded);
@@ -136,7 +140,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   };
 
   const discardDraft = () => {
-    localStorage.removeItem(DRAFT_KEY(currentId || 'new'));
+    localStorage.removeItem(draftStorageKey);
     setDraftDismissed(true);
     setMessage('Local draft discarded.');
   };
@@ -144,10 +148,11 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   function openPreviewInNewTab() {
     const previewKey = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
-      localStorage.setItem(`mtboss-seo-preview-${previewKey}`, JSON.stringify(normalizePage({ ...page, schemaJson: schemaText })));
+      const storageKey = `mtboss-seo-preview-${staff.id}-${previewKey}`;
+      localStorage.setItem(storageKey, JSON.stringify(normalizePage({ ...page, schemaJson: schemaText })));
       const opened = window.open(`/seo-page-preview/draft?preview=${encodeURIComponent(previewKey)}`, '_blank');
       if (!opened) {
-        localStorage.removeItem(`mtboss-seo-preview-${previewKey}`);
+        localStorage.removeItem(storageKey);
         setMessage('Preview could not open. Allow pop-ups for this site and try again.');
       } else opened.opener = null;
     } catch {
@@ -171,7 +176,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
       return null;
     }
     if (!currentId && json.data?.id) {
-      localStorage.removeItem(DRAFT_KEY('new'));
+      localStorage.removeItem(draftStorageKey);
       router.replace(`/seo/pages/${json.data.id}`);
     }
     setPage((prev) => ({ ...prev, id: json.data?.id || prev.id, status: json.data?.status || 'DRAFT', slug: json.data?.slug || prev.slug }));
@@ -190,7 +195,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     setSaving(false);
     setMessage(response.ok ? 'Page published successfully.' : (json.errors?.length ? json.errors.join(' ') : (json.error || 'Could not publish page.')));
     if (response.ok) {
-      localStorage.removeItem(DRAFT_KEY(id));
+      localStorage.removeItem(draftKey(staff.id, id));
       router.replace('/seo/pages');
     }
   }
@@ -203,7 +208,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     const json = await readJson(response);
     setSaving(false);
     if (!response.ok) return setMessage(json.error || 'Could not delete page.');
-    localStorage.removeItem(DRAFT_KEY(currentId));
+    localStorage.removeItem(draftStorageKey);
     router.replace('/seo/pages');
   }
 
@@ -212,6 +217,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     return (services || []).filter((item) => !term || `${item.label || item.title || ''} ${item.slug || ''}`.toLowerCase().includes(term));
   }, [services, serviceSearch]);
 
+  if (!ready) return <div role="status">{message || 'Loading SEO page…'}</div>;
   const pathPreview = `/${page.slug || '[slug]'}`;
   const [statusLabel, statusTone] = statusMeta(page.status);
 

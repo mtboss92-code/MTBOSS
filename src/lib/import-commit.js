@@ -1,4 +1,5 @@
 import { validateImportRecord } from './content-import.js';
+import { ownedSeoRecord } from './seo-page-access.js';
 import { insertBlogDraft, saveBlogVersion, updateBlogDraft } from './blog-records.js';
 
 function httpError(message, status = 400) {
@@ -38,10 +39,11 @@ async function seoFields(data) {
 async function writeSeoDraft(client, data, actorId) {
   if (!data.matchedEntityId) throw httpError('The SEO row is not matched to an existing record.');
   const existing = await client.query(
-    'SELECT id FROM seo_records WHERE entity_type = $1 AND entity_id = $2 FOR UPDATE',
-    [data.entityType, String(data.matchedEntityId)]
+    `SELECT r.id FROM seo_records r WHERE r.entity_type = $1 AND r.entity_id = $2 AND ${ownedSeoRecord('$3')} FOR UPDATE`,
+    [data.entityType, String(data.matchedEntityId), actorId]
   );
   let recordId = existing.rows[0]?.id;
+  if (!recordId && data.entityType === 'PAGE') throw httpError('SEO page not found.', 404);
   if (!recordId) {
     const inserted = await client.query(
       `INSERT INTO seo_records (entity_type, entity_id, live_fields, page_path, created_by, updated_by)
@@ -200,10 +202,12 @@ export async function submitContentImport(client, { importId, actorId }) {
       [importId, actorId]
     );
     const changes = await client.query(
-      `UPDATE seo_changes SET status = 'PUBLISHED', published_at = NOW(), updated_at = NOW()
-        WHERE created_by = $1 AND status IN ('DRAFT', 'REJECTED')
-          AND id::text IN (SELECT target_entity_id FROM content_import_rows WHERE import_id = $2 AND target_kind = 'seo-change')
-        RETURNING id`,
+      `UPDATE seo_changes c SET status = 'PUBLISHED', published_at = NOW(), updated_at = NOW()
+         FROM seo_records r
+        WHERE r.id = c.seo_record_id AND c.created_by = $1 AND c.status IN ('DRAFT', 'REJECTED')
+          AND ${ownedSeoRecord('$1')}
+          AND c.id::text IN (SELECT target_entity_id FROM content_import_rows WHERE import_id = $2 AND target_kind = 'seo-change')
+        RETURNING c.id`,
       [actorId, importId]
     );
     const keywords = await client.query(

@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
 import { insertSeoPageDraft, listSeoPages } from '@/lib/seo-landing-page';
+import { ownsSeoPage } from '@/lib/seo-policy';
 
 export async function GET(req) {
   try {
     const staff = await requireSeoStaff(req, 'seo.page.view');
     if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     const { searchParams } = new URL(req.url);
-    const result = await listSeoPages(pool, {
+    const result = await listSeoPages(pool, staff, {
       search: searchParams.get('search') || '',
       status: searchParams.get('status') || '',
       createdBy: searchParams.get('createdBy') || '',
@@ -17,15 +18,20 @@ export async function GET(req) {
       sort: searchParams.get('sort') || 'updated_at',
       order: searchParams.get('order') || 'desc',
     });
+    const rows = result.rows.map((row) => ({
+      ...row,
+      isOwner: ownsSeoPage(staff, row.created_by_staff),
+    }));
     return NextResponse.json({
       success: true,
-      data: result.rows,
-      rows: result.rows,
+      data: rows,
+      rows,
+      canViewAll: result.canViewAll,
       pagination: result.pagination,
       counts: result.counts,
       creators: result.creators,
       hardcodedSummary: result.hardcodedSummary,
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('List SEO pages error:', error);
     const schemaMissing = ['42P01', '42703'].includes(error?.code);

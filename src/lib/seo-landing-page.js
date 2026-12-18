@@ -1,4 +1,6 @@
 import sanitizeHtmlLibrary from 'sanitize-html';
+import { canViewAllSeoPages } from './seo-policy.js';
+import { seoPageVisibility } from './seo-page-access.js';
 import { DEFAULT_CONTACT_DETAILS, deriveContactDetails, isContactPlaceholder } from './seo-contact-details.js';
 
 export const PAGE_STATUSES = Object.freeze(['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'PUBLISHED', 'UNPUBLISHED', 'REJECTED', 'ARCHIVED', 'ERROR']);
@@ -441,20 +443,18 @@ export function rowToSeoPage(row) {
 
 const SORTABLE = { updated_at: 'updated_at', created_at: 'created_at', title: 'title', slug: 'slug', status: 'status', published_at: 'published_at' };
 
-export async function listSeoPages(pool, { search = '', status = '', createdBy = '', page = 1, limit = 20, sort = 'updated_at', order = 'desc' } = {}) {
+export async function listSeoPages(pool, staff, { search = '', status = '', createdBy = '', page = 1, limit = 20, sort = 'updated_at', order = 'desc' } = {}) {
     const pageNo = Math.max(1, Number(page) || 1);
     const perPage = Math.min(100, Math.max(1, Number(limit) || 20));
-    const params = [];
-    const where = ['p.deleted_at IS NULL'];
+    const canViewAll = canViewAllSeoPages(staff);
+    const countParams = [];
+    const scope = seoPageVisibility(staff, countParams, createdBy);
+    const params = [...countParams];
+    const where = [scope];
     const st = String(status || '').toUpperCase();
-    if (PAGE_STATUSES.includes(st)) { params.push(st);
-        where.push(`p.status = $${params.length}`); }
-    const createdByKey = String(createdBy || '').trim();
-    if (createdByKey === 'hardcoded') {
-        where.push(`p.created_by_staff IS NULL AND p.external_id LIKE 'hardcoded:%'`);
-    } else if (/^\d+$/.test(createdByKey)) {
-        params.push(Number(createdByKey));
-        where.push(`p.created_by_staff = $${params.length}`);
+    if (PAGE_STATUSES.includes(st)) {
+        params.push(st);
+        where.push(`p.status = $${params.length}`);
     }
     const q = String(search || '').trim().toLowerCase();
     if (q) {
@@ -465,47 +465,30 @@ export async function listSeoPages(pool, { search = '', status = '', createdBy =
     const sortCol = SORTABLE[sort] || 'updated_at';
     const dir = String(order).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
     const total = (await pool.query(`SELECT COUNT(*)::int AS total FROM seo_landing_pages p ${whereSql}`, params)).rows[0]?.total || 0;
-    const countWhere = ['deleted_at IS NULL'];
-    const countParams = [];
-    if (createdByKey === 'hardcoded') {
-        countWhere.push(`created_by_staff IS NULL AND external_id LIKE 'hardcoded:%'`);
-    } else if (/^\d+$/.test(createdByKey)) {
-        countParams.push(Number(createdByKey));
-        countWhere.push(`created_by_staff = $${countParams.length}`);
-    }
     const counts = (await pool.query(
         `SELECT COUNT(*)::int AS total,
             COUNT(*) FILTER (WHERE status = 'DRAFT')::int AS drafts,
             COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL')::int AS pending,
             COUNT(*) FILTER (WHERE status = 'PUBLISHED')::int AS published
-       FROM seo_landing_pages WHERE ${countWhere.join(' AND ')}`,
+       FROM seo_landing_pages p WHERE ${scope}`,
         countParams
     )).rows[0];
-    const creatorsResult = await pool.query(
-        `SELECT s.id,
-                s.full_name AS name,
-                s.login_id,
-                s.email,
-                s.status,
-                COUNT(p.id)::int AS total_pages,
-                COUNT(p.id) FILTER (WHERE p.status = 'PUBLISHED')::int AS published_pages,
-                COUNT(p.id) FILTER (WHERE p.status = 'DRAFT')::int AS draft_pages,
-                COUNT(p.id) FILTER (WHERE p.status = 'PENDING_APPROVAL')::int AS pending_pages
-           FROM seo_staff s
-           LEFT JOIN seo_landing_pages p
-             ON p.created_by_staff = s.id AND p.deleted_at IS NULL
-          WHERE s.deleted_at IS NULL
-          GROUP BY s.id, s.full_name, s.login_id, s.email, s.status
-          ORDER BY total_pages DESC, s.full_name ASC`
-    );
-    const hardcodedSummary = (await pool.query(
-        `SELECT COUNT(*)::int AS total_pages,
-                COUNT(*) FILTER (WHERE status = 'PUBLISHED')::int AS published_pages,
-                COUNT(*) FILTER (WHERE status = 'DRAFT')::int AS draft_pages,
-                COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL')::int AS pending_pages
-           FROM seo_landing_pages
-          WHERE deleted_at IS NULL AND created_by_staff IS NULL AND external_id LIKE 'hardcoded:%'`
-    )).rows[0] || { total_pages: 0, published_pages: 0, draft_pages: 0, pending_pages: 0 };
+    let creators = [];
+    let hardcodedSummary = null;
+    if (canViewAll) {
+        creators = (await pool.query(
+            `SELECT s.id, s.full_name AS name, COUNT(p.id)::int AS total_pages
+               FROM seo_staff s
+               LEFT JOIN seo_landing_pages p ON p.created_by_staff = s.id AND p.deleted_at IS NULL
+              WHERE s.deleted_at IS NULL
+              GROUP BY s.id, s.full_name
+              ORDER BY total_pages DESC, s.full_name ASC`
+        )).rows;
+        hardcodedSummary = (await pool.query(
+            `SELECT COUNT(*)::int AS total_pages FROM seo_landing_pages
+              WHERE deleted_at IS NULL AND created_by_staff IS NULL AND external_id LIKE 'hardcoded:%'`
+        )).rows[0];
+    }
     const result = await pool.query(
         `SELECT p.id, p.external_id, p.slug, p.title, p.short_description, p.status, p.focus_keyword, p.meta_title, p.featured_image_url, p.featured_image_alt,
             p.rejection_comment, p.created_at, p.updated_at, p.published_at, p.created_by_staff,
@@ -519,15 +502,18 @@ export async function listSeoPages(pool, { search = '', status = '', createdBy =
     return {
         rows: result.rows,
         counts,
-        creators: creatorsResult.rows,
+        canViewAll,
+        creators,
         hardcodedSummary,
         pagination: { page: pageNo, limit: perPage, total, pages: Math.max(1, Math.ceil(total / perPage)) },
     };
 }
 
-export async function getSeoPageById(pool, id, { includeDeleted = false } = {}) {
+export async function getSeoPageById(pool, id, staff) {
     if (!/^\d+$/.test(String(id))) return null;
-    const result = await pool.query(`SELECT * FROM seo_landing_pages WHERE id = $1 ${includeDeleted ? '' : 'AND deleted_at IS NULL'}`, [id]);
+    const params = [id];
+    const scope = seoPageVisibility(staff, params);
+    const result = await pool.query(`SELECT p.* FROM seo_landing_pages p WHERE p.id = $1 AND ${scope}`, params);
     return rowToSeoPage(result.rows[0]);
 }
 
@@ -566,7 +552,7 @@ export async function insertSeoPageDraft(client, page, staffId) {
     );
     if (existing.rows[0]) {
         throw httpError(
-            `Slug already exists: "/${data.slug}" is already used by page #${existing.rows[0].id} (${existing.rows[0].status}). Change the URL Slug or edit that existing page.`,
+            `Slug already exists: "/${data.slug}". Choose a different URL slug.`,
             409
         );
     }
@@ -581,9 +567,9 @@ export async function insertSeoPageDraft(client, page, staffId) {
     return saved;
 }
 
-/** Update a staff draft. Status is reset to DRAFT; publication fields are untouched (only admin review publishes). */
+/** View-all grants read access only. Only the creator may change a page through the staff portal. */
 export async function updateSeoPageDraft(client, id, page, staffId) {
-    const current = await client.query('SELECT id, status FROM seo_landing_pages WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [id]);
+    const current = await client.query('SELECT id FROM seo_landing_pages WHERE id = $1 AND created_by_staff = $2 AND deleted_at IS NULL FOR UPDATE', [id, staffId]);
     if (!current.rows[0]) throw httpError('Page not found.', 404);
     const data = normalizeSeoPage(page);
     if (!data.slug) throw httpError('Slug is required.', 400);
@@ -599,7 +585,7 @@ export async function updateSeoPageDraft(client, id, page, staffId) {
     );
     if (existing.rows[0]) {
         throw httpError(
-            `Slug already exists: "/${data.slug}" is already used by page #${existing.rows[0].id} (${existing.rows[0].status}). Change the URL Slug or edit that existing page.`,
+            `Slug already exists: "/${data.slug}". Choose a different URL slug.`,
             409
         );
     }
@@ -622,7 +608,7 @@ export async function softDeleteSeoPage(client, id, staffId = null) {
     const result = await client.query(
         `UPDATE seo_landing_pages SET deleted_at = NOW(), status = CASE WHEN status = 'PUBLISHED' THEN 'UNPUBLISHED' ELSE status END,
             updated_by_staff = COALESCE($2, updated_by_staff), updated_at = NOW()
-      WHERE id = $1 AND deleted_at IS NULL RETURNING id, slug, status`, [id, staffId]
+      WHERE id = $1 AND created_by_staff = $2 AND deleted_at IS NULL RETURNING id, slug, status`, [id, staffId]
     );
     if (!result.rows[0]) throw httpError('Page not found.', 404);
     // A deleted page must not keep serving live SEO metadata.
@@ -631,7 +617,7 @@ export async function softDeleteSeoPage(client, id, staffId = null) {
 }
 
 export async function submitSeoPage(client, id, staff) {
-    const current = await client.query('SELECT * FROM seo_landing_pages WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [id]);
+    const current = await client.query('SELECT * FROM seo_landing_pages WHERE id = $1 AND created_by_staff = $2 AND deleted_at IS NULL FOR UPDATE', [id, staff.id]);
     const row = current.rows[0];
     if (!row) throw httpError('Page not found.', 404);
     if (!['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'ERROR', 'UNPUBLISHED'].includes(row.status)) {

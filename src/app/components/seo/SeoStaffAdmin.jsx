@@ -4,15 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, BookOpen, Eye, EyeOff, FileText, KeyRound, Plus, Search, ShieldCheck, Users, X } from 'lucide-react';
 import { AdminButton, AdminStatCard, AdminStatusBadge } from '@/app/dashboard/AdminUI';
 import BlogArticle from '@/app/blog/BlogArticle';
+import { CONTENT_PERMISSIONS, DEFAULT_SEO_PERMISSIONS as DEFAULTS, SEO_PERMISSIONS as PERMISSIONS } from '@/lib/seo-policy';
 
-const PERMISSIONS = [
-  'seo.dashboard.view', 'seo.page.view', 'seo.page.edit', 'seo.page.create', 'seo.page.import', 'seo.page.submit', 'seo.page.delete',
-  'seo.blog.view', 'seo.blog.create', 'seo.blog.edit', 'seo.blog.import', 'seo.blog.submit',
-  'seo.keyword.view', 'seo.keyword.edit',
-  'seo.import', 'seo.submit', 'seo.image_alt.edit', 'seo.schema.edit', 'seo.redirect.view', 'seo.redirect.manage',
-  'seo.sitemap.view', 'seo.sitemap.regenerate', 'seo.audit.view', 'seo.export', 'seo.publish', 'seo_staff.manage',
-];
-const DEFAULTS = PERMISSIONS.filter((permission) => !['seo.redirect.manage', 'seo.sitemap.regenerate', 'seo_staff.manage'].includes(permission));
+const { SEO_PAGE_VIEW, SEO_PAGE_VIEW_ALL } = CONTENT_PERMISSIONS;
+const permissionLabel = (permission) => permission === SEO_PAGE_VIEW_ALL ? 'All Account SEO Pages View' : permission;
 const WORK_PAGE_SIZE = 20;
 const emptyForm = () => ({ fullName: '', loginId: '', email: '', phone: '', profileImage: '', password: '', confirmPassword: '', status: 'ACTIVE', permissions: DEFAULTS });
 
@@ -82,7 +77,17 @@ export default function SeoStaffAdmin() {
     return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', closeOnEscape); };
   }, [formOpen, saving]);
 
-  const toggle = (permission) => setForm((current) => ({ ...current, permissions: current.permissions.includes(permission) ? current.permissions.filter((item) => item !== permission) : [...current.permissions, permission] }));
+  const toggle = (permission) => setForm((current) => {
+    const permissions = new Set(current.permissions);
+    if (permissions.has(permission)) {
+      permissions.delete(permission);
+      if (permission === SEO_PAGE_VIEW) permissions.delete(SEO_PAGE_VIEW_ALL);
+    } else {
+      permissions.add(permission);
+      if (permission === SEO_PAGE_VIEW_ALL) permissions.add(SEO_PAGE_VIEW);
+    }
+    return { ...current, permissions: [...permissions] };
+  });
 
   function startCreate() {
     setEditing(null); setForm(emptyForm()); setShowPassword(false); setNotice({ type: '', text: '' }); setFormOpen(true);
@@ -207,7 +212,15 @@ export default function SeoStaffAdmin() {
           <label>Status<select className="admin-input" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option>ACTIVE</option><option>INACTIVE</option><option>BLOCKED</option></select></label>
         </div>
         {editing && <p style={{ margin: 0, padding: '10px 12px', borderRadius: 8, background: '#eff6ff', color: '#1e40af' }}><KeyRound size={17} style={{ verticalAlign: 'text-bottom', marginRight: 7 }} />Existing passwords are securely hashed and cannot be viewed. Enter a new password only when the admin wants to replace it.</p>}
-        <fieldset style={{ border: '1px solid #d8dee9', borderRadius: 10, padding: 14 }}><legend>Assigned permissions</legend><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 8 }}>{PERMISSIONS.map((permission) => <label key={permission}><input type="checkbox" checked={form.permissions.includes(permission)} onChange={() => toggle(permission)} /> {permission}</label>)}</div></fieldset>
+        <fieldset style={{ border: '1px solid #d8dee9', borderRadius: 10, padding: 14 }}>
+          <legend>Assigned permissions</legend>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 8 }}>
+            {PERMISSIONS.map((permission) => <label key={permission}>
+              <input type="checkbox" checked={form.permissions.includes(permission)} onChange={() => toggle(permission)} /> {permissionLabel(permission)}
+              {permission === SEO_PAGE_VIEW_ALL && <small style={{ display: 'block', color: '#475467' }}>View other creators’ pages and hardcoded pages. Leave unchecked for own pages only.</small>}
+            </label>)}
+          </div>
+        </fieldset>
         <div style={{ display: 'flex', gap: 8 }}><AdminButton type="submit" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Create SEO account'}</AdminButton><AdminButton variant="secondary" type="button" onClick={closeForm} disabled={saving}>Cancel</AdminButton></div>
       </form>
       </div>
@@ -244,7 +257,7 @@ export default function SeoStaffAdmin() {
         <div><small style={{ color: '#667085' }}>Email</small><p style={{ margin: '5px 0 0' }}>{selectedStaff.email || 'Not provided'}</p></div><div><small style={{ color: '#667085' }}>Phone</small><p style={{ margin: '5px 0 0' }}>{selectedStaff.phone || 'Not provided'}</p></div><div><small style={{ color: '#667085' }}>Last login</small><p style={{ margin: '5px 0 0' }}>{formatDate(selectedStaff.last_login_at)}</p></div><div><small style={{ color: '#667085' }}>Created</small><p style={{ margin: '5px 0 0' }}>{formatDate(selectedStaff.created_at)}</p></div>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 24 }}><AdminButton onClick={() => edit(selectedStaff)}>Open / Edit</AdminButton><AdminButton variant="secondary" onClick={() => edit(selectedStaff)}><KeyRound size={15} aria-hidden="true" /> Set new password</AdminButton><AdminButton variant="secondary" onClick={() => accountAction(selectedStaff.id, { status: selectedStaff.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }, selectedStaff.status === 'ACTIVE' ? 'Account deactivated.' : 'Account activated.')}>{selectedStaff.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</AdminButton><AdminButton variant="secondary" onClick={() => accountAction(selectedStaff.id, { forceLogout: true }, 'All staff sessions were signed out.')}>Force logout</AdminButton></div>
-      <div style={{ marginTop: 24 }}><h3>Assigned permissions ({(selectedStaff.permissions || []).length})</h3><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{(selectedStaff.permissions || []).map((permission) => <span key={permission} style={{ padding: '6px 9px', borderRadius: 999, background: '#f2f4f7', color: '#344054', fontSize: 13 }}>{permission}</span>)}</div></div>
+      <div style={{ marginTop: 24 }}><h3>Assigned permissions ({(selectedStaff.permissions || []).length})</h3><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{(selectedStaff.permissions || []).map((permission) => <span key={permission} style={{ padding: '6px 9px', borderRadius: 999, background: '#f2f4f7', color: '#344054', fontSize: 13 }}>{permissionLabel(permission)}</span>)}</div></div>
     </section>}
 
     {workspaceView === 'DETAIL' && !selectedStaff && !loading && <section className="admin-section-card" style={{ padding: 24 }}><p>This SEO staff account is no longer available.</p><AdminButton variant="secondary" onClick={openStaffList}>Back to SEO staff</AdminButton></section>}

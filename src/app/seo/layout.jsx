@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { SeoStaffContext } from './components/SeoStaffContext';
 import './seo.css';
 import './content-manager.css';
 
@@ -49,16 +50,20 @@ export default function SeoLayout({ children }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (pathname === '/seo/login' || pathname === '/seo/reset-password') return;
-    fetch('/api/seo/auth/session').then(async (r) => {
+    let active = true;
+    fetch('/api/seo/auth/session', { cache: 'no-store' }).then(async (r) => {
       const d = await r.json();
-      if (!r.ok) { router.replace('/seo/login'); return; }
+      if (!active) return;
+      if (!r.ok) { setUser(null); router.replace('/seo/login'); return; }
       setUser(d.user);
     });
+    return () => { active = false; };
   }, [pathname, router]);
   if (pathname === '/seo/login' || pathname === '/seo/reset-password') return children;
   const allowed = (p) => user?.permissions?.includes(p);
   async function logout() {
     await fetch('/api/seo/auth/logout', { method: 'POST' });
+    setUser(null);
     sessionStorage.removeItem('seo-user');
     router.replace('/seo/login');
   }
@@ -77,7 +82,9 @@ export default function SeoLayout({ children }) {
         <strong>SEO Workspace</strong>
         <span className="seo-muted">{user?.name || 'Loading…'}</span>
       </header>
-      {children}
+      {pathname.startsWith('/seo/pages') ? (
+        <SeoStaffContext.Provider value={user} key={user?.id}>{children}</SeoStaffContext.Provider>
+      ) : children}
     </div>
   </div>;
 }

@@ -1,5 +1,6 @@
 import pool from './db';
 import { validateImportRecord } from './content-import.js';
+import { ownedSeoRecord } from './seo-page-access.js';
 
 export function presentRow(row) {
   const data = row.normalized_data_json || {};
@@ -23,7 +24,7 @@ export function presentRow(row) {
   };
 }
 
-export async function loadSeoCatalog(db = pool) {
+export async function loadSeoCatalog(db, actorId) {
   const items = [];
   const blogs = await db.query('SELECT id::text AS id, slug, title FROM blogs');
   for (const row of blogs.rows) items.push({ entityType: 'BLOG', id: row.id, slug: row.slug, path: `/blog/${row.slug}`, title: row.title });
@@ -36,13 +37,15 @@ export async function loadSeoCatalog(db = pool) {
     for (const row of services.rows) items.push({ entityType: 'SERVICE', id: row.id, slug: row.slug, path: row.slug ? `/Services/${row.slug}` : '', title: row.title });
   } catch { /* service catalogue is not available in every environment */ }
   try {
-    const pages = await db.query(`SELECT entity_id, page_path, live_fields FROM seo_records WHERE entity_type = 'PAGE'`);
+    const pages = await db.query(
+      `SELECT entity_id, page_path, live_fields FROM seo_records r WHERE entity_type = 'PAGE' AND ${ownedSeoRecord('$1')}`, [actorId]
+    );
     for (const row of pages.rows) items.push({ entityType: 'PAGE', id: row.entity_id, slug: row.entity_id, path: row.page_path || row.entity_id, title: row.live_fields?.label || '' });
   } catch { /* SEO records are created by the SEO migration */ }
   return items;
 }
 
-async function validationContext(type) {
+async function validationContext(type, actorId) {
   if (type === 'blog') {
     const existing = await pool.query('SELECT id, slug, LOWER(title) AS title_key, status, is_published FROM blogs');
     return {
@@ -50,7 +53,7 @@ async function validationContext(type) {
       existingTitles: new Set(existing.rows.map((row) => row.title_key)),
     };
   }
-  if (type === 'seo') return { catalog: await loadSeoCatalog() };
+  if (type === 'seo') return { catalog: await loadSeoCatalog(pool, actorId) };
   if (type === 'redirect') {
     const existing = await pool.query('SELECT source_path, is_active, approval_status FROM seo_redirects');
     return { existingBySource: new Map(existing.rows.map((row) => [row.source_path, row])) };
@@ -63,7 +66,7 @@ function annotate(outcome) {
 }
 
 export async function createImportPreview({ type, filename, records, actorId }) {
-  const base = await validationContext(type);
+  const base = await validationContext(type, actorId);
   const batchSlugs = new Set();
   const batchTitles = new Set();
   const batchIds = new Set();
@@ -108,7 +111,7 @@ export async function updateImportPreview({ importId, actorId, rows = [] }) {
   if (!header.rows[0]) return null;
   const current = await pool.query('SELECT * FROM content_import_rows WHERE import_id = $1 ORDER BY row_number', [importId]);
   const updates = new Map(rows.map((row) => [Number(row.id), row]));
-  const base = await validationContext(header.rows[0].import_type);
+  const base = await validationContext(header.rows[0].import_type, actorId);
   const batchSlugs = new Set();
   const batchTitles = new Set();
   const batchIds = new Set();

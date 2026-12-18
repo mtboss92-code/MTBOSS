@@ -3,14 +3,18 @@ import { revalidatePath } from 'next/cache';
 import pool from '@/lib/db';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
 import { getSeoPageById, softDeleteSeoPage, updateSeoPageDraft } from '@/lib/seo-landing-page';
+import { ownsSeoPage } from '@/lib/seo-policy';
 
 export async function GET(req, { params }) {
   const staff = await requireSeoStaff(req, 'seo.page.view');
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   const { id } = await params;
-  const page = await getSeoPageById(pool, id);
+  const page = await getSeoPageById(pool, id, staff);
   if (!page) return NextResponse.json({ success: false, error: 'SEO page not found.' }, { status: 404 });
-  return NextResponse.json({ success: true, data: page });
+  return NextResponse.json({
+    success: true, data: page,
+    canEdit: ownsSeoPage(staff, page.createdByStaff) && staff.permissions.includes('seo.page.edit'),
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function PUT(req, { params }) {
