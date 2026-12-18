@@ -1058,6 +1058,24 @@ export default function Storefront({ categories, products, offers = [], content,
   const mainCategories = useMemo(() => {
     return getMainCategories(categories, products);
   }, [categories, products]);
+  const mobileShopCategories = useMemo(() => {
+    const navigableCategories = categories
+      .filter((category) => category?.is_active !== false && category?.name)
+      .filter((category) => category.show_in_navbar !== false && category.shop_visibility !== 'hidden')
+      .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || Number(a.id) - Number(b.id));
+    const combined = [...mainCategories];
+    navigableCategories.forEach((category) => {
+      if (combined.some((item) => namesMatch(item.label, category.nav_label || category.name))) return;
+      combined.push({
+        ...category,
+        label: category.nav_label?.trim() || category.name,
+        image: category.image || category.images?.[0] || '',
+        images: category.images || (category.image ? [category.image] : []),
+        dbId: category.id,
+      });
+    });
+    return combined;
+  }, [categories, mainCategories]);
   const allAdminCategoryCards = useMemo(() => (
     categories
       .filter((category) => category?.is_active !== false && category?.name)
@@ -1710,7 +1728,7 @@ export default function Storefront({ categories, products, offers = [], content,
       {isMobileViewport === true && <div className="storefront-mobile">
         <MobileStorefront
           categories={categories}
-          mainCategories={mainCategories}
+          mainCategories={mobileShopCategories}
           products={homepageMode ? [...deals, ...arrivals] : catalog}
           catalog={homepageMode ? [...deals, ...arrivals] : catalog}
           content={content}
