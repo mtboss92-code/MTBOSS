@@ -886,6 +886,10 @@
         min-width: 0;
         max-width: none
     }
+    .siteBar > .siteSearch {
+        display: block !important;
+        visibility: visible;
+    }
     .siteTheme {
         order: 2;
         min-width: 44px;

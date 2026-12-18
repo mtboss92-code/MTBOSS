@@ -1061,7 +1061,7 @@ export default function Storefront({ categories, products, offers = [], content,
   const mobileShopCategories = useMemo(() => {
     const navigableCategories = categories
       .filter((category) => category?.is_active !== false && category?.name)
-      .filter((category) => category.show_in_navbar !== false && category.shop_visibility !== 'hidden')
+      .filter((category) => category.shop_visibility !== 'hidden')
       .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || Number(a.id) - Number(b.id));
     const combined = [...mainCategories];
     navigableCategories.forEach((category) => {
