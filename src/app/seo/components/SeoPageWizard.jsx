@@ -342,7 +342,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
 
         {tab === 3 && <>
           <div className="seo-card seo-default-sections"><h3>Default page sections</h3><p className="seo-muted">These sections are enabled by default on every SEO page.</p><div className="seo-default-checks">
-            {[['showQuickHomeServices', 'Quick Home Services'], ['showFreePlanningTool', 'Free Planning Tool / Construction Budget Calculator']].map(([field, label]) => <label key={field}><input type="checkbox" checked={page[field] !== false} onChange={(e) => setField(field, e.target.checked)} />{label}</label>)}
+            {[['showQuickHomeServices', 'Quick Home Services'], ['showConstructionServices', 'Construction Services'], ['showFreePlanningTool', 'Free Planning Tool / Construction Budget Calculator']].map(([field, label]) => <label key={field}><input type="checkbox" checked={page[field] !== false} onChange={(e) => setField(field, e.target.checked)} />{label}</label>)}
           </div></div>
         </>}
 

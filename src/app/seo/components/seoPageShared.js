@@ -85,7 +85,7 @@ export function normalizePage(input) {
 
 /** Prepare payload for API. */
 export function toPayload(page) {
-  const out = { ...page, hero: { ...page.hero, imageAlt: page.hero.h1 || page.title || '' }, showFooter: true, showConstructionServices: false, relatedServiceIds: [], enabledDefaultSections: { ...page.enabledDefaultSections, footer: true, constructionServices: false } };
+  const out = { ...page, hero: { ...page.hero, imageAlt: page.hero.h1 || page.title || '' }, showFooter: true, relatedServiceIds: [], enabledDefaultSections: { ...page.enabledDefaultSections, footer: true, constructionServices: page.showConstructionServices !== false } };
   out.secondaryKeywords = String(page.secondaryKeywords || '').split(',').map((s) => s.trim()).filter(Boolean);
   const rawSchema = out.schemaJson ?? out.schema;
   if (typeof rawSchema === 'string') {
