@@ -557,7 +557,10 @@ function CheckoutForm({ productId: initialProductId }) {
 
       if (product) {
         payload.product_id = product.id;
-        payload.variant_id = product.variant_id || null;
+        // Catalog variant codes are independent of product_variants primary keys.
+        payload.variant_id = product.variants?.find(
+          (variant) => String(variant.id) === String(product.variant_id)
+        )?.id ?? null;
         payload.sku = product.sku || null;
         payload.category_name = product.category;
         payload.material_type = product.variant_title ? `${product.name} (${product.variant_title})` : product.name;

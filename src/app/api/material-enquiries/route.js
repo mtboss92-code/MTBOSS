@@ -167,6 +167,10 @@ export async function POST(req) {
       category_name, category_emoji, material_type, subcategory_name,
       brand_company, quantity_text, order_unit,
     }];
+    const validShopId = (value) => Number.isInteger(Number(value)) && Number(value) > 0 && Number(value) <= 2147483647;
+    if (orderItems.some((item) => item?.product_id && !validShopId(item.product_id))) {
+      return NextResponse.json({ success: false, error: 'Invalid product reference. Please re-add the product from Shop Now.' }, { status: 400 });
+    }
     const cleanName = cleanText(user_name);
     const cleanEmail = user_email ? cleanText(user_email).toLowerCase() : null;
     const cleanPhone = normalizePhone(user_phone);
@@ -336,7 +340,7 @@ export async function POST(req) {
         if (item.product_id) {
           const requestedQuantity = isCart ? Number(item.quantity) : Number.parseInt(String(quantity_text || ''), 10);
           const productResult = await client.query(
-            `SELECT m.name, m.category, m.unit, m.quantity, m.price, m.compare_at_price, m.bulk_pricing, m.is_available,
+            `SELECT m.name, m.variant_id AS catalog_variant, m.category, m.unit, m.quantity, m.price, m.compare_at_price, m.bulk_pricing, m.is_available,
                     m.supplier_id, m.vendor_id, m.specifications,
                     s.shop_name AS supplier_shop_name, s.phone AS supplier_phone, s.email AS supplier_email,
                     s.package_id AS supplier_package_id, s.package_price AS supplier_package_price, s.package_status AS supplier_package_status,
@@ -362,7 +366,15 @@ export async function POST(req) {
               WHERE product_id=$1 AND is_active=TRUE AND archived_at IS NULL`,
             [item.product_id],
           );
-          if (item.variant_id) {
+          // Older carts may include a catalog code even for a simple product.
+          const catalogOnly = Number(activeVariantCount.rows[0]?.count) === 0 &&
+            String(item.variant_id) === String(product?.catalog_variant);
+          if (item.variant_id && !catalogOnly) {
+            if (!validShopId(item.variant_id)) {
+              const failure = new Error('Please reselect the product option in Shop Now.');
+              failure.status = 400;
+              throw failure;
+            }
             const variantResult = await client.query(
               `SELECT id, product_id, variant_code, name, sku, size, color, material, attributes,
                       image_url, mrp, price, quantity, stock_status, is_default, sort_order
