@@ -879,7 +879,12 @@
         display: none
     }
     .siteSearch {
-        display: none
+        display: block;
+        order: 2;
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+        max-width: none
     }
     .siteTheme {
         order: 2;
@@ -965,7 +970,7 @@
         display: inline-flex
     }
     .mobileShopLink {
-        margin-left: auto
+        margin-left: 0
     }
     .mobileShopLink svg {
         flex: none
