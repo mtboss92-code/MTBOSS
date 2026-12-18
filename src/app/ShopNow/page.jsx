@@ -10,6 +10,7 @@ import { useCities } from "@/hooks/useCities";
 import { useShopLocation } from "@/hooks/useShopLocation";
 import LocationPromptModal from "./LocationPromptModal";
 import Storefront, { displayUnit } from "./Storefront";
+import CustomerMobileOtpAuth from "@/app/components/auth/CustomerMobileOtpAuth";
 import { defaultShopStorefront } from "@/lib/shop-storefront-defaults";
 import { calculateCoupon } from "@/lib/coupon-calculations";
 import { getCartStep } from "@/lib/cart-step";
@@ -114,6 +115,8 @@ export default function ShopPage() {
   const [shippingQuote, setShippingQuote] = useState(null);
   const [shippingQuoteError, setShippingQuoteError] = useState('');
   const [cartReady, setCartReady] = useState(false);
+  const [showCommerceLogin, setShowCommerceLogin] = useState(false);
+  const [pendingCommerceAction, setPendingCommerceAction] = useState(null);
   const [modalMode, setModalMode] = useState("quote");
 
   useEffect(() => {
@@ -434,6 +437,38 @@ export default function ShopPage() {
       if (previous.length >= 20) return previous;
       return [...previous, { product, quantity: step }];
     });
+  };
+
+  const isCustomerLoggedIn = () => Boolean(localStorage.getItem("token") || localStorage.getItem("admin-token"));
+  const requireCustomerLogin = (action) => {
+    if (isCustomerLoggedIn()) return false;
+    setPendingCommerceAction(action);
+    setShowCommerceLogin(true);
+    return true;
+  };
+  const handleShopAdd = (product, event) => {
+    if (requireCustomerLogin({ type: "add", product })) return;
+    addToCart(product, event);
+  };
+  const handleShopBuy = (product) => {
+    if (requireCustomerLogin({ type: "buy", product })) return;
+    const productId = product.product_id || (String(product.id).startsWith("supplier-") ? product.id.replace("supplier-", "") : product.id);
+    router.push("/ShopNow/" + productId + "/checkout?from=shop");
+  };
+  const handleCartCheckout = () => {
+    if (requireCustomerLogin({ type: "checkout" })) return;
+    router.push("/ShopNow/checkout?mode=cart&from=shop");
+  };
+  const resumeCommerceAction = () => {
+    const action = pendingCommerceAction;
+    setShowCommerceLogin(false);
+    setPendingCommerceAction(null);
+    if (action?.type === "add") addToCart(action.product);
+    if (action?.type === "buy") {
+      const productId = action.product.product_id || (String(action.product.id).startsWith("supplier-") ? action.product.id.replace("supplier-", "") : action.product.id);
+      router.push("/ShopNow/" + productId + "/checkout?from=shop");
+    }
+    if (action?.type === "checkout") router.push("/ShopNow/checkout?mode=cart&from=shop");
   };
 
   const changeCartQuantity = (product, delta) => setCart((previous) => previous
@@ -983,7 +1018,18 @@ export default function ShopPage() {
   return (
     <div className={`min-h-screen ${pageBg} transition-colors duration-300`}>
 
-      <Storefront categories={categories} products={[]} offers={offers} content={storeContent} loading={catsLoading} cities={supportedCities} selectedCity={selectedCity} setSelectedCity={setSelectedCity} cart={cart} onAdd={addToCart} onChangeQty={changeCartQuantity} onQuote={(product) => openModal(product.category, product, "quote")} onBuy={(product) => { const pId = product.product_id || (String(product.id).startsWith('supplier-') ? product.id.replace('supplier-', '') : product.id); router.push('/ShopNow/' + pId + '/checkout?from=shop'); }} onCheckout={() => router.push('/ShopNow/checkout?mode=cart&from=shop')} activeCoupon={activeCoupon} couponCalculation={couponCalculation} couponOffers={couponOffers} onApplyCoupon={applyCouponCode} onSelectCoupon={selectCoupon} onClearCoupon={clearCoupon} shippingSettings={shippingSettings} shippingQuote={shippingQuote} promotions={promotions} onOpenLocationModal={() => setShowCityModal(true)} />
+      <Storefront categories={categories} products={[]} offers={offers} content={storeContent} loading={catsLoading} cities={supportedCities} selectedCity={selectedCity} setSelectedCity={setSelectedCity} cart={cart} onAdd={handleShopAdd} onChangeQty={changeCartQuantity} onQuote={(product) => openModal(product.category, product, "quote")} onBuy={handleShopBuy} onCheckout={handleCartCheckout} activeCoupon={activeCoupon} couponCalculation={couponCalculation} couponOffers={couponOffers} onApplyCoupon={applyCouponCode} onSelectCoupon={selectCoupon} onClearCoupon={clearCoupon} shippingSettings={shippingSettings} shippingQuote={shippingQuote} promotions={promotions} onOpenLocationModal={() => setShowCityModal(true)} />
+
+      {showCommerceLogin && mounted && createPortal(
+        <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/60 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setShowCommerceLogin(false); setPendingCommerceAction(null); } }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="shop-login-title" className={`${modalBg} relative w-full max-w-md rounded-2xl border p-5 shadow-2xl sm:p-7`}>
+            <button type="button" aria-label="Close sign-in" onClick={() => { setShowCommerceLogin(false); setPendingCommerceAction(null); }} className="absolute right-4 top-4 rounded-full p-2 hover:bg-slate-100 dark:hover:bg-zinc-800"><X size={20} /></button>
+            <h2 id="shop-login-title" className={`mb-4 pr-10 text-xl font-black ${headText}`}>Sign in to continue</h2>
+            <CustomerMobileOtpAuth title="Continue with mobile" subtitle="Enter your mobile number to receive a one-time password." compact onSuccess={resumeCommerceAction} />
+          </section>
+        </div>,
+        document.body
+      )}
 
       {isModalOpen && mounted && createPortal(
         <div className="shop-checkout-modal fixed inset-0 flex items-center justify-center overflow-hidden bg-black/70 p-2 backdrop-blur-sm sm:p-4" style={{ zIndex: 99999 }}>
