@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import LandingEnquiry from '@/app/components/home/LandingEnquiry';
 import QuickServices from '@/app/components/home/QuickServices';
-import Services from '@/app/components/home/Services';
 import CalculatorCTA from '@/app/components/home/CalculatorCTA';
 import { resolvePageSchema, safeJsonLd } from './seoPageSchema';
 import { DEFAULT_SEO_IMAGE } from '@/lib/seo-landing-page';
@@ -38,7 +37,6 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
   const stats = (Array.isArray(hero.stats) ? hero.stats : []).filter((s) => s && (s.value || s.label));
   const enabled = p.enabledDefaultSections || p.pageSections || {};
   const showQuickHomeServices = enabled.quickHomeServices ?? (p.showQuickHomeServices !== false);
-  const showConstructionServices = enabled.constructionServices ?? (p.showConstructionServices !== false);
   const showFreePlanningTool = enabled.freePlanningTool ?? (p.showFreePlanningTool !== false);
   const links = (Array.isArray(p.relatedLinks) ? p.relatedLinks : []).filter((l) => l && (l.title || l.href || l.slug));
   const schema = embedded ? null : resolvePageSchema(p);
@@ -132,7 +130,6 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
 
     {showQuickHomeServices && <QuickServices />}
 
-    {showConstructionServices && <Services />}
 
     {links.length > 0 && <section className="sp-block"><div className="sp-wrap">
       <div className="sp-section-title"><h2>Related Links</h2></div>

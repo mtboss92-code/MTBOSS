@@ -10,6 +10,12 @@ import {
   emptyFaq, emptyPage, emptySection, normalizePage, readJson, schemaToText, slugify, statusMeta, toPayload, uid,
 } from './seoPageShared';
 
+const HERO_IMAGES = [
+  ['Building exterior', 'https://images.unsplash.com/photo-1565008447742-97f6f38c985c?auto=format&fit=crop&q=90&w=2000'],
+  ['Architecture', 'https://res.cloudinary.com/kokjkyt6/image/upload/v1792568833/architect.jpg'],
+  ['Civil construction', 'https://res.cloudinary.com/kokjkyt6/image/upload/v1792838174/civil_construction.jpg'],
+  ['Waterproofing', 'https://res.cloudinary.com/kokjkyt6/image/upload/v1792560819/waterproofing.jpg'],
+];
 const TABS = [
   'SEO & Metadata',
   'Hero Banner',
@@ -52,8 +58,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [draftDismissed, setDraftDismissed] = useState(false);
-  const [services, setServices] = useState([]);
-  const [serviceSearch, setServiceSearch] = useState('');
   const [linkSearch, setLinkSearch] = useState('');
   const [linkResults, setLinkResults] = useState([]);
   const [schemaText, setSchemaText] = useState(() => {
@@ -68,11 +72,13 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
 
   const setField = (key, value) => setPage((prev) => {
     const next = { ...prev, [key]: value };
+    const sectionKey = { showQuickHomeServices: 'quickHomeServices', showFreePlanningTool: 'freePlanningTool' }[key];
+    if (sectionKey) next.enabledDefaultSections = { ...prev.enabledDefaultSections, [sectionKey]: value };
     if (key === 'slug' && !String(prev.canonicalUrl || '').trim()) next.canonicalUrl = `https://www.MTBOSS.in/${slugify(value)}`;
     if (key === 'title' && !String(prev.slug || '').trim() && !String(prev.canonicalUrl || '').trim()) next.canonicalUrl = `https://www.MTBOSS.in/${slugify(value)}`;
     return next;
   });
-  const setHero = (key, value) => setPage((prev) => ({ ...prev, hero: { ...prev.hero, [key]: value } }));
+  const setHero = (key, value) => setPage((prev) => ({ ...prev, hero: { ...prev.hero, [key]: value, ...(key === 'h1' ? { imageAlt: value } : {}) } }));
 
   useEffect(() => {
     if (!staff?.id || initialMapped || !pageId) return undefined;
@@ -101,11 +107,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     }, 500);
     return () => clearTimeout(timer);
   }, [page, draftStorageKey, ready, draftBanner]);
-
-  useEffect(() => {
-    if (tab !== 3) return;
-    fetch('/api/seo/entities?type=SERVICE').then((r) => r.json()).then((d) => setServices(d.data || [])).catch(() => setServices([]));
-  }, [tab]);
 
   useEffect(() => {
     if (tab !== 4) return;
@@ -212,11 +213,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     router.replace('/seo/pages');
   }
 
-  const filteredServices = useMemo(() => {
-    const term = serviceSearch.trim().toLowerCase();
-    return (services || []).filter((item) => !term || `${item.label || item.title || ''} ${item.slug || ''}`.toLowerCase().includes(term));
-  }, [services, serviceSearch]);
-
   if (!ready) return <div role="status">{message || 'Loading SEO page…'}</div>;
   const pathPreview = `/${page.slug || '[slug]'}`;
   const [statusLabel, statusTone] = statusMeta(page.status);
@@ -284,8 +280,11 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           <label>Hero Subtitle<textarea className="seo-textarea" value={page.hero.subtitle} onChange={(e) => setHero('subtitle', e.target.value)} /></label>
           <label>Hero Description<textarea className="seo-textarea" value={page.hero.description} onChange={(e) => setHero('description', e.target.value)} /></label>
           <div className="seo-row">
-            <label>Hero Image URL<input className="seo-input" value={page.hero.imageUrl} onChange={(e) => setHero('imageUrl', e.target.value)} /></label>
-            <label>Hero Image Alt<input className="seo-input" value={page.hero.imageAlt} onChange={(e) => setHero('imageAlt', e.target.value)} /></label>
+            <label>Hero Image URL<select className="seo-input" value={page.hero.imageUrl} onChange={(e) => setHero('imageUrl', e.target.value)}>
+              {!HERO_IMAGES.some(([, url]) => url === page.hero.imageUrl) && <option value={page.hero.imageUrl}>{page.hero.imageUrl ? 'Current image' : 'Select banner image'}</option>}
+              {HERO_IMAGES.map(([label, url]) => <option key={url} value={url}>{label}</option>)}
+            </select></label>
+            <label>Hero Image Alt<input className="seo-input" value={page.hero.h1 || page.title || ''} readOnly /></label>
           </div>
           <div className="seo-row">
             <label>Upload Hero Image<input className="seo-input" type="file" accept="image/*" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; try { setHero('imageUrl', await uploadSeoImage(file)); } catch (error) { setMessage(error.message); } finally { e.target.value = ''; } }} /></label>
@@ -300,7 +299,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
             <label>Secondary Button Text<input className="seo-input" value={page.hero.secondaryCtaText} onChange={(e) => setHero('secondaryCtaText', e.target.value)} /></label>
             <label>Secondary Button Link<input className="seo-input" value={page.hero.secondaryCtaHref} onChange={(e) => setHero('secondaryCtaHref', e.target.value)} /></label>
           </div>
-          <label>Phone / WhatsApp<input className="seo-input" value={page.hero.phone} onChange={(e) => setHero('phone', e.target.value)} /></label>
           <div className="seo-toolbar"><h3>Hero Stat Chips</h3><button type="button" className="seo-btn secondary" onClick={() => setHero('stats', [...(page.hero.stats || []), { label: '', value: '' }])}>+ Add Stat Chip</button></div>
           {(page.hero.stats || []).map((stat, index) => (
             <div className="seo-row" key={`stat-${index}`}>
@@ -344,30 +342,17 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
 
         {tab === 3 && <>
           <div className="seo-card seo-default-sections"><h3>Default page sections</h3><p className="seo-muted">These sections are enabled by default on every SEO page.</p><div className="seo-default-checks">
-            {[['showQuickHomeServices', 'Quick Home Services'], ['showConstructionServices', 'Construction Services'], ['showFreePlanningTool', 'Free Planning Tool / Construction Budget Calculator'], ['showFooter', 'Footer']].map(([field, label]) => <label key={field}><input type="checkbox" checked={page[field] !== false} onChange={(e) => setField(field, e.target.checked)} />{label}</label>)}
+            {[['showQuickHomeServices', 'Quick Home Services'], ['showFreePlanningTool', 'Free Planning Tool / Construction Budget Calculator']].map(([field, label]) => <label key={field}><input type="checkbox" checked={page[field] !== false} onChange={(e) => setField(field, e.target.checked)} />{label}</label>)}
           </div></div>
-          <div className="seo-toolbar"><div><h3>Related MTBoss Services</h3><p className="seo-muted">Select published services to feature on this landing page.</p></div><input className="seo-input" style={{ maxWidth: 280 }} placeholder="Search services…" value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} /></div>
-          <div className="cms-select-grid">
-            {filteredServices.map((service) => {
-              const id = Number(service.id);
-              const checked = page.relatedServiceIds.includes(id);
-              return (
-                <label key={service.id} className={`cms-select-card ${checked ? 'on' : ''}`}>
-                  <input type="checkbox" checked={checked} onChange={() => setField('relatedServiceIds', checked ? page.relatedServiceIds.filter((item) => item !== id) : [...page.relatedServiceIds, id])} />
-                  <div>
-                    <strong>{service.label || service.title}</strong>
-                    <div className="seo-muted">{service.slug || service.id}</div>
-                  </div>
-                </label>
-              );
-            })}
-          </div>
         </>}
 
         {tab === 4 && <>
           <div className="seo-toolbar"><div><h3>Related Pages & Internal Linking</h3><p className="seo-muted">Search published SEO pages and blogs.</p></div><input className="seo-input" style={{ maxWidth: 320 }} placeholder="Search by title or slug…" value={linkSearch} onChange={(e) => setLinkSearch(e.target.value)} /></div>
           <div className="cms-select-grid">
-            {linkResults.map((item) => {
+            {[...new Map([...page.relatedLinks.filter((link) => ['page', 'blog'].includes(link.type)), ...linkResults].map((link) => [link.href, link])).values()]
+            .filter((item) => !linkSearch.trim() || (item.title + ' ' + item.href).toLowerCase().includes(linkSearch.trim().toLowerCase()))
+            .sort((a, b) => Number(page.relatedLinks.some((link) => link.href === b.href)) - Number(page.relatedLinks.some((link) => link.href === a.href)))
+            .map((item) => {
               const selected = page.relatedLinks.some((link) => link.href === item.href);
               return (
                 <label key={`${item.type}-${item.id}`} className={`cms-select-card ${selected ? 'on' : ''}`}>
@@ -377,6 +362,12 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
               );
             })}
           </div>
+          <h3>Custom Links</h3>
+          {page.relatedLinks.map((link, index) => !['page', 'blog'].includes(link.type) && <div className="seo-row" key={link.id || index}>
+            <label>Link title<input className="seo-input" value={link.title || ''} onChange={(e) => setField('relatedLinks', page.relatedLinks.map((item, i) => i === index ? { ...item, title: e.target.value } : item))} /></label>
+            <label>Link URL<input className="seo-input" value={link.href || ''} onChange={(e) => setField('relatedLinks', page.relatedLinks.map((item, i) => i === index ? { ...item, href: e.target.value } : item))} /></label>
+            <button type="button" className="seo-btn danger" onClick={() => setField('relatedLinks', page.relatedLinks.filter((_, i) => i !== index))}>Remove link</button>
+          </div>)}
           <div className="seo-row">
             <input className="seo-input" placeholder="Manual title" id="manual-title" />
             <input className="seo-input" placeholder="/path-or-url" id="manual-href" />

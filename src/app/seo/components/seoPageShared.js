@@ -60,6 +60,7 @@ export function normalizePage(input) {
   page.twitterImageUrl = page.twitterImageUrl || DEFAULT_SEO_IMAGE;
   page.hero.imageUrl = page.hero.imageUrl || DEFAULT_SEO_IMAGE;
   if (!String(page.canonicalUrl || '').trim() && page.slug) page.canonicalUrl = `https://www.MTBOSS.in/${slugify(page.slug)}`;
+  page.hero.imageAlt = page.hero.h1 || page.title || '';
   page.hero.stats = Array.isArray(page.hero.stats) ? page.hero.stats : [];
   page.contentSections = (Array.isArray(src.contentSections) ? src.contentSections : base.contentSections).map((s) => ({ ...emptySection(), ...s, id: s.id || uid('sec') }));
   page.faqs = (Array.isArray(src.faqs) ? src.faqs : []).map((f) => ({ ...emptyFaq(), ...f, id: f.id || uid('faq') }));
@@ -84,7 +85,7 @@ export function normalizePage(input) {
 
 /** Prepare payload for API. */
 export function toPayload(page) {
-  const out = { ...page };
+  const out = { ...page, hero: { ...page.hero, imageAlt: page.hero.h1 || page.title || '' }, showFooter: true, showConstructionServices: false, relatedServiceIds: [], enabledDefaultSections: { ...page.enabledDefaultSections, footer: true, constructionServices: false } };
   out.secondaryKeywords = String(page.secondaryKeywords || '').split(',').map((s) => s.trim()).filter(Boolean);
   const rawSchema = out.schemaJson ?? out.schema;
   if (typeof rawSchema === 'string') {

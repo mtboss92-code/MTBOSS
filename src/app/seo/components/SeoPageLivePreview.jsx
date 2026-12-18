@@ -38,7 +38,7 @@ export default function SeoPageLivePreview({ page, onClose }) {
       <div style={{ width: current.width, maxWidth: '100%', background: '#fff', minHeight: '100%', borderRadius: current.key === 'desktop' ? 0 : 18, border: current.key === 'desktop' ? 0 : '8px solid #1d2b45', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.45)' }}>
         <Navbar />
         <SeoLandingPageTemplate page={data} embedded />
-        {data.showFooter !== false && <Footer />}
+        <Footer />
       </div>
     </div>
   </div>;
