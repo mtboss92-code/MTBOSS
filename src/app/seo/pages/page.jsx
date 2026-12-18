@@ -151,7 +151,7 @@ export default function SeoPagesListing() {
     </>}
   </div>;
 
-  const thumb = (row) => <ContentThumbnail src={row.featured_image_url || row.og_image_url || row.hero?.imageUrl} alt={row.featured_image_alt || row.title || ''} />;
+  const thumb = (row) => <ContentThumbnail src={row.hero_json?.imageUrl || row.hero_json?.image_url || row.hero?.imageUrl || row.featured_image_url || row.og_image_url} alt={row.hero_json?.imageAlt || row.featured_image_alt || row.title || ''} />;
 
   if (!staff) return <main className="seo-content">Loading SEO pages…</main>;
   if (allowed === false) return <main className="seo-content"><div className="seo-alert">You do not have permission to manage SEO pages.</div></main>;

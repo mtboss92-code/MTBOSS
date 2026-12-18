@@ -491,6 +491,7 @@ export async function listSeoPages(pool, staff, { search = '', status = '', crea
     }
     const result = await pool.query(
         `SELECT p.id, p.external_id, p.slug, p.title, p.short_description, p.status, p.focus_keyword, p.meta_title, p.featured_image_url, p.featured_image_alt,
+            p.og_image_url, p.hero_json,
             p.rejection_comment, p.created_at, p.updated_at, p.published_at, p.created_by_staff,
             COALESCE(s.full_name, CASE WHEN p.external_id LIKE 'hardcoded:%' THEN 'Hardcoded Page' END) AS created_by_name
        FROM seo_landing_pages p
