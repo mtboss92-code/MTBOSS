@@ -95,7 +95,9 @@ export const CATEGORY_NAV_ALIASES = {
   pop: ['p.o.p', 'plaster of paris'],
   waterproofing: ['water proofing', 'waterproof'],
   chemicals: ['chemical', 'construction chemicals'],
-  tools: ['tools', 'tool', 'chemicals', 'chemical', 'construction chemicals'],
+  // Keep Tools separate from Chemicals so the Tools navbar entry resolves to
+  // its own admin-managed category and subcategories.
+  tools: ['tools', 'tool'],
   plywood: ['ply', 'ply wood'],
   hpl: ['high pressure laminate', 'laminate'],
   sockets: ['socket', 'switches & sockets', 'switch & socket'],
