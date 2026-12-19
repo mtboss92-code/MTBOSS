@@ -32,9 +32,13 @@ export default function SeoPageStandalonePreview() {
           const storageKey = `mtboss-seo-preview-${user.id}-${previewKey}`;
           const draft = localStorage.getItem(storageKey);
           if (draft) {
-            localStorage.removeItem(storageKey);
-            setPage(normalizePage(JSON.parse(draft)));
+            const parsed = JSON.parse(draft);
+            setCanEdit(true);
+            setPage(normalizePage(parsed));
             setLoading(false);
+            window.setTimeout(() => {
+              try { localStorage.removeItem(storageKey); } catch { /* ignore */ }
+            }, 15000);
             return;
           }
         }
@@ -68,7 +72,7 @@ export default function SeoPageStandalonePreview() {
       </div>
       <div className="preview-actions">
         <span className={`preview-status ${statusTone}`}>{statusLabel}</span>
-        {canEdit && <Link className="preview-button secondary" href={`/seo/pages/${id}`}>Edit page</Link>}
+        {canEdit && <Link className="preview-button secondary" href={page._editHref || `/seo/pages/${id}`}>Edit page</Link>}
         <button className="preview-button" type="button" onClick={() => { if (window.history.length > 1) router.back(); else window.close(); }}>Back</button>
       </div>
     </header>
