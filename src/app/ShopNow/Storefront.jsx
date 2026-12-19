@@ -30,7 +30,7 @@ import {
   collectUniqueAttributes,
 } from "@/lib/product-attributes";
 import { useShopCatalogue, useShopSections } from "@/hooks/useShopCatalogue";
-import { mergeSelectedFacetOptions, SHOP_LIST_DEFAULT_LIMIT } from "@/lib/shop-catalogue";
+import { mergeSelectedFacetOptions, SHOP_LIST_DEFAULT_LIMIT, toStorefrontProduct } from "@/lib/shop-catalogue";
 import { applyVariantToProduct, getCartLineKey } from "@/lib/shop-variants";
 import { localizeShopText, useLanguage } from "@/lib/i18n";
 
@@ -532,17 +532,20 @@ function VariantOptionsModal({ product, variants, loading, error, cart, onRetry,
         <div className="store-variant-body" aria-live="polite">
           {loading ? <div className="store-variant-state">Loading options…</div> : error ? (
             <div className="store-variant-state" role="alert"><p>{error}</p><button type="button" onClick={onRetry}>Retry</button></div>
-          ) : !variants.length ? <div className="store-variant-state">No active options are currently available.</div> : variants.map((variant) => {
-            const selectedProduct = applyVariantToProduct(product, variant);
+          ) : !variants.length ? <div className="store-variant-state">No active options are currently available.</div> : variants.map((variant, index) => {
+            const isListingOption = Array.isArray(product.listing_options);
+            const selectedProduct = isListingOption
+              ? { ...variant, variant_id: null, variant_title: '', fromSupplier: true }
+              : applyVariantToProduct(product, variant);
             const quantity = cart.find((item) => getCartLineKey(item.product) === getCartLineKey(selectedProduct))?.quantity || 0;
             const unavailable = Number(variant.quantity) <= 0 || variant.stock_status === 'out_of_stock';
             const price = Number(variant.price) || 0;
             const mrp = Number(variant.mrp) || 0;
             return (
-              <article key={variant.id} className="store-variant-row">
-                <ProductVisual image={variant.image_url || product.image} category={product.category} name={variant.label || variant.name} />
+              <article key={`${variant.product_id || variant.id}-${variant.variant_id || ''}`} className="store-variant-row">
+                <ProductVisual image={variant.image_url || variant.image || product.image} category={product.category} name={variant.option_label || variant.label || variant.name} />
                 <div className="store-variant-info">
-                  <strong>{variant.label || variant.name}</strong>
+                  <strong>{isListingOption ? (variant.option_label || `Option ${index + 1}`) : (variant.label || variant.name)}</strong>
                   {variant.sku && <span>SKU: {variant.sku}</span>}
                   <div><b>₹{price.toLocaleString('en-IN')}</b>{mrp > price && <del>₹{mrp.toLocaleString('en-IN')}</del>}</div>
                   <span className={unavailable ? 'store-variant-unavailable' : ''}>{unavailable ? 'Out of stock' : `${variant.quantity} available`}</span>
@@ -901,6 +904,49 @@ export function HomeFeaturedCarousel({ products, loading, cart, onAdd, onChangeQ
     variantRequestRef.current = controller;
     setVariantLoading(true);
     setVariantError('');
+    if (Array.isArray(product.listing_options)) {
+      setVariantOptions(product.listing_options);
+      try {
+        const params = new URLSearchParams({
+          search: product.name || '',
+          category: product.category?.name || '',
+          page: '1',
+          limit: '48',
+          fresh: '1',
+        });
+        const firstResponse = await fetch(`/api/shop-material-options?${params}`, { signal: controller.signal, cache: 'no-store' });
+        const firstData = await firstResponse.json();
+        if (!firstResponse.ok || !firstData?.success) throw new Error(firstData?.error || 'Could not load product options');
+        const pagination = firstData.data?.pagination || {};
+        const pageCount = Math.min(10, Number(pagination.totalPages) || 1);
+        const otherPages = await Promise.all(Array.from({ length: pageCount - 1 }, async (_, index) => {
+          const nextParams = new URLSearchParams(params);
+          nextParams.set('page', String(index + 2));
+          const response = await fetch(`/api/shop-material-options?${nextParams}`, { signal: controller.signal, cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok || !data?.success) throw new Error(data?.error || 'Could not load product options');
+          return data.data?.products || [];
+        }));
+        const categoryName = String(product.category?.name || '').trim().toLowerCase();
+        const productName = String(product.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const matches = [firstData.data?.products || [], ...otherPages]
+          .flat()
+          .filter((entry) => String(entry.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === productName
+            && String(entry.category || '').trim().toLowerCase() === categoryName)
+          .map((entry) => toStorefrontProduct(entry))
+          .filter(Boolean);
+        if (matches.length > 1) {
+          matches.sort((a, b) => (Number(a.price) || Infinity) - (Number(b.price) || Infinity));
+          setVariantOptions(matches.map((entry, index) => ({ ...entry, option_label: `Option ${index + 1}` })));
+        }
+      } catch {
+        // The grouped products already provide usable options; keep those visible
+        // if the refresh request fails.
+      } finally {
+        if (!controller.signal.aborted) setVariantLoading(false);
+      }
+      return;
+    }
     try {
       const id = product.product_id || String(product.id).replace(/^supplier-/, '');
       const response = await fetch(`/api/shop-products/${encodeURIComponent(id)}/variants`, { signal: controller.signal, cache: 'no-store' });
