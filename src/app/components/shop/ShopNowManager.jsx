@@ -346,6 +346,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
   const [normalizingCategories, setNormalizingCategories] = useState(false);
   const [formTab, setFormTab] = useState('basic');
   const [dashboardStats, setDashboardStats] = useState(null);
+  const [bulkStock, setBulkStock] = useState(null);
   const [stockHistoryModal, setStockHistoryModal] = useState({ open: false, product: null, movements: [], loading: false });
   const [quickStockModal, setQuickStockModal] = useState({ open: false, product: null, newQuantity: 0, reason: 'Restock / New Shipment', saving: false });
   const untieredCount = 0;
@@ -879,6 +880,28 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       setStockHistoryModal({ open: true, product, movements: data.data || [], loading: false });
     } catch (err) {
       setStockHistoryModal((prev) => ({ ...prev, loading: false }));
+    }
+  };
+
+  const submitBulkStock = async (event) => {
+    event.preventDefault();
+    if (bulkStock.saving) return;
+    const quantity = bulkStock.mode === 'out' ? 0 : Number(bulkStock.quantity);
+    setBulkStock({ ...bulkStock, saving: true, error: '' });
+    try {
+      const res = await fetch('/api/admin/shop-products/stock/bulk', {
+        method: 'POST',
+        headers: shopHeaders(ownerRole),
+        body: JSON.stringify({ quantity }),
+      });
+      const data = await readApiJson(res);
+      if (!res.ok) throw new Error(data.error || 'Could not update catalog stock.');
+      setBulkStock(null);
+      setNotice(`Catalog stock set to ${quantity}. Changed ${data.products} products and ${data.variants} variants.`);
+      notifyShopProductsUpdated();
+      await Promise.all([load(), loadStats()]);
+    } catch (error) {
+      setBulkStock(current => current && ({ ...current, saving: false, error: error.message }));
     }
   };
 
@@ -2744,6 +2767,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
             >
               <Plus size={16} /> Add Product
             </button>
+            {!isSeller && <button type="button" className="shop-action-btn-sm" onClick={() => setBulkStock({ mode: 'in', quantity: '', saving: false, error: '' })}>Bulk Stock</button>}
             <button type="button" className="shop-action-btn-sm" onClick={() => setShowImportModal(true)}><UploadCloud size={14} /> Import Excel</button>
             <button type="button" className="shop-action-btn-sm" onClick={downloadImportTemplate} title="Download 27-Column CSV Template">
               <Download size={14} /> 27-Col Template
@@ -2758,6 +2782,40 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
         </div>
 
         {/* Dashboard Statistics Summary (Admin only) */}
+        {bulkStock && (
+          <div className="shop-modal-overlay">
+            <form className="shop-modal-container" role="dialog" aria-modal="true" aria-labelledby="bulk-stock-title"
+              style={{ maxWidth: 460 }} onSubmit={submitBulkStock}
+              onKeyDown={event => { if (event.key === 'Escape' && !bulkStock.saving) setBulkStock(null); }}>
+              <div className="shop-modal-header"><h3 id="bulk-stock-title">Update catalog stock</h3></div>
+              <div className="shop-modal-body" style={{ display: 'grid', gap: 14 }}>
+                <p>Apply across all pages{dashboardStats?.stock_products != null
+                  ? ` to ${dashboardStats.stock_products} products and ${dashboardStats.stock_variants} active variants`
+                  : ' to all current products and active variants'}.</p>
+                <label>Stock action
+                  <select autoFocus className="shop-input" value={bulkStock.mode} disabled={bulkStock.saving}
+                    onChange={e => setBulkStock({ ...bulkStock, mode: e.target.value, error: '' })}>
+                    <option value="in">Stock In</option><option value="out">Stock Out</option>
+                  </select>
+                </label>
+                {bulkStock.mode === 'in' ? (
+                  <label>Set quantity per product and variant
+                    <input className="shop-input" type="number" min="1" max="2147483647" step="1" required
+                      placeholder="e.g. 10, 20 or 100" value={bulkStock.quantity} disabled={bulkStock.saving}
+                      onChange={e => setBulkStock({ ...bulkStock, quantity: e.target.value, error: '' })} />
+                  </label>
+                ) : <p>Every included product and variant will be marked out of stock with quantity 0.</p>}
+                {bulkStock.error && <p role="alert">{bulkStock.error}</p>}
+              </div>
+              <div className="shop-modal-footer">
+                <button type="button" className="shop-action-btn-sm" disabled={bulkStock.saving} onClick={() => setBulkStock(null)}>Cancel</button>
+                <button type="submit" className="shop-action-btn-sm" disabled={bulkStock.saving}>
+                  {bulkStock.saving ? 'Updating…' : bulkStock.mode === 'out' ? 'Confirm Stock Out' : 'Confirm Stock In'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
         {!isSeller && dashboardStats && (
           <div className="shop-stats-grid product-management-stats">
             <div className="shop-stat-card stat-blue">

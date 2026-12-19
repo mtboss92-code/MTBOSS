@@ -10,6 +10,7 @@ export async function GET(req) {
     const statsRes = await pool.query(`
       SELECT 
         COUNT(*)::INT AS total_products,
+        COUNT(*) FILTER (WHERE NOT COALESCE(is_deleted, FALSE) AND NOT COALESCE(is_archived, FALSE))::INT AS stock_products,
         COUNT(*) FILTER (WHERE is_available = TRUE AND is_deleted = FALSE)::INT AS active_products,
         COUNT(*) FILTER (WHERE (status = 'draft' OR is_available = FALSE) AND is_deleted = FALSE)::INT AS draft_products,
         COUNT(*) FILTER (WHERE (specifications->'__approval__'->>'status' = 'pending' OR status = 'pending_approval' OR (vendor_id IS NOT NULL AND specifications->'__approval__'->>'status' IS NULL)) AND is_deleted = FALSE)::INT AS pending_products,
@@ -21,7 +22,12 @@ export async function GET(req) {
       FROM supplier_materials
     `);
 
-    const variantsRes = await pool.query(`SELECT COUNT(*)::INT AS total_variants FROM product_variants WHERE is_active = TRUE`);
+    const variantsRes = await pool.query(`
+      SELECT COUNT(*)::INT AS total_variants,
+        COUNT(*) FILTER (WHERE v.archived_at IS NULL AND NOT COALESCE(p.is_deleted, FALSE)
+          AND NOT COALESCE(p.is_archived, FALSE))::INT AS stock_variants
+      FROM product_variants v JOIN supplier_materials p ON p.id = v.product_id WHERE v.is_active = TRUE
+    `);
     const recentMovementsRes = await pool.query(`
       SELECT sm.*, p.name AS product_name, p.product_code, p.sku
       FROM stock_movements sm
@@ -32,6 +38,7 @@ export async function GET(req) {
 
     const stats = statsRes.rows[0] || {};
     stats.total_variants = variantsRes.rows[0]?.total_variants || 0;
+    stats.stock_variants = variantsRes.rows[0]?.stock_variants || 0;
     stats.recent_movements = recentMovementsRes.rows || [];
 
     return NextResponse.json({ success: true, data: stats });
