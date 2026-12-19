@@ -8,7 +8,7 @@ import ImportSeoPageModal from '../components/ImportSeoPageModal';
 import ExportContentModal from '../components/ExportContentModal';
 import ContentThumbnail from '../components/ContentThumbnail';
 import { SeoStaffContext } from '../components/SeoStaffContext';
-import { IMPORT_KEY, STATUS_OPTIONS, formatDate, normalizePage, readJson, slugify, statusMeta } from '../components/seoPageShared';
+import { IMPORT_KEY, STATUS_OPTIONS, formatDate, readJson, statusMeta } from '../components/seoPageShared';
 
 function pageViewHref(row) {
   const externalId = String(row.external_id || row.externalId || '');
@@ -17,6 +17,13 @@ function pageViewHref(row) {
     if (publicPath.startsWith('/') && !publicPath.startsWith('//')) return publicPath;
   }
   return `/seo-page-preview/${encodeURIComponent(row.id)}`;
+}
+
+function pagePublicPath(row) {
+  const previewPath = pageViewHref(row);
+  const externalId = String(row.external_id || row.externalId || '');
+  if (externalId.startsWith('hardcoded:/')) return previewPath;
+  return row.slug ? `/${String(row.slug).replace(/^\/+/, '')}` : previewPath;
 }
 
 function StatusBadge({ status }) {
@@ -95,20 +102,14 @@ export default function SeoPagesListing() {
     setPage(1);
   }
 
-  async function fetchFull(id) {
-    const response = await fetch(`/api/seo/pages/${id}`);
-    const json = await readJson(response);
-    if (!response.ok || json.success === false) throw new Error(json.error || 'Could not load page.');
-    return json.data;
-  }
-
-  async function duplicate(row) {
-    setBusyId(row.id);
+  async function copyPageUrl(row) {
     try {
-      const full = normalizePage(await fetchFull(row.id));
-      const copy = { ...full, id: undefined, title: `${full.title} (Copy)`, slug: `${slugify(full.slug || full.title)}-copy`, status: 'DRAFT', canonicalUrl: '', rejectionComment: undefined };
-      openImported(copy);
-    } catch (e) { setMessage({ type: 'error', text: e.message }); setBusyId(null); }
+      const url = new URL(pagePublicPath(row), window.location.origin).toString();
+      await navigator.clipboard.writeText(url);
+      setMessage({ type: 'ok', text: 'Page URL copied.' });
+    } catch {
+      setMessage({ type: 'error', text: 'Could not copy the page URL.' });
+    }
   }
 
   async function submitRow(row) {
@@ -145,7 +146,7 @@ export default function SeoPagesListing() {
     <a className="content-action content-action-icon content-view-action" title="View full SEO page" aria-label="View full SEO page" href={pageViewHref(row)} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" /></a>
     {row.isOwner && <>
       {staff.permissions.includes('seo.page.edit') && <Link className="content-action content-action-icon content-edit-action" title="Edit SEO page" aria-label="Edit SEO page" href={`/seo/pages/${row.id}`}><Pencil aria-hidden="true" /></Link>}
-      {staff.permissions.includes('seo.page.create') && <button type="button" className="content-action content-action-icon content-copy-action" title="Duplicate SEO page" aria-label="Duplicate SEO page" disabled={busyId === row.id} onClick={() => duplicate(row)}><Copy aria-hidden="true" /></button>}
+      {staff.permissions.includes('seo.page.create') && <button type="button" className="content-action content-action-icon content-copy-action" title="Copy page URL" aria-label="Copy page URL" onClick={() => copyPageUrl(row)}><Copy aria-hidden="true" /></button>}
       {staff.permissions.includes('seo.page.submit') && ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'CHANGES_REQUESTED', 'REJECTED', 'UNPUBLISHED'].includes(row.status) && <button type="button" className="content-action content-action-icon content-submit-action" title="Publish page" aria-label="Publish page" disabled={busyId === row.id} onClick={() => submitRow(row)}><Send aria-hidden="true" /></button>}
       {staff.permissions.includes('seo.page.delete') && <button type="button" className="content-action content-action-icon content-delete-action" title="Delete SEO page" aria-label="Delete SEO page" disabled={busyId === row.id} onClick={() => deletePage(row)}><Trash2 aria-hidden="true" /></button>}
     </>}

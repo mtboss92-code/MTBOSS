@@ -11,7 +11,7 @@ import {
 } from './seoPageShared';
 
 const HERO_IMAGES = [
-  ['Building exterior', 'https://images.unsplash.com/photo-1565008447742-97f6f38c985c?auto=format&fit=crop&q=90&w=2000'],
+  ['Building interior', 'https://res.cloudinary.com/kokjkyt6/image/upload/v1792569132/interior.jpg'],
   ['Architecture', 'https://res.cloudinary.com/kokjkyt6/image/upload/v1792568833/architect.jpg'],
   ['Civil construction', 'https://res.cloudinary.com/kokjkyt6/image/upload/v1792838174/civil_construction.jpg'],
   ['Waterproofing', 'https://res.cloudinary.com/kokjkyt6/image/upload/v1792560819/waterproofing.jpg'],
