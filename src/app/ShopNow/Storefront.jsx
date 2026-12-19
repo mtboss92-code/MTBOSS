@@ -30,7 +30,7 @@ import {
   collectUniqueAttributes,
 } from "@/lib/product-attributes";
 import { useShopCatalogue, useShopSections } from "@/hooks/useShopCatalogue";
-import { mergeSelectedFacetOptions, SHOP_LIST_DEFAULT_LIMIT, toStorefrontProduct } from "@/lib/shop-catalogue";
+import { mergeSelectedFacetOptions, SHOP_LIST_DEFAULT_LIMIT } from "@/lib/shop-catalogue";
 import { applyVariantToProduct, getCartLineKey } from "@/lib/shop-variants";
 import { localizeShopText, useLanguage } from "@/lib/i18n";
 
@@ -302,7 +302,7 @@ export function groupShopProductsByName(products = []) {
   products.forEach((product) => {
     const category = String(product.category?.name || '').trim().toLowerCase();
     const name = String(product.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const hasOwnVariants = Number(product.variant_count) > 1 || Array.isArray(product.listing_options);
+    const hasOwnVariants = Number(product.variant_count) > 1 || (Array.isArray(product.listing_options) && product.listing_options.length > 0);
     const key = !name || hasOwnVariants ? `product:${product.product_id || product.id}` : `${category}:${name}`;
     groups.set(key, [...(groups.get(key) || []), product]);
   });
@@ -935,45 +935,7 @@ export function HomeFeaturedCarousel({ products, loading, cart, onAdd, onChangeQ
     setVariantError('');
     if (Array.isArray(product.listing_options)) {
       setVariantOptions(product.listing_options);
-      try {
-        const params = new URLSearchParams({
-          search: product.name || '',
-          category: product.category?.name || '',
-          page: '1',
-          limit: '48',
-          fresh: '1',
-        });
-        const firstResponse = await fetch(`/api/shop-material-options?${params}`, { signal: controller.signal, cache: 'no-store' });
-        const firstData = await firstResponse.json();
-        if (!firstResponse.ok || !firstData?.success) throw new Error(firstData?.error || 'Could not load product options');
-        const pagination = firstData.data?.pagination || {};
-        const pageCount = Math.min(10, Number(pagination.totalPages) || 1);
-        const otherPages = await Promise.all(Array.from({ length: pageCount - 1 }, async (_, index) => {
-          const nextParams = new URLSearchParams(params);
-          nextParams.set('page', String(index + 2));
-          const response = await fetch(`/api/shop-material-options?${nextParams}`, { signal: controller.signal, cache: 'no-store' });
-          const data = await response.json();
-          if (!response.ok || !data?.success) throw new Error(data?.error || 'Could not load product options');
-          return data.data?.products || [];
-        }));
-        const categoryName = String(product.category?.name || '').trim().toLowerCase();
-        const productName = String(product.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-        const matches = [firstData.data?.products || [], ...otherPages]
-          .flat()
-          .filter((entry) => String(entry.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === productName
-            && String(entry.category || '').trim().toLowerCase() === categoryName)
-          .map((entry) => toStorefrontProduct(entry))
-          .filter(Boolean);
-        if (matches.length > 1) {
-          matches.sort((a, b) => (Number(a.price) || Infinity) - (Number(b.price) || Infinity));
-          setVariantOptions(matches.map((entry, index) => ({ ...entry, option_label: `Option ${index + 1}` })));
-        }
-      } catch {
-        // The grouped products already provide usable options; keep those visible
-        // if the refresh request fails.
-      } finally {
-        if (!controller.signal.aborted) setVariantLoading(false);
-      }
+      setVariantLoading(false);
       return;
     }
     try {
@@ -1471,8 +1433,8 @@ export default function Storefront({ categories, products, offers = [], content,
   // Server-paginated catalogue — no full client-side rebuild of every product.
   const catalog = pagedProducts;
   const visible = catalog;
-  const renderedProducts = catalog;
-  const remainingProducts = Math.max(0, (pagination.total || 0) - renderedProducts.length);
+  const renderedProducts = useMemo(() => groupShopProductsByName(catalog), [catalog]);
+  const remainingProducts = Math.max(0, (pagination.total || 0) - catalog.length);
   const closeVariantOptions = useCallback(() => {
     variantRequestRef.current?.abort();
     setVariantProduct(null);
@@ -1488,43 +1450,7 @@ export default function Storefront({ categories, products, offers = [], content,
     setVariantError('');
     if (Array.isArray(product.listing_options)) {
       setVariantOptions(product.listing_options);
-      try {
-        const params = new URLSearchParams({
-          search: product.name || '',
-          category: product.category?.name || '',
-          page: '1',
-          limit: '48',
-          fresh: '1',
-        });
-        const firstResponse = await fetch(`/api/shop-material-options?${params}`, { signal: controller.signal, cache: 'no-store' });
-        const firstData = await firstResponse.json();
-        if (!firstResponse.ok || !firstData?.success) throw new Error(firstData?.error || 'Could not load product options');
-        const pageCount = Math.min(10, Number(firstData.data?.pagination?.totalPages) || 1);
-        const otherPages = await Promise.all(Array.from({ length: pageCount - 1 }, async (_, index) => {
-          const nextParams = new URLSearchParams(params);
-          nextParams.set('page', String(index + 2));
-          const response = await fetch(`/api/shop-material-options?${nextParams}`, { signal: controller.signal, cache: 'no-store' });
-          const data = await response.json();
-          if (!response.ok || !data?.success) throw new Error(data?.error || 'Could not load product options');
-          return data.data?.products || [];
-        }));
-        const categoryName = String(product.category?.name || '').trim().toLowerCase();
-        const productName = String(product.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-        const matches = [firstData.data?.products || [], ...otherPages]
-          .flat()
-          .filter((entry) => String(entry.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === productName
-            && String(entry.category || '').trim().toLowerCase() === categoryName)
-          .map((entry) => toStorefrontProduct(entry, categories))
-          .filter(Boolean);
-        if (matches.length > 1) {
-          matches.sort((a, b) => (Number(a.price) || Infinity) - (Number(b.price) || Infinity));
-          setVariantOptions(matches.map((entry, index) => ({ ...entry, option_label: `Option ${index + 1}` })));
-        }
-      } catch {
-        // Keep the options already loaded with the grouped homepage card.
-      } finally {
-        if (!controller.signal.aborted) setVariantLoading(false);
-      }
+      setVariantLoading(false);
       return;
     }
     try {
@@ -1543,7 +1469,7 @@ export default function Storefront({ categories, products, offers = [], content,
     } finally {
       if (!controller.signal.aborted) setVariantLoading(false);
     }
-  }, [catalogueFilters, categories]);
+  }, [catalogueFilters]);
   const openVariantOptions = useCallback((product, event) => {
     variantReturnFocusRef.current = event?.currentTarget || document.activeElement;
     setVariantProduct(product);
@@ -2054,7 +1980,7 @@ export default function Storefront({ categories, products, offers = [], content,
                     <Link href="/ShopNow/deals" className="store-section-note store-view-more">View More →</Link>
                   </div>
                   <ProductCarousel
-                    products={groupedDeals.slice(0, Math.floor(Math.min(groupedDeals.length, 8) / 4) * 4)}
+                    products={groupedDeals.slice(0, 8)}
                     sectionId="deals"
                     cart={cart}
                     canAdd={cart.length < 20}
@@ -2082,7 +2008,7 @@ export default function Storefront({ categories, products, offers = [], content,
                     <Link href="/ShopNow/featured" className="store-section-note store-view-more">View More →</Link>
                   </div>
                   <ProductCarousel
-                    products={groupedFeatured.slice(0, Math.floor(Math.min(groupedFeatured.length, 8) / 4) * 4)}
+                    products={groupedFeatured.slice(0, 8)}
                     sectionId="featured-products"
                     cart={cart}
                     canAdd={cart.length < 20}
@@ -2120,7 +2046,7 @@ export default function Storefront({ categories, products, offers = [], content,
                     <Link href="/ShopNow/arrivals" className="store-section-note store-view-more">View More →</Link>
                   </div>
                   <ProductCarousel
-                    products={groupedArrivals.slice(0, Math.floor(Math.min(groupedArrivals.length, 8) / 4) * 4)}
+                    products={groupedArrivals.slice(0, 8)}
                     sectionId="arrivals"
                     cart={cart}
                     canAdd={cart.length < 20}
@@ -2421,6 +2347,7 @@ export default function Storefront({ categories, products, offers = [], content,
                       promotions={promotions}
                       shippingSettings={shippingSettings}
                       priority={index < 4}
+                      singleAction
                     />
                   ))}
                 </div>
@@ -2701,6 +2628,7 @@ export default function Storefront({ categories, products, offers = [], content,
                       promotions={promotions}
                       shippingSettings={shippingSettings}
                       priority={index < 4}
+                      singleAction
                     />
                   ))}
                 </div>

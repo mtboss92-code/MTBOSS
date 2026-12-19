@@ -27,7 +27,7 @@ import {
   Zap,
   Sparkles,
 } from "lucide-react";
-import { getProductImage, ShopImage, cloudinaryCardImageUrl, getLowestBulkPrice, getProductPromotions, formatPromoSpend } from "./Storefront";
+import { getProductImage, ShopImage, cloudinaryCardImageUrl, getLowestBulkPrice, getProductPromotions, formatPromoSpend, groupShopProductsByName } from "./Storefront";
 import AutoSwipeGallery from "./AutoSwipeGallery";
 import {
   CATEGORY_NAV_TREE,
@@ -285,10 +285,14 @@ export default function MobileStorefront({
     categories,
     mobileView === "home" && !debouncedMobileSearch,
   );
+  const groupedMobileDeals = useMemo(() => groupShopProductsByName(mobileDeals), [mobileDeals]);
+  const groupedMobileFeatured = useMemo(() => groupShopProductsByName(mobileFeatured), [mobileFeatured]);
+  const groupedMobileArrivals = useMemo(() => groupShopProductsByName(mobileArrivals), [mobileArrivals]);
 
   // Products belonging to the active category / search (server-paginated)
-  const categoryProducts = mobilePagedProducts;
-  const searchResults = debouncedMobileSearch ? mobilePagedProducts : [];
+  const groupedMobileCatalog = useMemo(() => groupShopProductsByName(mobilePagedProducts), [mobilePagedProducts]);
+  const categoryProducts = groupedMobileCatalog;
+  const searchResults = debouncedMobileSearch ? groupedMobileCatalog : [];
   const { products: homeFeedProducts } = useShopCatalogue({
     categories,
     enabled: mobileView === "home" && !debouncedMobileSearch,
@@ -494,9 +498,9 @@ export default function MobileStorefront({
                 </section>
 
                 {[
-                  { key: "featured", title: "Featured Products", products: mobileFeatured },
-                  { key: "deals", title: "Deals on Materials", products: mobileDeals },
-                  { key: "arrivals", title: "New Arrivals", products: mobileArrivals },
+                  { key: "featured", title: "Featured Products", products: groupedMobileFeatured },
+                  { key: "deals", title: "Deals on Materials", products: groupedMobileDeals },
+                  { key: "arrivals", title: "New Arrivals", products: groupedMobileArrivals },
                 ].map((section) => (
                 <section key={section.key} className="mobile-quick-picks-section">
                   <div className="mobile-section-title-row">
@@ -899,17 +903,9 @@ const MobileProductCard = memo(function MobileProductCard({
             </button>
           ) : null}
 
-          {/* Action Row: Buy Now + Stepper or Add button */}
-          <div className="mobile-card-actions" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-            <button
-              type="button"
-              className={`mobile-buy-btn ${!isAvailable ? 'opacity-50 cursor-not-allowed' : ''}`}
-              disabled={!isAvailable}
-              onClick={() => variantCount > 1 ? onOptions(product) : onBuy(cartProduct)}
-            >
-              Buy Now
-            </button>
-            {quantity > 0 ? (
+          {/* A single action keeps grouped same-name options together. */}
+          <div className="mobile-card-actions" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '5px' }}>
+            {quantity > 0 && variantCount <= 1 ? (
               <div className="mobile-stepper" aria-label={`${product.name} quantity in cart`}>
                 <button
                   type="button"
@@ -931,7 +927,7 @@ const MobileProductCard = memo(function MobileProductCard({
               <button
                 type="button"
                 className={`mobile-add-btn ${!isAvailable ? 'opacity-50 cursor-not-allowed' : ''}`}
-                disabled={!isAvailable}
+                disabled={variantCount <= 1 && !isAvailable}
                 onClick={(e) => variantCount > 1 ? onOptions(product, e) : onAdd(cartProduct, e)}
               >
                 {!isAvailable ? "Out of Stock" : variantCount > 1 ? `${variantCount} Options` : "Add"}

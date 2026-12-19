@@ -19,7 +19,7 @@ export default function HomeFeaturedProducts({ section = "featured" }) {
     const controller = new AbortController();
     let cancelled = false;
 
-    fetch(`/api/shop-material-options?section=${section}&limit=${section === "deals" ? 10 : 12}&sort=${isArrivals ? "newest" : "featured"}`, {
+    fetch(`/api/shop-material-options?section=${section}&limit=48&sort=${isArrivals ? "newest" : "featured"}`, {
       signal: controller.signal,
       cache: "default",
     })
@@ -99,7 +99,7 @@ export default function HomeFeaturedProducts({ section = "featured" }) {
         <HomeFeaturedCarousel
           sectionId={`home-${section}-products`}
           title={title}
-          products={featured.slice(0, Math.floor(Math.min(featured.length, 8) / 4) * 4)}
+          products={featured.slice(0, 8)}
           grid
           loading={loading}
           selectedCity={selectedCity}

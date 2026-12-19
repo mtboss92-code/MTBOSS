@@ -212,15 +212,15 @@ export function useShopSections(categories = [], enabled = true) {
       setLoading(true);
       try {
         const [dealsRes, featuredRes, arrivalsRes] = await Promise.all([
-          fetch("/api/shop-material-options?section=deals&limit=6&sort=featured", {
+          fetch("/api/shop-material-options?section=deals&limit=48&sort=featured", {
             signal: controller.signal,
             cache: "default",
           }).then(parseJson),
-          fetch("/api/shop-material-options?section=featured&limit=12&sort=featured", {
+          fetch("/api/shop-material-options?section=featured&limit=48&sort=featured", {
             signal: controller.signal,
             cache: "default",
           }).then(parseJson),
-          fetch("/api/shop-material-options?section=arrivals&limit=12&sort=newest", {
+          fetch("/api/shop-material-options?section=arrivals&limit=48&sort=newest", {
             signal: controller.signal,
             cache: "default",
           }).then(parseJson),
