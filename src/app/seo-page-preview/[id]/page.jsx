@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import SeoLandingPageTemplate from '@/app/components/seo-pages/SeoLandingPageTemplate';
 import { normalizePage, readJson, statusMeta } from '@/app/seo/components/seoPageShared';
 
 export default function SeoPageStandalonePreview() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id;
   const [page, setPage] = useState(null);
   const [error, setError] = useState('');
@@ -68,7 +69,7 @@ export default function SeoPageStandalonePreview() {
       <div className="preview-actions">
         <span className={`preview-status ${statusTone}`}>{statusLabel}</span>
         {canEdit && <Link className="preview-button secondary" href={`/seo/pages/${id}`}>Edit page</Link>}
-        <button className="preview-button" type="button" onClick={() => window.close()}>Close tab</button>
+        <button className="preview-button" type="button" onClick={() => { if (window.history.length > 1) router.back(); else window.close(); }}>Back</button>
       </div>
     </header>
     <SeoLandingPageTemplate page={page} />

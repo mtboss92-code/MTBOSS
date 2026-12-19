@@ -4,10 +4,12 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import { SeoStaffContext } from './SeoStaffContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Braces, ChevronLeft, ChevronRight, Eye, FileSearch, FileText, Image as ImageIcon, Link2, RotateCcw, Save, Send, Trash2, Wrench } from 'lucide-react';
+import { ArrowLeft, Braces, CheckCircle2, ChevronLeft, ChevronRight, Eye, FileSearch, FileText, Image as ImageIcon, Link2, Plus, RotateCcw, Save, Send, Sparkles, Trash2, Wrench } from 'lucide-react';
 import ContentSectionBuilder, { ContentRichTextEditor } from './ContentSectionBuilder';
+import SeoPageLivePreview from './SeoPageLivePreview';
+import { buildAutoSchema } from '@/app/components/seo-pages/seoPageSchema';
 import {
-  emptyFaq, emptyPage, emptySection, normalizePage, readJson, schemaToText, slugify, statusMeta, toPayload, uid,
+  emptyFaq, emptyPage, emptySection, normalizePage, parseSchemaText, readJson, schemaToText, slugify, statusMeta, stripSchemaScriptTags, toPayload, uid,
 } from './seoPageShared';
 
 const HERO_IMAGES = [
@@ -57,9 +59,19 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   const [page, setPage] = useState(() => normalizePage(initialMapped || emptyPage()));
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [draftDismissed, setDraftDismissed] = useState(false);
+  const [services, setServices] = useState([]);
+  const [serviceSearch, setServiceSearch] = useState('');
+  const [showManualServiceForm, setShowManualServiceForm] = useState(false);
+  const [manualServiceTitle, setManualServiceTitle] = useState('');
+  const [manualServicePath, setManualServicePath] = useState('');
+  const [manualServiceDesc, setManualServiceDesc] = useState('');
   const [linkSearch, setLinkSearch] = useState('');
   const [linkResults, setLinkResults] = useState([]);
+  const [showManualLinkForm, setShowManualLinkForm] = useState(false);
+  const [manualLinkTitle, setManualLinkTitle] = useState('');
+  const [manualLinkHref, setManualLinkHref] = useState('');
   const [schemaText, setSchemaText] = useState(() => {
     const n = normalizePage(initialMapped || emptyPage());
     return schemaToText(n.schemaJson || n.schema);
@@ -109,6 +121,11 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   }, [page, draftStorageKey, ready, draftBanner]);
 
   useEffect(() => {
+    if (tab !== 3) return;
+    fetch('/api/seo/entities?type=SERVICE').then((r) => r.json()).then((d) => setServices(d.data || [])).catch(() => setServices([]));
+  }, [tab]);
+
+  useEffect(() => {
     if (tab !== 4) return;
     const timer = setTimeout(async () => {
       const search = linkSearch.trim();
@@ -146,23 +163,20 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     setMessage('Local draft discarded.');
   };
 
-  function openPreviewInNewTab() {
-    const previewKey = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    try {
-      const storageKey = `mtboss-seo-preview-${staff.id}-${previewKey}`;
-      localStorage.setItem(storageKey, JSON.stringify(normalizePage({ ...page, schemaJson: schemaText })));
-      const opened = window.open(`/seo-page-preview/draft?preview=${encodeURIComponent(previewKey)}`, '_blank');
-      if (!opened) {
-        localStorage.removeItem(storageKey);
-        setMessage('Preview could not open. Allow pop-ups for this site and try again.');
-      } else opened.opener = null;
-    } catch {
-      setMessage('Could not prepare the preview. Please save the draft and try again.');
-    }
+  function handlePreviewClick() {
+    setPreview(true);
   }
 
   async function saveDraft() {
-    setSaving(true); setMessage('');
+    setMessage('');
+    if (stripSchemaScriptTags(schemaText)) {
+      const parsed = parseSchemaText(schemaText);
+      if (parsed.error || !parsed.value) {
+        setMessage(`Invalid JSON-LD Schema: ${parsed.error || 'Check syntax in tab 6.'}`);
+        return null;
+      }
+    }
+    setSaving(true);
     const payload = toPayload({ ...page, schemaJson: schemaText, schema: schemaText });
     if (!payload.slug && payload.title) payload.slug = slugify(payload.title);
     const response = await fetch(currentId ? `/api/seo/pages/${currentId}` : '/api/seo/pages', {
@@ -214,6 +228,58 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   }
 
   if (!ready) return <div role="status">{message || 'Loading SEO page…'}</div>;
+
+  const filteredServices = (services || []).filter((item) => {
+    const term = serviceSearch.trim().toLowerCase();
+    return !term || `${item.label || item.title || ''} ${item.slug || ''}`.toLowerCase().includes(term);
+  });
+
+  const cleanedSchemaText = stripSchemaScriptTags(schemaText);
+  const parsedSchemaStatus = cleanedSchemaText ? parseSchemaText(schemaText) : { value: null, error: '' };
+  const schemaStatus = !cleanedSchemaText
+    ? { state: 'auto', text: 'Blank — auto JSON-LD schema will be generated on publish.' }
+    : (parsedSchemaStatus.error || !parsedSchemaStatus.value
+      ? { state: 'invalid', text: parsedSchemaStatus.error || 'Invalid JSON syntax.' }
+      : { state: 'valid', text: 'Valid JSON-LD schema ready to save.' });
+
+  const manualServices = Array.isArray(page.manualServices) ? page.manualServices : [];
+
+  const addManualService = () => {
+    const title = manualServiceTitle.trim();
+    const rawPath = manualServicePath.trim();
+    if (!title && !rawPath) {
+      setMessage('Enter a service title and URL path under https://www.mtboss.in/.');
+      return;
+    }
+    const href = /^https?:\/\//i.test(rawPath)
+      ? rawPath
+      : `https://www.mtboss.in/${rawPath.replace(/^\/+/, '')}`;
+    const nextItem = {
+      id: uid('msvc'),
+      title: title || rawPath.replace(/^\/+/, ''),
+      href,
+      description: manualServiceDesc.trim(),
+    };
+    setField('manualServices', [...manualServices, nextItem]);
+    setManualServiceTitle('');
+    setManualServicePath('');
+    setManualServiceDesc('');
+    setMessage('Manual service added.');
+  };
+
+  const addManualLink = () => {
+    const title = manualLinkTitle.trim();
+    const href = manualLinkHref.trim();
+    if (!title || !href) {
+      setMessage('Enter both link title and URL/path.');
+      return;
+    }
+    setField('relatedLinks', [...page.relatedLinks, { type: 'manual', title, href, id: uid('link') }]);
+    setManualLinkTitle('');
+    setManualLinkHref('');
+    setMessage('Manual link added.');
+  };
+
   const pathPreview = `/${page.slug || '[slug]'}`;
   const [statusLabel, statusTone] = statusMeta(page.status);
 
@@ -228,12 +294,12 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           </div>
         </div>
         <div className="cms-editor-actions">
-          <button type="button" className="seo-btn outline" onClick={openPreviewInNewTab}><Eye aria-hidden="true" />Preview</button>
+          <button type="button" className="seo-btn outline" onClick={handlePreviewClick}><Eye aria-hidden="true" />Preview</button>
           <button type="button" className="seo-btn secondary" disabled={saving} onClick={saveDraft}><Save aria-hidden="true" />{saving ? 'Saving…' : 'Save Draft'}</button>
           <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
         </div>
       </header>
-      {message && <div className={`seo-alert ${/saved|Submitted|Published|restored/i.test(message) ? 'seo-success' : ''}`}>{message}</div>}
+      {message && <div className={`seo-alert ${/saved|Submitted|Published|restored|valid|Formatted|generated|cleared|added|removed/i.test(message) ? 'seo-success' : ''}`}>{message}</div>}
       {draftBanner && <div className="seo-draft-banner">
         <div><RotateCcw aria-hidden="true" /><span><strong>Unsaved local draft found</strong><small>Restore locally saved changes or continue with the current version.</small></span></div>
         <div><button type="button" className="seo-btn outline" onClick={restoreDraft}>Restore draft</button><button type="button" className="seo-draft-dismiss" onClick={() => setDraftDismissed(true)}>Not now</button></div>
@@ -341,62 +407,244 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </>}
 
         {tab === 3 && <>
-          <div className="seo-card seo-default-sections"><h3>Default page sections</h3><p className="seo-muted">These sections are enabled by default on every SEO page.</p><div className="seo-default-checks">
-            {[['showQuickHomeServices', 'Quick Home Services'], ['showConstructionServices', 'Construction Services'], ['showFreePlanningTool', 'Free Planning Tool / Construction Budget Calculator']].map(([field, label]) => <label key={field}><input type="checkbox" checked={page[field] !== false} onChange={(e) => setField(field, e.target.checked)} />{label}</label>)}
-          </div></div>
-        </>}
+          <div className="seo-card seo-default-sections">
+            <h3>Default page sections</h3>
+            <p className="seo-muted">Choose which global MTBoss blocks are shown on this landing page.</p>
+            <div className="seo-default-checks">
+              {[['showQuickHomeServices', 'Quick Home Services'], ['showConstructionServices', 'Construction Services'], ['showFreePlanningTool', 'Free Planning Tool / Budget Calculator'], ['showFooter', 'Footer']].map(([field, label]) => (
+                <label key={field} className="seo-check-pill">
+                  <input type="checkbox" checked={page[field] !== false} onChange={(e) => setField(field, e.target.checked)} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
 
-        {tab === 4 && <>
-          <div className="seo-toolbar"><div><h3>Related Pages & Internal Linking</h3><p className="seo-muted">Search published SEO pages and blogs.</p></div><input className="seo-input" style={{ maxWidth: 320 }} placeholder="Search by title or slug…" value={linkSearch} onChange={(e) => setLinkSearch(e.target.value)} /></div>
-          <div className="cms-select-grid">
-            {[...new Map([...page.relatedLinks.filter((link) => ['page', 'blog'].includes(link.type)), ...linkResults].map((link) => [link.href, link])).values()]
-            .filter((item) => !linkSearch.trim() || (item.title + ' ' + item.href).toLowerCase().includes(linkSearch.trim().toLowerCase()))
-            .sort((a, b) => Number(page.relatedLinks.some((link) => link.href === b.href)) - Number(page.relatedLinks.some((link) => link.href === a.href)))
-            .map((item) => {
-              const selected = page.relatedLinks.some((link) => link.href === item.href);
+          <div className="seo-toolbar seo-compact-toolbar">
+            <div>
+              <h3>Related MTBoss Services</h3>
+              <p className="seo-muted">Select published catalog services or add custom MTBoss service links.</p>
+            </div>
+            <div className="seo-toolbar-right">
+              <input className="seo-input" placeholder="Search services…" value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} />
+              <button type="button" className="seo-btn secondary seo-nowrap" onClick={() => setShowManualServiceForm((v) => !v)}>
+                <Plus aria-hidden="true" />{showManualServiceForm ? 'Hide Manual Form' : 'Add Manual Service'}
+              </button>
+            </div>
+          </div>
+
+          {showManualServiceForm && (
+            <div className="seo-card seo-manual-box">
+              <div className="seo-manual-head">
+                <strong>Add Manual Service</strong>
+                <span className="seo-muted">Base URL: <code>https://www.mtboss.in/</code></span>
+              </div>
+              <div className="seo-manual-service-form">
+                <input
+                  className="seo-input"
+                  placeholder="Service title (e.g. Home Construction in Moradabad)"
+                  value={manualServiceTitle}
+                  onChange={(e) => setManualServiceTitle(e.target.value)}
+                />
+                <div className="seo-url-prefix-wrap">
+                  <span className="seo-url-prefix">https://www.mtboss.in/</span>
+                  <input
+                    className="seo-input seo-url-prefix-input"
+                    placeholder="construction-services"
+                    value={manualServicePath}
+                    onChange={(e) => setManualServicePath(e.target.value)}
+                  />
+                </div>
+                <input
+                  className="seo-input"
+                  placeholder="Short description (optional)"
+                  value={manualServiceDesc}
+                  onChange={(e) => setManualServiceDesc(e.target.value)}
+                />
+                <button type="button" className="seo-btn seo-nowrap" onClick={addManualService}><Plus aria-hidden="true" />Add Service</button>
+              </div>
+            </div>
+          )}
+
+          {manualServices.length > 0 && (
+            <div className="seo-card seo-compact-list-card">
+              <div className="seo-compact-list-head">
+                <strong>Manual Services ({manualServices.length})</strong>
+                <button type="button" className="seo-btn secondary seo-btn-sm" onClick={() => setShowManualServiceForm(true)}><Plus aria-hidden="true" />Add Another</button>
+              </div>
+              <div className="seo-compact-list">
+                {manualServices.map((svc, idx) => (
+                  <div key={svc.id || idx} className="seo-compact-row seo-manual-service-row">
+                    <input
+                      className="seo-input"
+                      aria-label={`Manual service ${idx + 1} title`}
+                      placeholder="Service title"
+                      value={svc.title || ''}
+                      onChange={(e) => setField('manualServices', manualServices.map((item, i) => i === idx ? { ...item, title: e.target.value } : item))}
+                    />
+                    <div className="seo-url-prefix-wrap">
+                      <span className="seo-url-prefix">https://www.mtboss.in/</span>
+                      <input
+                        className="seo-input seo-url-prefix-input"
+                        aria-label={`Manual service ${idx + 1} URL`}
+                        placeholder="service-path"
+                        value={String(svc.href || '').replace(/^https?:\/\/(?:www\.)?mtboss\.in\//i, '')}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          const href = /^https?:\/\//i.test(v) ? v : `https://www.mtboss.in/${v.replace(/^\/+/, '')}`;
+                          setField('manualServices', manualServices.map((item, i) => i === idx ? { ...item, href } : item));
+                        }}
+                      />
+                    </div>
+                    <input
+                      className="seo-input"
+                      aria-label={`Manual service ${idx + 1} description`}
+                      placeholder="Description (optional)"
+                      value={svc.description || ''}
+                      onChange={(e) => setField('manualServices', manualServices.map((item, i) => i === idx ? { ...item, description: e.target.value } : item))}
+                    />
+                    <button
+                      type="button"
+                      className="seo-icon-danger"
+                      title="Remove service"
+                      aria-label={`Remove ${svc.title || 'manual service'}`}
+                      onClick={() => setField('manualServices', manualServices.filter((_, i) => i !== idx))}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="cms-select-grid compact">
+            {filteredServices.map((service) => {
+              const id = Number(service.id);
+              const checked = page.relatedServiceIds.includes(id);
               return (
-                <label key={`${item.type}-${item.id}`} className={`cms-select-card ${selected ? 'on' : ''}`}>
-                  <input type="checkbox" checked={selected} onChange={() => setField('relatedLinks', selected ? page.relatedLinks.filter((link) => link.href !== item.href) : [...page.relatedLinks, item])} />
-                  <div><strong>{item.title}</strong><div className="seo-muted">{item.href}</div></div>
+                <label key={service.id} className={`cms-select-card ${checked ? 'on' : ''}`}>
+                  <input type="checkbox" checked={checked} onChange={() => setField('relatedServiceIds', checked ? page.relatedServiceIds.filter((item) => item !== id) : [...page.relatedServiceIds, id])} />
+                  <div className="cms-select-card-body">
+                    <strong>{service.label || service.title}</strong>
+                    <div className="seo-muted">{service.slug || service.id}</div>
+                  </div>
                 </label>
               );
             })}
+            {!filteredServices.length && <div className="cms-empty">No catalog services matched your search. You can still add custom services above.</div>}
           </div>
-          <h3>Custom Links</h3>
-          {page.relatedLinks.map((link, index) => !['page', 'blog'].includes(link.type) && <div className="seo-row" key={link.id || index}>
-            <label>Link title<input className="seo-input" value={link.title || ''} onChange={(e) => setField('relatedLinks', page.relatedLinks.map((item, i) => i === index ? { ...item, title: e.target.value } : item))} /></label>
-            <label>Link URL<input className="seo-input" value={link.href || ''} onChange={(e) => setField('relatedLinks', page.relatedLinks.map((item, i) => i === index ? { ...item, href: e.target.value } : item))} /></label>
-            <button type="button" className="seo-btn danger" onClick={() => setField('relatedLinks', page.relatedLinks.filter((_, i) => i !== index))}>Remove link</button>
-          </div>)}
-          <div className="seo-row">
-            <input className="seo-input" placeholder="Manual title" id="manual-title" />
-            <input className="seo-input" placeholder="/path-or-url" id="manual-href" />
-            <button type="button" className="seo-btn secondary" onClick={() => {
-              const title = document.getElementById('manual-title')?.value || '';
-              const href = document.getElementById('manual-href')?.value || '';
-              if (!title || !href) return;
-              setField('relatedLinks', [...page.relatedLinks, { type: 'manual', title, href, id: uid('link') }]);
-            }}>Add Manual Link</button>
+        </>}
+
+        {tab === 4 && <>
+          <div className="seo-toolbar seo-compact-toolbar">
+            <div>
+              <h3>Related Pages &amp; Internal Linking</h3>
+              <p className="seo-muted">Select published SEO pages/blogs or add custom internal links.</p>
+            </div>
+            <div className="seo-toolbar-right">
+              <input className="seo-input" placeholder="Search by title or slug…" value={linkSearch} onChange={(e) => setLinkSearch(e.target.value)} />
+              <button type="button" className="seo-btn secondary seo-nowrap" onClick={() => setShowManualLinkForm((v) => !v)}>
+                <Plus aria-hidden="true" />Add Manual Link
+              </button>
+            </div>
+          </div>
+
+          {showManualLinkForm && (
+            <div className="seo-card seo-manual-box">
+              <div className="seo-manual-link-form">
+                <input className="seo-input" placeholder="Link title (e.g. Construction Budget Calculator)" value={manualLinkTitle} onChange={(e) => setManualLinkTitle(e.target.value)} />
+                <input className="seo-input" placeholder="/path-or-url (e.g. /calculator)" value={manualLinkHref} onChange={(e) => setManualLinkHref(e.target.value)} />
+                <button type="button" className="seo-btn seo-nowrap" onClick={addManualLink}><Plus aria-hidden="true" />Add</button>
+              </div>
+            </div>
+          )}
+
+          {page.relatedLinks.length > 0 && (
+            <div className="seo-card seo-compact-list-card">
+              <div className="seo-compact-list-head">
+                <strong>Selected &amp; Custom Links ({page.relatedLinks.length})</strong>
+              </div>
+              <div className="seo-compact-list">
+                {page.relatedLinks.map((link, idx) => (
+                  <div key={link.id || `${link.href}-${idx}`} className="seo-compact-row">
+                    <input
+                      className="seo-input"
+                      aria-label={`Link ${idx + 1} title`}
+                      value={link.title || ''}
+                      onChange={(e) => setField('relatedLinks', page.relatedLinks.map((item, i) => i === idx ? { ...item, title: e.target.value } : item))}
+                    />
+                    <input
+                      className="seo-input"
+                      aria-label={`Link ${idx + 1} URL`}
+                      value={link.href || ''}
+                      onChange={(e) => setField('relatedLinks', page.relatedLinks.map((item, i) => i === idx ? { ...item, href: e.target.value } : item))}
+                    />
+                    <button
+                      type="button"
+                      className="seo-icon-danger"
+                      title="Remove link"
+                      aria-label={`Remove ${link.title || link.href || 'link'}`}
+                      onClick={() => setField('relatedLinks', page.relatedLinks.filter((_, i) => i !== idx))}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="cms-select-grid compact">
+            {[...new Map([...page.relatedLinks.filter((link) => ['page', 'blog'].includes(link.type)), ...linkResults].map((link) => [link.href, link])).values()]
+              .filter((item) => !linkSearch.trim() || `${item.title || ''} ${item.href || ''}`.toLowerCase().includes(linkSearch.trim().toLowerCase()))
+              .sort((a, b) => Number(page.relatedLinks.some((link) => link.href === b.href)) - Number(page.relatedLinks.some((link) => link.href === a.href)))
+              .map((item) => {
+                const selected = page.relatedLinks.some((link) => link.href === item.href);
+                return (
+                  <label key={`${item.type}-${item.id}`} className={`cms-select-card ${selected ? 'on' : ''}`}>
+                    <input type="checkbox" checked={selected} onChange={() => setField('relatedLinks', selected ? page.relatedLinks.filter((link) => link.href !== item.href) : [...page.relatedLinks, item])} />
+                    <div className="cms-select-card-body"><strong>{item.title}</strong><div className="seo-muted">{item.href}</div></div>
+                  </label>
+                );
+              })}
           </div>
         </>}
 
         {tab === 5 && <>
           <div className="seo-toolbar">
-            <h3>Upload Schema</h3>
+            <div>
+              <h3>Upload Schema (JSON-LD)</h3>
+              <p className={`seo-schema-status ${schemaStatus.state}`}>
+                <CheckCircle2 aria-hidden="true" />
+                <span>{schemaStatus.text}</span>
+              </p>
+            </div>
             <a className="seo-btn secondary" href="https://search.google.com/test/rich-results" target="_blank" rel="noreferrer">Test in Google Rich Results</a>
           </div>
           <div className="seo-import-actions">
             <button type="button" className="seo-btn secondary" onClick={() => {
-              try { JSON.parse(schemaText || '{}'); setMessage('JSON is valid.'); }
-              catch (error) { setMessage(`Invalid JSON: ${error.message}`); }
+              const generated = buildAutoSchema(normalizePage({ ...page, schemaJson: null }));
+              setSchemaText(JSON.stringify(generated, null, 2));
+              setMessage('Auto schema generated and ready.');
+            }}><Sparkles aria-hidden="true" />Generate Auto Schema</button>
+            <button type="button" className="seo-btn secondary" onClick={() => {
+              if (!stripSchemaScriptTags(schemaText)) { setMessage('Schema is empty — auto schema will be used on publish.'); return; }
+              const parsed = parseSchemaText(schemaText);
+              if (parsed.error || !parsed.value) setMessage(`Invalid JSON: ${parsed.error}`);
+              else setMessage('Schema JSON-LD is valid.');
             }}>Validate JSON</button>
             <button type="button" className="seo-btn secondary" onClick={() => {
-              try { setSchemaText(JSON.stringify(JSON.parse(schemaText || '{}'), null, 2)); setMessage('Formatted.'); }
-              catch (error) { setMessage(`Invalid JSON: ${error.message}`); }
+              if (!stripSchemaScriptTags(schemaText)) { setMessage('Enter JSON-LD first or click Generate Auto Schema.'); return; }
+              const parsed = parseSchemaText(schemaText);
+              if (parsed.error || !parsed.value) setMessage(`Invalid JSON: ${parsed.error}`);
+              else { setSchemaText(JSON.stringify(parsed.value, null, 2)); setMessage('Formatted.'); }
             }}>Format JSON</button>
             <button type="button" className="seo-btn danger" onClick={() => { setSchemaText(''); setMessage('Schema cleared.'); }}>Clear Schema</button>
           </div>
-          <label>JSON-LD Code<textarea className="seo-textarea" style={{ minHeight: 280, fontFamily: 'monospace' }} value={schemaText} onChange={(e) => setSchemaText(e.target.value)} /></label>
+          <label>JSON-LD Code <span className="seo-muted">(Paste JSON-LD or &lt;script type=&quot;application/ld+json&quot;&gt; block)</span>
+            <textarea className="seo-textarea" style={{ minHeight: 280, fontFamily: 'monospace' }} placeholder="Leave blank for automatic WebPage + BreadcrumbList + Organization + FAQPage schema, or click Generate Auto Schema above." value={schemaText} onChange={(e) => setSchemaText(e.target.value)} />
+          </label>
         </>}
       </div>
 
@@ -415,6 +663,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </div>
       </div>
 
+      {preview && <SeoPageLivePreview page={normalizePage({ ...page, schemaJson: schemaText })} onClose={() => setPreview(false)} />}
     </div>
   );
 }

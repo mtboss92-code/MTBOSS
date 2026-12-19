@@ -15,17 +15,42 @@ import {
 } from 'lucide-react';
 
 export const DEFAULT_SECTION_LAYOUTS = [
-  { value: 'text', label: 'Standard Text (Paragraphs)' },
-  { value: 'image-left', label: 'Image on Left' },
-  { value: 'highlight', label: 'Highlighted Section' },
-  { value: 'image-right', label: 'Image on Right' },
-  { value: 'full-width', label: 'Full Width' },
-  { value: 'cards', label: 'Cards' },
-  { value: 'list', label: 'List' },
-  { value: 'cta', label: 'Call to Action' },
+  { value: 'text', label: 'Standard Text (Paragraphs)', badge: 'TEXT', hint: 'Standard readable article paragraphs.' },
+  { value: 'highlight', label: 'Highlighted Section', badge: 'HIGHLIGHT', hint: 'Highlighted callout panel to draw reader attention.' },
+  { value: 'full-width', label: 'Full Width', badge: 'FULL WIDTH', hint: 'Wide layout spanning the full section container.' },
+  { value: 'cards', label: 'Cards', badge: 'CARDS', hint: 'Renders list items as clean visual feature cards.' },
+  { value: 'list', label: 'List', badge: 'LIST', hint: 'Structured bullet list with generous row spacing.' },
+  { value: 'checklist', label: 'Checklist (Blue Tick)', badge: 'CHECKLIST', hint: 'Renders list items with blue checkmark ticks.' },
+  { value: 'cta', label: 'Call to Action', badge: 'CTA', hint: 'Emphasized conversion block with an optional action button.' },
 ];
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6];
+
+const AlignedImage = ImageExtension.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      'data-align': {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-align') || null,
+        renderHTML: (attributes) => (attributes['data-align'] ? { 'data-align': attributes['data-align'] } : {}),
+      },
+    };
+  },
+}).configure({ inline: true });
+
+function hasCheckboxInSelection(editor) {
+  if (!editor?.state?.selection) return false;
+  let found = false;
+  editor.state.selection.$from.parent.descendants((node) => {
+    if (node.type.name === 'checkbox') {
+      found = true;
+      return false;
+    }
+    return true;
+  });
+  return found;
+}
 
 const CheckboxNode = Node.create({
   name: 'checkbox',
@@ -79,7 +104,7 @@ export function ContentRichTextEditor({ html = '', onChange, label = 'Rich text 
     const editor = new Editor({
       element: editorRef.current,
       extensions: [StarterKit.configure({ link: { openOnClick: false } }), TableKit, CheckboxNode,
-        ImageExtension.configure({ inline: true }), TextAlign.configure({ types: ['heading', 'paragraph'] })],
+        AlignedImage, TextAlign.configure({ types: ['heading', 'paragraph'] })],
       content: DOMPurify.sanitize(latest.current.html),
       editorProps: { attributes: { class: 'content-builder-editor cms-rich-editor', role: 'textbox',
         'aria-label': label, 'aria-multiline': 'true' },
@@ -113,6 +138,10 @@ export function ContentRichTextEditor({ html = '', onChange, label = 'Rich text 
   useEffect(() => { instance.current?.view.dom.setAttribute('aria-label', label); }, [label]);
   const run = (action, ...args) => {
     if (!editor) return;
+    if (action === 'setTextAlign' && editor.isActive('image')) {
+      const dir = args[0];
+      return editor.chain().focus().updateAttributes('image', { 'data-align': dir === 'justify' ? 'none' : dir }).run();
+    }
     const chain = editor.chain().focus();
     const selection = editor.state.selection;
     const expandBlock = selection.empty && selection.$from.parent.isTextblock &&
@@ -133,7 +162,7 @@ export function ContentRichTextEditor({ html = '', onChange, label = 'Rich text 
     if (!editor.isActive('bulletList') && !editor.isActive('orderedList')) {
       chain.toggleBulletList();
     }
-    chain.insertContent([{ type: 'checkbox', attrs: { checked: false } }, { type: 'text', text: ' ' }]).run();
+    chain.insertContent([{ type: 'checkbox', attrs: { checked: true } }, { type: 'text', text: ' ' }]).run();
   };
   const insertTable = () => {
     run('insertTable', { rows: Math.min(20, Math.max(1, Math.trunc(tableRows) || 3)),
@@ -164,7 +193,7 @@ export function ContentRichTextEditor({ html = '', onChange, label = 'Rich text 
       <span className="content-builder-divider" aria-hidden="true" />
       <RichButton title="Bulleted list" active={active('bulletList')} onClick={() => run('toggleBulletList')}><List /></RichButton>
       <RichButton title="Numbered list" active={active('orderedList')} onClick={() => run('toggleOrderedList')}><ListOrdered /></RichButton>
-      <RichButton title="Insert checkbox" onClick={insertCheckbox}><ListChecks /></RichButton>
+      <RichButton title="Insert checkbox" active={hasCheckboxInSelection(editor)} onClick={insertCheckbox}><ListChecks /></RichButton>
       <RichButton title="Blockquote" active={active('blockquote')} onClick={() => run('toggleBlockquote')}><Quote /></RichButton>
       <RichButton title="Code block" active={active('codeBlock')} onClick={() => run('toggleCodeBlock')}><Code2 /></RichButton>
       <RichButton title="Insert table" onClick={() => { setTableOpen(true); }}><Table2 /></RichButton>
@@ -236,13 +265,23 @@ export default function ContentSectionBuilder({
     <div className="content-builder-list">
       {sections.map((section, index) => {
         const headingLevel = Math.min(6, Math.max(1, Number(String(section.headingLevel || 1).replace(/\D/g, '')) || 1));
-        const layout = section.layout === 'standard' ? defaultLayout : section.layout || defaultLayout;
+        const rawLayout = section.layout === 'standard' ? defaultLayout : section.layout || defaultLayout;
+        const layoutOption = layoutOptions.find((option) => option.value === rawLayout) || layoutOptions[0] || DEFAULT_SECTION_LAYOUTS[0];
+        const layout = layoutOption.value;
         const headingMissing = !String(section.heading || '').trim();
-        return <section className="content-builder-card" key={section.id || `section-${index}`}>
+        const addChecklistItem = () => {
+          const currentHtml = getHtml(section) || '';
+          const snippet = '<ul><li><input type="checkbox" checked="checked" /> Checklist item</li></ul>';
+          const nextHtml = /<\/ul>\s*$/i.test(currentHtml.trim())
+            ? currentHtml.trim().replace(/<\/ul>\s*$/i, '<li><input type="checkbox" checked="checked" /> Checklist item</li></ul>')
+            : `${currentHtml}${snippet}`;
+          update(index, (current) => withHtml(current, nextHtml));
+        };
+        return <section className="content-builder-card" data-layout={layout} key={section.id || `section-${index}`}>
           <header className="content-builder-card-head">
             <span className="content-builder-number">#{index + 1}</span>
             <strong>{section.heading || 'New Section Heading'}</strong>
-            <span className="content-builder-type">TEXT</span>
+            <span className="content-builder-type" data-layout={layout}>{layoutOption.badge || layout.toUpperCase()}</span>
             <div className="content-builder-actions">
               <button type="button" title="Move section up" aria-label={`Move section ${index + 1} up`} disabled={index === 0} onClick={() => move(index, -1)}><ChevronUp aria-hidden="true" /></button>
               <button type="button" title="Move section down" aria-label={`Move section ${index + 1} down`} disabled={index === sections.length - 1} onClick={() => move(index, 1)}><ChevronDown aria-hidden="true" /></button>
@@ -266,7 +305,38 @@ export default function ContentSectionBuilder({
               <select className="seo-select" value={layout} onChange={(event) => update(index, (current) => ({ ...current, layout: event.target.value }))}>{layoutOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
             </label>
           </div>
-          <div className="content-builder-body">Body Text / Explanation <span>(Blank lines represent paragraph breaks)</span>
+          <div className="content-builder-layout-banner" data-layout={layout}>
+            <div className="content-builder-layout-summary">
+              <span className="content-builder-layout-pill" data-layout={layout}>{layoutOption.label}</span>
+              <span className="content-builder-layout-hint">{layoutOption.hint || 'Custom section layout active.'}</span>
+            </div>
+            {layout === 'checklist' && (
+              <button type="button" className="seo-btn seo-btn-sm content-builder-checklist-btn" onClick={addChecklistItem}>
+                <ListChecks aria-hidden="true" />Add Blue Tick Item
+              </button>
+            )}
+          </div>
+          {layout === 'cta' && (
+            <div className="content-builder-cta-fields">
+              <label>CTA Button Text
+                <input
+                  className="seo-input"
+                  placeholder="e.g. Get Free Construction Estimate"
+                  value={section.cta?.text || ''}
+                  onChange={(event) => update(index, (current) => ({ ...current, cta: { ...(current.cta || {}), text: event.target.value } }))}
+                />
+              </label>
+              <label>CTA Button Link
+                <input
+                  className="seo-input"
+                  placeholder="https://www.mtboss.in/calculator or #contact"
+                  value={section.cta?.href || ''}
+                  onChange={(event) => update(index, (current) => ({ ...current, cta: { ...(current.cta || {}), href: event.target.value } }))}
+                />
+              </label>
+            </div>
+          )}
+          <div className="content-builder-body" data-layout={layout}>Body Text / Explanation <span>(Blank lines represent paragraph breaks)</span>
             <ContentRichTextEditor label={`Section ${index + 1} body`} html={getHtml(section)} onChange={(html) => update(index, (current) => withHtml(current, html))} />
           </div>
         </section>;
