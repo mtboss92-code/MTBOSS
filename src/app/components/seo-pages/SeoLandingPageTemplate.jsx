@@ -242,8 +242,8 @@ const CSS = `
 .sp-sec.is-cards .sp-prose ul > li{background:#f8fbff;border:1px solid #dbe6fb;border-radius:10px;padding:12px 14px;margin:0}
 .sp-sec.is-list .sp-prose ul > li{padding:6px 0;border-bottom:1px dashed #e2e8f0}
 .sp-sec.is-checklist .sp-prose ul{list-style:none;padding-left:0;display:grid;gap:8px}
-.sp-sec.is-checklist .sp-prose ul > li{position:relative;padding-left:28px;margin:0;display:flex;align-items:flex-start;gap:8px}
-.sp-sec.is-checklist .sp-prose ul > li:not(:has(> input[type="checkbox"]))::before{content:'✓';position:absolute;left:0;top:4px;width:19px;height:19px;border-radius:5px;background:#1677ff;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;line-height:1}
+.sp-sec.is-checklist .sp-prose ul > li{position:relative;padding-left:24px;margin:0;display:flex;align-items:flex-start;gap:8px}
+.sp-sec.is-checklist .sp-prose ul > li:not(:has(> input[type="checkbox"]))::before{content:'✓';position:absolute;left:0;top:1px;width:18px;height:20px;background:transparent;color:#1677ff;font-size:17px;font-weight:900;display:grid;place-items:center;line-height:1}
 .sp-sec.is-checklist .sp-prose input[type="checkbox"]{accent-color:#1677ff;margin:5px 0 0}
 .sp-manual-svc-card strong{display:block}.sp-manual-svc-card small{display:block;font-weight:400;font-size:13px;color:#52627f}
 .sp-sec-body > h1{font-size:32px;color:#0b1629;margin:0 0 12px;font-weight:800}.sp-sec-body > h2{font-size:28px;color:#0b1629;margin:0 0 10px;font-weight:800}.sp-sec-body > h3{font-size:22px;color:#0b1629;margin:0 0 8px;font-weight:800}.sp-sec-body > h4{font-size:18px;color:#0b1629;margin:0 0 8px;font-weight:800}.sp-sec-body > h5,.sp-sec-body > h6{font-size:16px;color:#0b1629;margin:0 0 8px;font-weight:800}
@@ -258,7 +258,7 @@ const CSS = `
 .sp-prose ul[data-type="taskList"],.sp-prose ul:has(input[type="checkbox"]){list-style-type:none;padding-left:4px}
 .sp-prose li:has(> input[type="checkbox"]),.sp-prose li[data-type="taskItem"]{display:flex;align-items:flex-start;gap:8px}
 .sp-prose input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:17px;height:17px;margin:5px 6px 0 0;border:1.5px solid #94a3b8;border-radius:4px;background:#fff;flex:0 0 auto;cursor:default;opacity:1}
-.sp-prose input[type="checkbox"]:checked{background:#1677ff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E") center/13px 13px no-repeat;border-color:#1677ff;opacity:1}
+.sp-prose input[type="checkbox"]:checked{background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231677ff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.8 8.6l3.4 3.4 7-7.5'/%3E%3C/svg%3E") center/16px 16px no-repeat;border-color:transparent;opacity:1}
 .sp-prose :is(h1,h2,h3,h4,h5,h6){font-weight:400;line-height:1.35;color:#111827}
 .sp-prose h1{font-size:clamp(23px,2.1vw,29px);margin:24px 0 12px}
 .sp-prose h2{font-size:clamp(21px,1.9vw,26px);margin:22px 0 12px}
