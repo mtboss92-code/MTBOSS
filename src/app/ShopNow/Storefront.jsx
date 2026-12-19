@@ -456,7 +456,6 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
 
         <div className="store-product-footer">
           {cityUnavailable && <span className="store-stock-note store-stock-note-red">{language === 'HI' ? `${selectedCity} में स्टॉक उपलब्ध नहीं` : `Out of stock in ${selectedCity}`}</span>}
-          {outOfStock && !cityUnavailable && <span className="store-stock-note store-stock-note-red">Currently out of stock</span>}
 
           <div className={`store-product-actions${singleAction ? ' store-product-actions-single' : ''}`}>
             {singleAction ? (
@@ -618,7 +617,7 @@ const ProductCarousel = memo(function ProductCarousel({
   promotions,
   shippingSettings,
   grid = false,
-  singleAction = false,
+  singleAction = true,
 }) {
   const railRef = useRef(null);
   const interactingRef = useRef(false);
