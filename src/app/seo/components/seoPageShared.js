@@ -42,7 +42,7 @@ export function emptyPage() {
     canonicalUrl: '', ogTitle: '', ogDescription: '', ogImageUrl: DEFAULT_SEO_IMAGE, twitterTitle: '', twitterDescription: '', twitterImageUrl: DEFAULT_SEO_IMAGE,
     robotsIndex: true, robotsFollow: true, sitemapInclude: true, sitemapPriority: 0.7, changeFrequency: 'monthly',
     featuredImageUrl: DEFAULT_SEO_IMAGE, featuredImageAlt: '',
-    hero: emptyHero(), contentSections: [emptySection()], contactDetails: { ...DEFAULT_CONTACT_DETAILS }, faqs: [], relatedServiceIds: [], relatedLinks: [], schemaJson: null,
+    hero: emptyHero(), contentSections: [emptySection()], contactDetails: { ...DEFAULT_CONTACT_DETAILS }, faqs: [], relatedServiceIds: [], relatedLinks: [], manualServices: [], schemaJson: null,
     showQuickHomeServices: true, showConstructionServices: true, showFreePlanningTool: true, showFooter: true,
     showFinalCTA: true,
     enabledDefaultSections: { quickHomeServices: true, constructionServices: true, freePlanningTool: true, finalCTA: true, footer: true },
@@ -66,6 +66,15 @@ export function normalizePage(input) {
   page.faqs = (Array.isArray(src.faqs) ? src.faqs : []).map((f) => ({ ...emptyFaq(), ...f, id: f.id || uid('faq') }));
   page.relatedServiceIds = Array.isArray(src.relatedServiceIds) ? src.relatedServiceIds.map(Number).filter(Number.isFinite) : [];
   page.relatedLinks = Array.isArray(src.relatedLinks) ? src.relatedLinks : [];
+  const rawManual = Array.isArray(src.manualServices)
+    ? src.manualServices
+    : (Array.isArray(src.enabledDefaultSections?.manualServices) ? src.enabledDefaultSections.manualServices : []);
+  page.manualServices = rawManual.map((s) => ({
+    id: s?.id || uid('msvc'),
+    title: String(s?.title || ''),
+    href: String(s?.href || s?.url || ''),
+    description: String(s?.description || ''),
+  }));
   page.enabledDefaultSections = {
     quickHomeServices: page.showQuickHomeServices !== false,
     constructionServices: page.showConstructionServices !== false,
@@ -73,6 +82,7 @@ export function normalizePage(input) {
     finalCTA: page.showFinalCTA !== false,
     footer: page.showFooter !== false,
     ...(src.enabledDefaultSections || {}),
+    manualServices: page.manualServices,
   };
   page.showQuickHomeServices = page.enabledDefaultSections.quickHomeServices !== false;
   page.showConstructionServices = page.enabledDefaultSections.constructionServices !== false;
@@ -83,20 +93,52 @@ export function normalizePage(input) {
   return page;
 }
 
+export function stripSchemaScriptTags(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/^<script\b[^>]*type=["']?application\/ld\+json["']?[^>]*>/i, '')
+    .replace(/^<script\b[^>]*>/i, '')
+    .replace(/<\/script>\s*$/i, '')
+    .trim();
+}
+
+export function parseSchemaText(raw) {
+  if (raw === null || raw === undefined) return { value: null, error: '' };
+  if (typeof raw === 'object') return { value: raw, error: '' };
+  const cleaned = stripSchemaScriptTags(raw);
+  if (!cleaned) return { value: null, error: '' };
+  try {
+    const parsed = JSON.parse(cleaned);
+    if (!parsed || typeof parsed !== 'object') {
+      return { value: null, error: 'Schema must be a JSON-LD object or array.' };
+    }
+    return { value: parsed, error: '' };
+  } catch (error) {
+    return { value: null, error: error?.message || 'Invalid JSON' };
+  }
+}
+
 /** Prepare payload for API. */
 export function toPayload(page) {
   const out = { ...page, hero: { ...page.hero, imageAlt: page.hero.h1 || page.title || '' }, showFooter: true, relatedServiceIds: [], enabledDefaultSections: { ...page.enabledDefaultSections, footer: true, constructionServices: page.showConstructionServices !== false } };
   out.secondaryKeywords = String(page.secondaryKeywords || '').split(',').map((s) => s.trim()).filter(Boolean);
+  out.manualServices = Array.isArray(page.manualServices) ? page.manualServices : [];
+  out.enabledDefaultSections = {
+    ...(page.enabledDefaultSections || {}),
+    manualServices: out.manualServices,
+  };
   const rawSchema = out.schemaJson ?? out.schema;
   if (typeof rawSchema === 'string') {
-    const t = rawSchema.trim();
-    if (!t) { out.schemaJson = null; out.schema = null; }
-    else {
-      try {
-        const parsed = JSON.parse(t);
-        out.schemaJson = parsed;
-        out.schema = parsed;
-      } catch { /* keep string; server validates */ }
+    const parsed = parseSchemaText(rawSchema);
+    if (!stripSchemaScriptTags(rawSchema)) {
+      out.schemaJson = null;
+      out.schema = null;
+    } else if (parsed.value) {
+      out.schemaJson = parsed.value;
+      out.schema = parsed.value;
+    } else {
+      out.schemaJson = stripSchemaScriptTags(rawSchema);
+      out.schema = out.schemaJson;
     }
   } else {
     out.schema = rawSchema || null;

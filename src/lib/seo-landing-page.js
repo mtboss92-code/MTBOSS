@@ -4,7 +4,7 @@ import { seoPageVisibility } from './seo-page-access.js';
 import { DEFAULT_CONTACT_DETAILS, deriveContactDetails, isContactPlaceholder } from './seo-contact-details.js';
 
 export const PAGE_STATUSES = Object.freeze(['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'PUBLISHED', 'UNPUBLISHED', 'REJECTED', 'ARCHIVED', 'ERROR']);
-export const LAYOUT_TYPES = Object.freeze(['text', 'highlight', 'image-left', 'image-right', 'full-width', 'cards', 'list', 'cta']);
+export const LAYOUT_TYPES = Object.freeze(['text', 'highlight', 'image-left', 'image-right', 'full-width', 'cards', 'list', 'checklist', 'cta']);
 export const REVIEW_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'REQUEST_CHANGES', 'PUBLISH', 'UNPUBLISH', 'ARCHIVE', 'RESTORE']);
 export const CHANGE_FREQUENCIES = Object.freeze(['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never']);
 export const SEO_PAGE_PATH_PREFIX = '';
@@ -77,6 +77,7 @@ export function emptySeoPage() {
         faqs: [],
         relatedServiceIds: [],
         relatedLinks: [],
+        manualServices: [],
         schema: null,
         rejectionComment: '',
         showQuickHomeServices: true,
@@ -98,7 +99,7 @@ export function slugify(value) {
 export function sanitizeHtml(html) {
     return sanitizeHtmlLibrary(String(html || ''), {
         allowedTags: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'pre', 'code', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'ul', 'ol', 'li', 'label', 'input', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'br', 'span', 'hr'],
-        allowedAttributes: { '*': ['style'], a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'title', 'width', 'height'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'], ul: ['data-type'], li: ['data-type', 'data-checked'], input: ['type', 'checked', 'disabled'] },
+        allowedAttributes: { '*': ['style'], a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'title', 'width', 'height', 'data-align'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'], ul: ['data-type'], li: ['data-type', 'data-checked'], input: ['type', 'checked', 'disabled'] },
         allowedStyles: { '*': { 'text-align': [/^(left|center|right|justify)$/] } },
         allowedSchemes: ['http', 'https', 'mailto', 'tel'],
         allowProtocolRelative: false,
@@ -129,16 +130,65 @@ function normalizeStats(stats) {
         .filter((item) => item.label || item.value).slice(0, 8);
 }
 
+export function parseSchemaInput(raw) {
+    if (raw === null || raw === undefined || raw === '') return { value: null, error: '' };
+    if (typeof raw === 'object') return { value: raw, error: '' };
+    const trimmed = String(raw).trim();
+    if (!trimmed) return { value: null, error: '' };
+    const unwrapped = trimmed
+        .replace(/^<script\b[^>]*type=["']?application\/ld\+json["']?[^>]*>/i, '')
+        .replace(/^<script\b[^>]*>/i, '')
+        .replace(/<\/script>\s*$/i, '')
+        .trim();
+    if (!unwrapped) return { value: null, error: '' };
+    try {
+        const parsed = JSON.parse(unwrapped);
+        if (!parsed || typeof parsed !== 'object') {
+            return { value: null, error: 'Schema must be a JSON-LD object or array.' };
+        }
+        return { value: parsed, error: '' };
+    } catch (error) {
+        return { value: null, error: error?.message || 'Schema must be valid JSON-LD.' };
+    }
+}
+
+function normalizeManualServiceHref(rawHref) {
+    const raw = text(rawHref, 2000);
+    if (!raw) return '';
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return `https://www.mtboss.in/${raw.replace(/^\/+/, '')}`;
+}
+
+function normalizeManualServices(list) {
+    return (Array.isArray(list) ? list : []).map((item, index) => {
+        const title = text(item?.title, 200);
+        const href = normalizeManualServiceHref(item?.href || item?.url);
+        const description = text(item?.description, 400);
+        return {
+            id: text(item?.id, 80) || `manual-service-${index + 1}`,
+            title,
+            href,
+            description,
+        };
+    }).filter((item) => item.title || item.href);
+}
+
 /** Coerce any input (editor payload, import result, DB-ish) into the emptySeoPage shape, sanitizing HTML. */
 export function normalizeSeoPage(input = {}) {
     const base = emptySeoPage();
     const src = input && typeof input === 'object' ? input : {};
     const hero = src.hero && typeof src.hero === 'object' ? src.hero : {};
+<<<<<<< HEAD
     const rawCanonicalUrl = text(src.canonicalUrl ?? src.canonical_url, 2000);
     const canonicalUrl = rawCanonicalUrl.replace(
         /^(https?:\/\/(?:www\.)?mtboss\.in)?\/landing\/([^/?#]+)\/?$/i,
         (_match, origin, oldSlug) => `${origin || ''}/${oldSlug}`
     );
+=======
+    const manualServices = normalizeManualServices(src.manualServices ?? src.enabledDefaultSections?.manualServices);
+    const schemaInput = src.schema !== undefined ? src.schema : src.schemaJson;
+    const parsedSchema = parseSchemaInput(schemaInput);
+>>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
     const page = {
         ...base,
         id: src.id ?? null,
@@ -209,7 +259,8 @@ export function normalizeSeoPage(input = {}) {
             slug: text(link?.slug, 255),
             href: text(link?.href, 2000),
         })).filter((link) => link.title || link.href || link.slug),
-        schema: src.schema && typeof src.schema === 'object' ? src.schema : null,
+        schema: parsedSchema.value,
+        manualServices,
         rejectionComment: text(src.rejectionComment, 2000),
         showQuickHomeServices: bool(src.showQuickHomeServices, true),
         showConstructionServices: bool(src.showConstructionServices, true),
@@ -221,11 +272,9 @@ export function normalizeSeoPage(input = {}) {
             freePlanningTool: bool(src.enabledDefaultSections?.freePlanningTool ?? src.showFreePlanningTool, true),
             finalCTA: bool(src.enabledDefaultSections?.finalCTA ?? src.showFinalCTA, true),
             footer: bool(src.enabledDefaultSections?.footer ?? src.showFooter, true),
+            manualServices,
         },
     };
-    if (typeof src.schema === 'string' && src.schema.trim()) {
-        try { const parsed = JSON.parse(src.schema); if (parsed && typeof parsed === 'object') page.schema = parsed; } catch { /* reported in validation */ }
-    }
     page.showQuickHomeServices = page.enabledDefaultSections.quickHomeServices;
     page.showConstructionServices = page.enabledDefaultSections.constructionServices;
     page.showFreePlanningTool = page.enabledDefaultSections.freePlanningTool;
@@ -265,7 +314,8 @@ export function validateSeoPage(record, { existingSlug = null, batch = null, for
     for (const [label, value] of[['Primary CTA link', data.hero.primaryCtaHref], ['Secondary CTA link', data.hero.secondaryCtaHref]]) {
         if (!isUrlLike(value)) errors.push(`${label} must be a URL, path, tel:, mailto:, or #anchor.`);
     }
-    if (typeof record?.schema === 'string' && record.schema.trim() && !data.schema) errors.push('Schema must be valid JSON-LD.');
+    const rawSchema = record?.schema !== undefined ? record.schema : record?.schemaJson;
+    if (typeof rawSchema === 'string' && rawSchema.trim() && !data.schema) errors.push('Schema must be valid JSON-LD.');
     if (data.metaTitle && data.metaTitle.length > 60) warnings.push('SEO title is longer than 60 characters and may be truncated in search results.');
     if (data.metaDescription && data.metaDescription.length > 160) warnings.push('Meta description is longer than 160 characters.');
     if (!data.metaTitle) warnings.push('SEO title is missing.');
@@ -534,8 +584,19 @@ export async function saveSeoPageVersion(client, pageId, page, staffId, status =
 
 const placeholders = (n, offset = 0) => Array.from({ length: n }, (_, i) => `$${i + 1 + offset}`);
 
+function assertValidSchemaInput(page) {
+    const rawSchema = page?.schema !== undefined ? page.schema : page?.schemaJson;
+    if (typeof rawSchema === 'string' && rawSchema.trim()) {
+        const parsed = parseSchemaInput(rawSchema);
+        if (parsed.error || !parsed.value) {
+            throw httpError(`Schema must be valid JSON-LD${parsed.error ? `: ${parsed.error}` : '.'}`, 400);
+        }
+    }
+}
+
 /** Insert a staff draft. Status is always DRAFT. Throws pg 23505 on duplicate slug. */
 export async function insertSeoPageDraft(client, page, staffId) {
+    assertValidSchemaInput(page);
     const data = normalizeSeoPage(page);
     if (!data.slug) throw httpError('Slug is required.', 400);
     // Deleted pages are no longer public and must not reserve their slug.
@@ -570,7 +631,12 @@ export async function insertSeoPageDraft(client, page, staffId) {
 
 /** View-all grants read access only. Only the creator may change a page through the staff portal. */
 export async function updateSeoPageDraft(client, id, page, staffId) {
+<<<<<<< HEAD
     const current = await client.query('SELECT id FROM seo_landing_pages WHERE id = $1 AND created_by_staff = $2 AND deleted_at IS NULL FOR UPDATE', [id, staffId]);
+=======
+    assertValidSchemaInput(page);
+    const current = await client.query('SELECT id, status FROM seo_landing_pages WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [id]);
+>>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
     if (!current.rows[0]) throw httpError('Page not found.', 404);
     const data = normalizeSeoPage(page);
     if (!data.slug) throw httpError('Slug is required.', 400);

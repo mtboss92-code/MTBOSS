@@ -40,6 +40,9 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
   const showQuickHomeServices = enabled.quickHomeServices ?? (p.showQuickHomeServices !== false);
   const showConstructionServices = enabled.constructionServices ?? (p.showConstructionServices !== false);
   const showFreePlanningTool = enabled.freePlanningTool ?? (p.showFreePlanningTool !== false);
+  const relatedServices = (Array.isArray(p.relatedServices) ? p.relatedServices : []).filter((s) => s && (s.title || s.label || s.slug));
+  const manualServices = (Array.isArray(p.manualServices) ? p.manualServices : (Array.isArray(enabled.manualServices) ? enabled.manualServices : []))
+    .filter((s) => s && (s.title || s.href));
   const links = (Array.isArray(p.relatedLinks) ? p.relatedLinks : []).filter((l) => l && (l.title || l.href || l.slug));
   const schema = embedded ? null : resolvePageSchema(p);
 
@@ -78,9 +81,10 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
           const level = Number(String(s.headingLevel || 1).replace(/\D/g, '')) || 1;
           const Tag = `h${Math.min(6, Math.max(1, level))}`;
           const cta = s.cta && typeof s.cta === 'object' ? s.cta : { text: s.ctaText, href: s.ctaHref };
-          const layout = s.layout || '';
+          const layout = s.layout === 'standard' ? 'text' : (s.layout || 'text');
           const imgSide = s.imageUrl && (layout === 'image-left' || s.imagePosition === 'left') ? 'left' : s.imageUrl && (layout === 'image-right' || s.imagePosition === 'right') ? 'right' : '';
-          return <section key={s.id || i} id={s._anchor} className={`sp-sec ${imgSide ? 'with-img ' + imgSide : ''} ${layout === 'cta' ? 'is-cta' : ''}`}>
+          const layoutClass = layout ? `is-${layout}` : '';
+          return <section key={s.id || i} id={s._anchor} className={`sp-sec ${imgSide ? 'with-img ' + imgSide : ''} ${layoutClass}`}>
             <div className="sp-sec-body" style={layout === 'highlight' ? { background: '#ecf9f9', color: '#142d38', borderLeft: '4px solid #0f9289', padding: '1.25rem', borderRadius: '0.5rem' } : undefined}>
               {s.heading && <Tag>{s.heading}</Tag>}
               {s.html && <div className="sp-prose" dangerouslySetInnerHTML={{ __html: s.html }} />}
@@ -130,6 +134,33 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </aside>
     </div></section>
 
+<<<<<<< HEAD
+=======
+    {showQuickHomeServices && <QuickServices />}
+
+    {showConstructionServices && <Services />}
+
+    {(relatedServices.length > 0 || manualServices.length > 0) && <section className="sp-block"><div className="sp-wrap">
+      <div className="sp-section-title"><h2>Featured MTBoss Services</h2></div>
+      <div className="sp-links">
+        {relatedServices.map((svc, i) => (
+          <SmartLink key={`rel-svc-${svc.id || i}`} className="sp-link" href={svc.href || (svc.slug ? `/Services/all/${svc.slug}` : '#')}>
+            <span>{svc.label || svc.title}</span><span>→</span>
+          </SmartLink>
+        ))}
+        {manualServices.map((svc, i) => (
+          <SmartLink key={`man-svc-${svc.id || i}`} className="sp-link sp-manual-svc-card" href={svc.href || 'https://www.mtboss.in/'}>
+            <span>
+              <strong>{svc.title || svc.href}</strong>
+              {svc.description && <small>{svc.description}</small>}
+            </span>
+            <span>→</span>
+          </SmartLink>
+        ))}
+      </div>
+    </div></section>}
+
+>>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
     {links.length > 0 && <section className="sp-block"><div className="sp-wrap">
       <div className="sp-section-title"><h2>Related Links</h2></div>
       <div className="sp-links">
@@ -206,9 +237,18 @@ const CSS = `
 .sp-sec.with-img{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
 .sp-sec.with-img.left .sp-sec-img{order:-1}
 .sp-sec.is-cta{background:#f3f7ff;border:1px solid #cfe0ff;border-radius:14px;padding:22px}
+.sp-sec.is-full-width{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:22px 24px}
+.sp-sec.is-cards .sp-prose ul{list-style:none;padding-left:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.sp-sec.is-cards .sp-prose ul > li{background:#f8fbff;border:1px solid #dbe6fb;border-radius:10px;padding:12px 14px;margin:0}
+.sp-sec.is-list .sp-prose ul > li{padding:6px 0;border-bottom:1px dashed #e2e8f0}
+.sp-sec.is-checklist .sp-prose ul{list-style:none;padding-left:0;display:grid;gap:8px}
+.sp-sec.is-checklist .sp-prose ul > li{position:relative;padding-left:28px;margin:0;display:flex;align-items:flex-start;gap:8px}
+.sp-sec.is-checklist .sp-prose ul > li:not(:has(> input[type="checkbox"]))::before{content:'✓';position:absolute;left:0;top:4px;width:19px;height:19px;border-radius:5px;background:#1677ff;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;line-height:1}
+.sp-sec.is-checklist .sp-prose input[type="checkbox"]{accent-color:#1677ff;margin:5px 0 0}
+.sp-manual-svc-card strong{display:block}.sp-manual-svc-card small{display:block;font-weight:400;font-size:13px;color:#52627f}
 .sp-sec-body > h1{font-size:32px;color:#0b1629;margin:0 0 12px;font-weight:800}.sp-sec-body > h2{font-size:28px;color:#0b1629;margin:0 0 10px;font-weight:800}.sp-sec-body > h3{font-size:22px;color:#0b1629;margin:0 0 8px;font-weight:800}.sp-sec-body > h4{font-size:18px;color:#0b1629;margin:0 0 8px;font-weight:800}.sp-sec-body > h5,.sp-sec-body > h6{font-size:16px;color:#0b1629;margin:0 0 8px;font-weight:800}
 .sp-sec-img img{width:100%;border-radius:12px;display:block}
-.sp-prose{color:#33425e}.sp-prose p{margin:0 0 12px}
+.sp-prose{color:#33425e}.sp-prose::after{content:'';display:table;clear:both}.sp-prose p{margin:0 0 12px}
 .sp-prose ul{list-style-type:disc;padding-left:24px;margin:0 0 12px}
 .sp-prose ol{list-style-type:decimal;padding-left:24px;margin:0 0 12px}
 .sp-prose ul ul{list-style-type:circle;margin:6px 0}
@@ -217,7 +257,8 @@ const CSS = `
 .sp-prose li{margin:4px 0}
 .sp-prose ul[data-type="taskList"],.sp-prose ul:has(input[type="checkbox"]){list-style-type:none;padding-left:4px}
 .sp-prose li:has(> input[type="checkbox"]),.sp-prose li[data-type="taskItem"]{display:flex;align-items:flex-start;gap:8px}
-.sp-prose input[type="checkbox"]{width:16px;height:16px;margin:5px 6px 0 0;accent-color:#1677ff;flex:0 0 auto;cursor:default}
+.sp-prose input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:17px;height:17px;margin:5px 6px 0 0;border:1.5px solid #94a3b8;border-radius:4px;background:#fff;flex:0 0 auto;cursor:default;opacity:1}
+.sp-prose input[type="checkbox"]:checked{background:#1677ff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E") center/13px 13px no-repeat;border-color:#1677ff;opacity:1}
 .sp-prose :is(h1,h2,h3,h4,h5,h6){font-weight:400;line-height:1.35;color:#111827}
 .sp-prose h1{font-size:clamp(23px,2.1vw,29px);margin:24px 0 12px}
 .sp-prose h2{font-size:clamp(21px,1.9vw,26px);margin:22px 0 12px}
@@ -225,7 +266,10 @@ const CSS = `
 .sp-prose h4{font-size:clamp(16px,1.35vw,19px);margin:16px 0 8px}
 .sp-prose h5,.sp-prose h6{font-size:16px;margin:14px 0 8px}
 .sp-prose :is(b,strong){font-weight:700}
-.sp-prose a{color:#1677ff}.sp-prose img{max-width:100%;border-radius:8px}
+.sp-prose a{color:#1677ff}.sp-prose img{max-width:100%;border-radius:8px;height:auto}
+.sp-prose img[data-align="left"]{float:left;margin:4px 20px 14px 0;max-width:48%}
+.sp-prose img[data-align="right"]{float:right;margin:4px 0 14px 20px;max-width:48%}
+.sp-prose img[data-align="center"]{display:block;float:none;margin:14px auto}
 .sp-prose table{border-collapse:collapse;width:100%;margin:0 0 14px}.sp-prose th,.sp-prose td{border:1px solid #dbe6fb;padding:8px 10px;text-align:left}.sp-prose th{background:#f3f7ff}
 .sp-prose blockquote{border-left:4px solid #1677ff;margin:0 0 12px;padding:4px 14px;background:#f3f7ff}
 .sp-aside{display:grid;gap:16px;align-content:start;position:sticky;top:calc(var(--header-height, 80px) + 20px);align-self:start}
@@ -276,5 +320,6 @@ const CSS = `
 @container (max-width:520px){
  .sp-wrap{padding:0 14px}.sp-section-title h2,.sp-final h2{font-size:24px}.sp-sec-body > h2{font-size:23px}
  .sp-btn{width:100%}
+ .sp-prose img[data-align="left"],.sp-prose img[data-align="right"]{float:none;max-width:100%;margin:10px auto;display:block}
 }
 `;
