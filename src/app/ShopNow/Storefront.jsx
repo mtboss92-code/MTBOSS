@@ -302,7 +302,7 @@ function cartQuantityForProduct(cart, product) {
   return cart.find((item) => getCartLineKey(item.product) === getCartLineKey(target))?.quantity || 0;
 }
 
-const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd, onChangeQty, onOptions, onQuote, onBuy, selectedCity, promotions = [], shippingSettings, priority = false }) {
+const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd, onChangeQty, onOptions, onQuote, onBuy, selectedCity, promotions = [], shippingSettings, priority = false, singleAction = false }) {
   const router = useRouter();
   const { language, t } = useLanguage();
   const productName = product.name_hi || localizeShopText(language, product.name);
@@ -429,7 +429,25 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
           {cityUnavailable && <span className="store-stock-note store-stock-note-red">{language === 'HI' ? `${selectedCity} में स्टॉक उपलब्ध नहीं` : `Out of stock in ${selectedCity}`}</span>}
           {outOfStock && !cityUnavailable && <span className="store-stock-note store-stock-note-red">Currently out of stock</span>}
 
-          <div className="store-product-actions">
+          <div className={`store-product-actions${singleAction ? ' store-product-actions-single' : ''}`}>
+            {singleAction ? (
+              quantity > 0 && variantCount <= 1 ? (
+                <div className="store-quantity-control" aria-label={`${product.name} quantity in cart`}>
+                  <button type="button" onClick={() => onChangeQty(cartProduct, -1)} aria-label={`Remove one ${product.name}`}><Minus size={14} /></button>
+                  <span style={{ fontWeight: 800 }}>{quantity}</span>
+                  <button type="button" disabled={!canOrder} onClick={() => onChangeQty(cartProduct, 1)} aria-label={`Add one ${product.name}`}><Plus size={14} /></button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className={`store-add-btn ${variantCount <= 1 && !canOrder ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  disabled={variantCount > 1 ? false : (!canAdd || !canOrder)}
+                  onClick={(event) => variantCount > 1 ? onOptions(product, event) : onAdd(cartProduct, event)}
+                >
+                  {variantCount > 1 ? `${variantCount} Options` : !canOrder ? t('outOfStock') : t('add')}
+                </button>
+              )
+            ) : <>
             <button
               type="button"
               className={`store-buy-btn ${!canOrder ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -468,6 +486,7 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
                 {!canOrder ? t("outOfStock") : variantCount > 1 ? `${variantCount} Options` : t("add")}
               </button>
             )}
+            </>}
           </div>
         </div>
       </div>
@@ -567,6 +586,7 @@ const ProductCarousel = memo(function ProductCarousel({
   promotions,
   shippingSettings,
   grid = false,
+  singleAction = false,
 }) {
   const railRef = useRef(null);
   const interactingRef = useRef(false);
@@ -723,6 +743,7 @@ const ProductCarousel = memo(function ProductCarousel({
                 promotions={promotions}
                 shippingSettings={shippingSettings}
                 priority={group === 1 && index < 2}
+                singleAction={singleAction}
               />
             </div>
           )))}
@@ -860,7 +881,7 @@ function PriceSortPopover({ selectedPriceRanges = [], priceOptions = [], onToggl
   );
 }
 
-export function HomeFeaturedCarousel({ products, loading, cart, onAdd, onChangeQty, onQuote, onBuy, selectedCity, promotions = [], shippingSettings, sectionId = "home-featured-products", title = "Featured Products", grid = false }) {
+export function HomeFeaturedCarousel({ products, loading, cart, onAdd, onChangeQty, onQuote, onBuy, selectedCity, promotions = [], shippingSettings, sectionId = "home-featured-products", title = "Featured Products", grid = false, singleAction = false }) {
   const [variantProduct, setVariantProduct] = useState(null);
   const [variantOptions, setVariantOptions] = useState([]);
   const [variantLoading, setVariantLoading] = useState(false);
@@ -910,7 +931,7 @@ export function HomeFeaturedCarousel({ products, loading, cart, onAdd, onChangeQ
         {loading ? (
           <div className="store-product-carousel" aria-busy="true"><div className="store-product-carousel-track">{[1, 2, 3, 4, 5, 6].map((item) => <div className="store-product-carousel-item" key={item}><div className="store-product-card animate-pulse" style={{ minHeight: 300 }} /></div>)}</div></div>
         ) : products.length ? (
-          <ProductCarousel products={products} sectionId={sectionId} cart={cart} canAdd={cart.length < 20} onAdd={onAdd} onChangeQty={onChangeQty} onOptions={openVariantOptions} onQuote={onQuote} onBuy={onBuy} selectedCity={selectedCity} promotions={promotions} shippingSettings={shippingSettings} grid={grid} />
+          <ProductCarousel products={products} sectionId={sectionId} cart={cart} canAdd={cart.length < 20} onAdd={onAdd} onChangeQty={onChangeQty} onOptions={openVariantOptions} onQuote={onQuote} onBuy={onBuy} selectedCity={selectedCity} promotions={promotions} shippingSettings={shippingSettings} grid={grid} singleAction={singleAction} />
         ) : (
           <div className="store-empty">{title} items are being updated. <Link href="/ShopNow">Browse all products →</Link></div>
         )}

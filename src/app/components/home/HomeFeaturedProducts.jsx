@@ -110,6 +110,7 @@ export default function HomeFeaturedProducts({ section = "featured" }) {
           onBuy={onBuy}
           shippingSettings={null}
           promotions={[]}
+          singleAction
         />
       </div>
     </section>
