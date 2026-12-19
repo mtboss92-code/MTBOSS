@@ -178,17 +178,14 @@ export function normalizeSeoPage(input = {}) {
     const base = emptySeoPage();
     const src = input && typeof input === 'object' ? input : {};
     const hero = src.hero && typeof src.hero === 'object' ? src.hero : {};
-<<<<<<< HEAD
     const rawCanonicalUrl = text(src.canonicalUrl ?? src.canonical_url, 2000);
     const canonicalUrl = rawCanonicalUrl.replace(
         /^(https?:\/\/(?:www\.)?mtboss\.in)?\/landing\/([^/?#]+)\/?$/i,
         (_match, origin, oldSlug) => `${origin || ''}/${oldSlug}`
     );
-=======
     const manualServices = normalizeManualServices(src.manualServices ?? src.enabledDefaultSections?.manualServices);
     const schemaInput = src.schema !== undefined ? src.schema : src.schemaJson;
     const parsedSchema = parseSchemaInput(schemaInput);
->>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
     const page = {
         ...base,
         id: src.id ?? null,
@@ -631,12 +628,8 @@ export async function insertSeoPageDraft(client, page, staffId) {
 
 /** View-all grants read access only. Only the creator may change a page through the staff portal. */
 export async function updateSeoPageDraft(client, id, page, staffId) {
-<<<<<<< HEAD
-    const current = await client.query('SELECT id FROM seo_landing_pages WHERE id = $1 AND created_by_staff = $2 AND deleted_at IS NULL FOR UPDATE', [id, staffId]);
-=======
     assertValidSchemaInput(page);
-    const current = await client.query('SELECT id, status FROM seo_landing_pages WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [id]);
->>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
+    const current = await client.query('SELECT id FROM seo_landing_pages WHERE id = $1 AND created_by_staff = $2 AND deleted_at IS NULL FOR UPDATE', [id, staffId]);
     if (!current.rows[0]) throw httpError('Page not found.', 404);
     const data = normalizeSeoPage(page);
     if (!data.slug) throw httpError('Slug is required.', 400);

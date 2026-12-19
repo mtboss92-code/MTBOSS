@@ -134,8 +134,6 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </aside>
     </div></section>
 
-<<<<<<< HEAD
-=======
     {showQuickHomeServices && <QuickServices />}
 
     {showConstructionServices && <Services />}
@@ -159,8 +157,6 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
         ))}
       </div>
     </div></section>}
-
->>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
     {links.length > 0 && <section className="sp-block"><div className="sp-wrap">
       <div className="sp-section-title"><h2>Related Links</h2></div>
       <div className="sp-links">

@@ -6,11 +6,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Braces, CheckCircle2, ChevronLeft, ChevronRight, Eye, FileSearch, FileText, Image as ImageIcon, Link2, Plus, RotateCcw, Save, Send, Sparkles, Trash2, Wrench } from 'lucide-react';
 import ContentSectionBuilder, { ContentRichTextEditor } from './ContentSectionBuilder';
-<<<<<<< HEAD
-=======
 import SeoPageLivePreview from './SeoPageLivePreview';
 import { buildAutoSchema } from '@/app/components/seo-pages/seoPageSchema';
->>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
 import {
   emptyFaq, emptyPage, emptySection, normalizePage, parseSchemaText, readJson, schemaToText, slugify, statusMeta, stripSchemaScriptTags, toPayload, uid,
 } from './seoPageShared';
@@ -62,16 +59,14 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   const [page, setPage] = useState(() => normalizePage(initialMapped || emptyPage()));
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [draftDismissed, setDraftDismissed] = useState(false);
-<<<<<<< HEAD
-=======
   const [services, setServices] = useState([]);
   const [serviceSearch, setServiceSearch] = useState('');
   const [showManualServiceForm, setShowManualServiceForm] = useState(false);
   const [manualServiceTitle, setManualServiceTitle] = useState('');
   const [manualServicePath, setManualServicePath] = useState('');
   const [manualServiceDesc, setManualServiceDesc] = useState('');
->>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
   const [linkSearch, setLinkSearch] = useState('');
   const [linkResults, setLinkResults] = useState([]);
   const [showManualLinkForm, setShowManualLinkForm] = useState(false);
@@ -126,6 +121,11 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   }, [page, draftStorageKey, ready, draftBanner]);
 
   useEffect(() => {
+    if (tab !== 3) return;
+    fetch('/api/seo/entities?type=SERVICE').then((r) => r.json()).then((d) => setServices(d.data || [])).catch(() => setServices([]));
+  }, [tab]);
+
+  useEffect(() => {
     if (tab !== 4) return;
     const timer = setTimeout(async () => {
       const search = linkSearch.trim();
@@ -163,19 +163,8 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     setMessage('Local draft discarded.');
   };
 
-  function openPreviewInNewTab() {
-    const previewKey = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    try {
-      const storageKey = `mtboss-seo-preview-${staff.id}-${previewKey}`;
-      localStorage.setItem(storageKey, JSON.stringify(normalizePage({ ...page, schemaJson: schemaText })));
-      const opened = window.open(`/seo-page-preview/draft?preview=${encodeURIComponent(previewKey)}`, '_blank');
-      if (!opened) {
-        localStorage.removeItem(storageKey);
-        setMessage('Preview could not open. Allow pop-ups for this site and try again.');
-      } else opened.opener = null;
-    } catch {
-      setMessage('Could not prepare the preview. Please save the draft and try again.');
-    }
+  function handlePreviewClick() {
+    setPreview(true);
   }
 
   async function saveDraft() {
@@ -238,22 +227,20 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     router.replace('/seo/pages');
   }
 
-<<<<<<< HEAD
   if (!ready) return <div role="status">{message || 'Loading SEO page…'}</div>;
-  const pathPreview = `/${page.slug || '[slug]'}`;
-=======
-  const filteredServices = useMemo(() => {
-    const term = serviceSearch.trim().toLowerCase();
-    return (services || []).filter((item) => !term || `${item.label || item.title || ''} ${item.slug || ''}`.toLowerCase().includes(term));
-  }, [services, serviceSearch]);
 
-  const schemaStatus = useMemo(() => {
-    const cleaned = stripSchemaScriptTags(schemaText);
-    if (!cleaned) return { state: 'auto', text: 'Blank — auto JSON-LD schema will be generated on publish.' };
-    const parsed = parseSchemaText(schemaText);
-    if (parsed.error || !parsed.value) return { state: 'invalid', text: parsed.error || 'Invalid JSON syntax.' };
-    return { state: 'valid', text: 'Valid JSON-LD schema ready to save.' };
-  }, [schemaText]);
+  const filteredServices = (services || []).filter((item) => {
+    const term = serviceSearch.trim().toLowerCase();
+    return !term || `${item.label || item.title || ''} ${item.slug || ''}`.toLowerCase().includes(term);
+  });
+
+  const cleanedSchemaText = stripSchemaScriptTags(schemaText);
+  const parsedSchemaStatus = cleanedSchemaText ? parseSchemaText(schemaText) : { value: null, error: '' };
+  const schemaStatus = !cleanedSchemaText
+    ? { state: 'auto', text: 'Blank — auto JSON-LD schema will be generated on publish.' }
+    : (parsedSchemaStatus.error || !parsedSchemaStatus.value
+      ? { state: 'invalid', text: parsedSchemaStatus.error || 'Invalid JSON syntax.' }
+      : { state: 'valid', text: 'Valid JSON-LD schema ready to save.' });
 
   const manualServices = Array.isArray(page.manualServices) ? page.manualServices : [];
 
@@ -293,8 +280,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     setMessage('Manual link added.');
   };
 
-  const pathPreview = `/landing/${page.slug || '[slug]'}`;
->>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
+  const pathPreview = `/${page.slug || '[slug]'}`;
   const [statusLabel, statusTone] = statusMeta(page.status);
 
   return (
@@ -308,7 +294,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           </div>
         </div>
         <div className="cms-editor-actions">
-          <button type="button" className="seo-btn outline" onClick={openPreviewInNewTab}><Eye aria-hidden="true" />Preview</button>
+          <button type="button" className="seo-btn outline" onClick={handlePreviewClick}><Eye aria-hidden="true" />Preview</button>
           <button type="button" className="seo-btn secondary" disabled={saving} onClick={saveDraft}><Save aria-hidden="true" />{saving ? 'Saving…' : 'Save Draft'}</button>
           <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
         </div>
@@ -421,20 +407,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </>}
 
         {tab === 3 && <>
-<<<<<<< HEAD
-          <div className="seo-card seo-default-sections"><h3>Default page sections</h3><p className="seo-muted">These sections are enabled by default on every SEO page.</p><div className="seo-default-checks">
-            {[['showQuickHomeServices', 'Quick Home Services'], ['showConstructionServices', 'Construction Services'], ['showFreePlanningTool', 'Free Planning Tool / Construction Budget Calculator']].map(([field, label]) => <label key={field}><input type="checkbox" checked={page[field] !== false} onChange={(e) => setField(field, e.target.checked)} />{label}</label>)}
-          </div></div>
-        </>}
-
-        {tab === 4 && <>
-          <div className="seo-toolbar"><div><h3>Related Pages & Internal Linking</h3><p className="seo-muted">Search published SEO pages and blogs.</p></div><input className="seo-input" style={{ maxWidth: 320 }} placeholder="Search by title or slug…" value={linkSearch} onChange={(e) => setLinkSearch(e.target.value)} /></div>
-          <div className="cms-select-grid">
-            {[...new Map([...page.relatedLinks.filter((link) => ['page', 'blog'].includes(link.type)), ...linkResults].map((link) => [link.href, link])).values()]
-            .filter((item) => !linkSearch.trim() || (item.title + ' ' + item.href).toLowerCase().includes(linkSearch.trim().toLowerCase()))
-            .sort((a, b) => Number(page.relatedLinks.some((link) => link.href === b.href)) - Number(page.relatedLinks.some((link) => link.href === a.href)))
-            .map((item) => {
-=======
           <div className="seo-card seo-default-sections">
             <h3>Default page sections</h3>
             <p className="seo-muted">Choose which global MTBoss blocks are shown on this landing page.</p>
@@ -624,36 +596,19 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           )}
 
           <div className="cms-select-grid compact">
-            {linkResults.map((item) => {
->>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
-              const selected = page.relatedLinks.some((link) => link.href === item.href);
-              return (
-                <label key={`${item.type}-${item.id}`} className={`cms-select-card ${selected ? 'on' : ''}`}>
-                  <input type="checkbox" checked={selected} onChange={() => setField('relatedLinks', selected ? page.relatedLinks.filter((link) => link.href !== item.href) : [...page.relatedLinks, item])} />
-                  <div className="cms-select-card-body"><strong>{item.title}</strong><div className="seo-muted">{item.href}</div></div>
-                </label>
-              );
-            })}
+            {[...new Map([...page.relatedLinks.filter((link) => ['page', 'blog'].includes(link.type)), ...linkResults].map((link) => [link.href, link])).values()]
+              .filter((item) => !linkSearch.trim() || `${item.title || ''} ${item.href || ''}`.toLowerCase().includes(linkSearch.trim().toLowerCase()))
+              .sort((a, b) => Number(page.relatedLinks.some((link) => link.href === b.href)) - Number(page.relatedLinks.some((link) => link.href === a.href)))
+              .map((item) => {
+                const selected = page.relatedLinks.some((link) => link.href === item.href);
+                return (
+                  <label key={`${item.type}-${item.id}`} className={`cms-select-card ${selected ? 'on' : ''}`}>
+                    <input type="checkbox" checked={selected} onChange={() => setField('relatedLinks', selected ? page.relatedLinks.filter((link) => link.href !== item.href) : [...page.relatedLinks, item])} />
+                    <div className="cms-select-card-body"><strong>{item.title}</strong><div className="seo-muted">{item.href}</div></div>
+                  </label>
+                );
+              })}
           </div>
-<<<<<<< HEAD
-          <h3>Custom Links</h3>
-          {page.relatedLinks.map((link, index) => !['page', 'blog'].includes(link.type) && <div className="seo-row" key={link.id || index}>
-            <label>Link title<input className="seo-input" value={link.title || ''} onChange={(e) => setField('relatedLinks', page.relatedLinks.map((item, i) => i === index ? { ...item, title: e.target.value } : item))} /></label>
-            <label>Link URL<input className="seo-input" value={link.href || ''} onChange={(e) => setField('relatedLinks', page.relatedLinks.map((item, i) => i === index ? { ...item, href: e.target.value } : item))} /></label>
-            <button type="button" className="seo-btn danger" onClick={() => setField('relatedLinks', page.relatedLinks.filter((_, i) => i !== index))}>Remove link</button>
-          </div>)}
-          <div className="seo-row">
-            <input className="seo-input" placeholder="Manual title" id="manual-title" />
-            <input className="seo-input" placeholder="/path-or-url" id="manual-href" />
-            <button type="button" className="seo-btn secondary" onClick={() => {
-              const title = document.getElementById('manual-title')?.value || '';
-              const href = document.getElementById('manual-href')?.value || '';
-              if (!title || !href) return;
-              setField('relatedLinks', [...page.relatedLinks, { type: 'manual', title, href, id: uid('link') }]);
-            }}>Add Manual Link</button>
-          </div>
-=======
->>>>>>> 5f0cdec3 (feat: add SEO landing page template and management components)
         </>}
 
         {tab === 5 && <>
@@ -708,6 +663,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </div>
       </div>
 
+      {preview && <SeoPageLivePreview page={normalizePage({ ...page, schemaJson: schemaText })} onClose={() => setPreview(false)} />}
     </div>
   );
 }
