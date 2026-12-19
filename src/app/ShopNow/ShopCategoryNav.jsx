@@ -285,7 +285,6 @@ export default function ShopCategoryNav({
             <div
               key={parent.id}
               className={`store-category-parent${isOpen ? " is-open" : ""}${isParentActive ? " has-active" : ""}`}
-              style={parent.id === 'tools' ? { order: 100 } : undefined}
               onMouseEnter={() => {
                 openMenu(parent.id);
               }}

@@ -64,12 +64,6 @@ export const CATEGORY_NAV_TREE = [
       'Door Locks & Hardware',
     ],
   },
-  {
-    id: 'tools',
-    label: 'Tools',
-    // The child list is loaded from the admin-managed Chemicals/Tools record.
-    children: [],
-  },
 ];
 
 /** Map nav leaf labels → alternate live shop_categories.name values. */
