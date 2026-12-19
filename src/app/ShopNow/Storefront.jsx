@@ -300,7 +300,7 @@ function directCartProduct(product) {
 export function groupShopProductsByName(products = []) {
   const groups = new Map();
   products.forEach((product) => {
-    const category = String(product.category?.name || '').trim().toLowerCase();
+    const category = String(product.category?.name || product.category || product.category_name || product.category_id || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const name = String(product.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const hasOwnVariants = Number(product.variant_count) > 1 || (Array.isArray(product.listing_options) && product.listing_options.length > 0);
     const key = !name || hasOwnVariants ? `product:${product.product_id || product.id}` : `${category}:${name}`;
@@ -331,7 +331,7 @@ function cartQuantityForProduct(cart, product) {
   return cart.find((item) => getCartLineKey(item.product) === getCartLineKey(target))?.quantity || 0;
 }
 
-const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd, onChangeQty, onOptions, onQuote, onBuy, selectedCity, promotions = [], shippingSettings, priority = false, singleAction = false }) {
+const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd, onChangeQty, onOptions, onQuote, onBuy, selectedCity, promotions = [], shippingSettings, priority = false, singleAction = true }) {
   const router = useRouter();
   const { language, t } = useLanguage();
   const productName = product.name_hi || localizeShopText(language, product.name);
@@ -456,7 +456,6 @@ const ProductCard = memo(function ProductCard({ product, quantity, canAdd, onAdd
 
         <div className="store-product-footer">
           {cityUnavailable && <span className="store-stock-note store-stock-note-red">{language === 'HI' ? `${selectedCity} में स्टॉक उपलब्ध नहीं` : `Out of stock in ${selectedCity}`}</span>}
-          {outOfStock && !cityUnavailable && <span className="store-stock-note store-stock-note-red">Currently out of stock</span>}
 
           <div className={`store-product-actions${singleAction ? ' store-product-actions-single' : ''}`}>
             {singleAction ? (
@@ -618,7 +617,7 @@ const ProductCarousel = memo(function ProductCarousel({
   promotions,
   shippingSettings,
   grid = false,
-  singleAction = false,
+  singleAction = true,
 }) {
   const railRef = useRef(null);
   const interactingRef = useRef(false);
