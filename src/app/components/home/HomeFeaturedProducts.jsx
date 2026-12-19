@@ -3,37 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toStorefrontProduct } from "@/lib/shop-catalogue";
-import { HomeFeaturedCarousel } from "@/app/ShopNow/Storefront";
+import { groupShopProductsByName, HomeFeaturedCarousel } from "@/app/ShopNow/Storefront";
 import { getCartLineKey } from "@/lib/shop-variants";
-
-function groupHomeProducts(products) {
-  const groups = new Map();
-  products.forEach((product) => {
-    const category = String(product.category?.name || '').trim().toLowerCase();
-    const name = String(product.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const hasOwnVariants = Number(product.variant_count) > 1;
-    const key = !name || hasOwnVariants ? `product:${product.product_id || product.id}` : `${category}:${name}`;
-    groups.set(key, [...(groups.get(key) || []), product]);
-  });
-
-  return [...groups.values()].map((options) => {
-    if (options.length < 2) return options[0];
-    const orderedOptions = [...options].sort((a, b) => (Number(a.price) || Infinity) - (Number(b.price) || Infinity));
-    const cheapest = orderedOptions[0];
-    const prices = orderedOptions.map((product) => Number(product.price)).filter((price) => Number.isFinite(price) && price > 0);
-    const purchasableCount = orderedOptions.filter((product) => Number(product.quantity) > 0 && product.stock_status !== 'out_of_stock').length;
-    return {
-      ...cheapest,
-      price: prices[0] || cheapest.price,
-      min_price: prices.length ? Math.min(...prices) : cheapest.price,
-      max_price: prices.length ? Math.max(...prices) : cheapest.price,
-      variant_count: orderedOptions.length,
-      purchasable_variant_count: purchasableCount,
-      has_variants: true,
-      listing_options: orderedOptions.map((product, index) => ({ ...product, option_label: `Option ${index + 1}` })),
-    };
-  });
-}
 
 export default function HomeFeaturedProducts({ section = "featured" }) {
   const isDeals = section === "deals";
@@ -58,7 +29,7 @@ export default function HomeFeaturedProducts({ section = "featured" }) {
         return data.data?.products || [];
       })
       .then((products) => {
-        if (!cancelled) setFeatured(groupHomeProducts(products.map((product) => toStorefrontProduct(product)).filter(Boolean)));
+        if (!cancelled) setFeatured(groupShopProductsByName(products.map((product) => toStorefrontProduct(product)).filter(Boolean)));
       })
       .catch((error) => {
         if (error?.name !== "AbortError" && !cancelled) setFeatured([]);

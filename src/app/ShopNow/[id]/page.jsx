@@ -287,7 +287,6 @@ export default function ProductDetailPage({ params }) {
     ? Number(activeVariant.quantity ?? 0)
     : Number(product?.quantity ?? 0);
   const isAvailable = currentStock > 0 && (activeVariant ? activeVariant.stock_status !== 'out_of_stock' : product?.stock_status !== 'out_of_stock');
-  const isLowStock = currentStock > 0 && currentStock <= (product?.low_stock_threshold || 10);
 
   const bulkPrice = useMemo(() => {
     if (Array.isArray(product?.bulk_pricing) && product.bulk_pricing.length > 0) {
@@ -467,23 +466,6 @@ export default function ProductDetailPage({ params }) {
               <h1 className="text-2xl sm:text-[28px] font-bold text-slate-900 dark:text-white tracking-tight leading-snug">
                 {product.name}
               </h1>
-
-              {/* Stock Status Pill */}
-              <div className="pt-2">
-                {!isAvailable ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300">
-                    ✕ Out of Stock
-                  </span>
-                ) : isLowStock ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-                    ⚠️ Only {currentStock} left in stock - order soon!
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                    ✓ In Stock ({currentStock} available)
-                  </span>
-                )}
-              </div>
             </div>
 
             {/* Pricing Row */}
