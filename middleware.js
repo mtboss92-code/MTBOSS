@@ -49,12 +49,16 @@ export function middleware(request) {
   }
 
   if (request.nextUrl.pathname.startsWith('/agent/login') && agentToken) {
-    return NextResponse.redirect(new URL('/agent/dashboard', request.url));
+    const next = request.nextUrl.searchParams.get('next') || '';
+    const destination = next === '/agent/dashboard' || next.startsWith('/agent/dashboard?') ? next : '/agent/dashboard';
+    return NextResponse.redirect(new URL(destination, request.url));
   }
 
   if (request.nextUrl.pathname.startsWith('/agent/dashboard')) {
     if (!agentToken) {
-      return NextResponse.redirect(new URL('/agent/login', request.url));
+      const loginUrl = new URL('/agent/login', request.url);
+      loginUrl.searchParams.set('next', request.nextUrl.pathname + request.nextUrl.search);
+      return NextResponse.redirect(loginUrl);
     }
   }
 

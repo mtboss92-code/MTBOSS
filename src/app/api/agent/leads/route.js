@@ -1,7 +1,20 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { ensureAgentSchema, requireAgent } from '@/lib/agent-auth';
 import { convertFinalLeadToProject, ensureProjectOpsSchema } from '@/lib/project-ops';
+
+import { ensureFollowUpSchema } from '@/lib/agent-follow-up-schema';
+import { runFollowUpReminders } from '@/lib/agent-follow-ups';
+import { getPublicAppOrigin } from '@/lib/public-app-url';
+
+export const maxDuration = 120;
+
+function scheduleReminder(req, leadId) {
+  after(async () => {
+    try { await runFollowUpReminders({ leadId, origin: getPublicAppOrigin(req) }); }
+    catch (error) { console.error('Follow-up dispatch deferred to cron:', error.message); }
+  });
+}
 
 const STATUSES = new Set(['New', 'Contacted', 'Follow-up', 'Converted', 'Lost']);
 const LEAD_STAGES = new Set(['New', 'Meeting Done', 'Estimate Sent', 'Negotiation', 'Final', 'Lost']);
@@ -18,6 +31,7 @@ export async function GET(req) {
   try {
     await ensureAgentSchema();
     await ensureProjectOpsSchema();
+    await ensureFollowUpSchema();
     const agent = await requireAgent(req);
     if (!agent) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -49,6 +63,7 @@ export async function POST(req) {
   try {
     await ensureAgentSchema();
     await ensureProjectOpsSchema();
+    await ensureFollowUpSchema();
     const agent = await requireAgent(req);
     if (!agent) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -145,6 +160,7 @@ export async function POST(req) {
 
     const project = await convertFinalLeadToProject(client, result.rows[0].id);
     await client.query('COMMIT');
+    scheduleReminder(req, result.rows[0].id);
     return NextResponse.json({
       success: true,
       data: { ...result.rows[0], ...(project ? { status: 'Converted', project_id: project.id } : {}) },
@@ -164,6 +180,7 @@ export async function PATCH(req) {
   try {
     await ensureAgentSchema();
     await ensureProjectOpsSchema();
+    await ensureFollowUpSchema();
     const agent = await requireAgent(req);
     if (!agent) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -258,6 +275,21 @@ export async function PATCH(req) {
     for (const [key, column] of Object.entries(nullableTextFields)) {
       if (has(key)) add(column, String(body[key] || '').trim() || null);
     }
+    if (has('completeFollowUp')) {
+      if (body.completeFollowUp !== true || !current.follow_up_date || current.follow_up_completed_at
+          || ['Converted', 'Lost'].includes(current.status) || ['Final', 'Lost'].includes(current.lead_stage)
+          || Number(body.followUpVersion) !== Number(current.follow_up_version)
+          || has('followUpDate')) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'This follow-up cannot be completed. Refresh the lead.' }, { status: 409 });
+      }
+      if (!String(body.followUpNotes || '').trim()) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'Please add follow-up notes.' }, { status: 400 });
+      }
+      add('follow_up_completed_at', new Date());
+      add('follow_up_notes', String(body.followUpNotes).trim());
+    }
     if (has('followUpDate')) add('follow_up_date', body.followUpDate || null);
     if (has('meeting_done')) add('meeting_done', body.meeting_done === true || body.meeting_done === 'true');
     if (has('estimate_sent')) add('estimate_sent', body.estimate_sent === true || body.estimate_sent === 'true');
@@ -288,6 +320,7 @@ export async function PATCH(req) {
 
     const project = await convertFinalLeadToProject(client, result.rows[0].id);
     await client.query('COMMIT');
+    scheduleReminder(req, result.rows[0].id);
     return NextResponse.json({
       success: true,
       data: { ...result.rows[0], ...(project ? { status: 'Converted', project_id: project.id } : {}) },
@@ -306,6 +339,7 @@ export async function DELETE(req) {
   try {
     await ensureAgentSchema();
     await ensureProjectOpsSchema();
+    await ensureFollowUpSchema();
     const agent = await requireAgent(req);
     if (!agent) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });

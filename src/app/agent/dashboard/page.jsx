@@ -1,4 +1,6 @@
 'use client';
+import FollowUpActions from '@/app/components/agents/FollowUpActions';
+import { indiaDate, pendingFollowUp } from '@/lib/follow-up-utils';
 import RequiredAsterisk from '../../components/shared/RequiredAsterisk';
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -50,7 +52,7 @@ function phoneInputValue(value) {
 }
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return indiaDate();
 }
 
 export default function AgentDashboardPage() {
@@ -130,6 +132,19 @@ function AgentDashboardContent() {
       setActiveTab(tab);
     }
   }, [searchParams]);
+  const focusedFollowUp = useRef(null);
+  useEffect(() => {
+    const leadId = searchParams.get('leadId');
+    if (activeTab !== 'leads') { focusedFollowUp.current = null; return; }
+    if (leadId && !loading && focusedFollowUp.current !== leadId) {
+      const element = document.getElementById(`lead-${leadId}`);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        focusedFollowUp.current = leadId;
+      }
+    }
+  }, [searchParams, activeTab, loading, leads]);
+
   const [projectForm, setProjectForm] = useState({
     project_status: 'lead',
     deal_amount: '',
@@ -159,8 +174,8 @@ function AgentDashboardContent() {
   useEffect(() => {
     const timer = setInterval(() => {
       if (typeof window !== 'undefined' && localStorage.getItem('agent-token') && document.visibilityState === 'visible') {
-        if (activeTab === 'leads') refreshLeads();
-        if (activeTab === 'activity') loadActivities(true);
+        refreshLeads();
+        loadActivities(true);
       }
     }, 20000);
     return () => clearInterval(timer);
@@ -188,7 +203,7 @@ function AgentDashboardContent() {
   async function authFetch(url, options = {}) {
     const t = token();
     if (!t) {
-      router.push('/agent/login');
+      router.push('/agent/login?next=' + encodeURIComponent(window.location.pathname + window.location.search));
       return null;
     }
 
@@ -410,7 +425,7 @@ function AgentDashboardContent() {
   async function logout() {
     const { syncWebLogout } = await import('@/lib/client-session');
     await syncWebLogout();
-    router.push('/agent/login');
+    router.push('/agent/login?next=' + encodeURIComponent(window.location.pathname + window.location.search));
   }
 
   const resetLeadForm = () => ({
@@ -802,7 +817,7 @@ function AgentDashboardContent() {
     const today = todayIso();
     return {
       total: leads.length,
-      followUps: leads.filter((lead) => lead.follow_up_date && String(lead.follow_up_date).slice(0, 10) === today).length,
+      followUps: leads.filter((lead) => pendingFollowUp(lead) && String(lead.follow_up_date).slice(0, 10) === today).length,
       converted: leads.filter((lead) => lead.status === 'Converted').length,
       todayTasks: schedule.filter((item) => item.schedule_date && String(item.schedule_date).slice(0, 10) === today).length,
       activeProjects: projects.filter((project) => !['completed', 'cancelled', 'lost'].includes(project.project_status || '')).length,
@@ -896,6 +911,20 @@ function AgentDashboardContent() {
         <div className={`border border-[var(--brand-blue)] ${dark ? 'bg-[var(--brand-blue)]/10' : 'bg-sky-50'} p-4 mb-5 text-sm font-bold rounded-lg`}>
           Change your temporary password to unlock leads, projects, and schedule access.
         </div>
+      )}
+
+      {!agent?.must_change_password && leads.some((lead) => pendingFollowUp(lead) && String(lead.follow_up_date).slice(0, 10) <= indiaDate()) && (
+        <section className={`border ${card} p-4 mb-5 rounded-lg`} aria-label="Follow-up reminders">
+          <h2 className="font-bold text-[var(--brand-blue)]">Today&apos;s Follow-ups &amp; Overdue</h2>
+          <div className="flex flex-wrap gap-3 mt-2">
+            {leads.filter((lead) => pendingFollowUp(lead) && String(lead.follow_up_date).slice(0, 10) <= indiaDate()).map((lead) => (
+              <button key={lead.id} type="button" className="border rounded px-3 py-2 text-sm text-left"
+                onClick={() => router.push(`/agent/dashboard?tab=leads&leadId=${lead.id}`)}>
+                {lead.client_name} — {String(lead.follow_up_date).slice(0, 10) < indiaDate() ? 'Overdue' : 'Today'}
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       {message && (
@@ -1177,7 +1206,7 @@ function AgentDashboardContent() {
                 {leads.length === 0 ? (
                   <div className={`border ${card} p-8 text-center ${muted}`}>No leads yet for {agent?.city}.</div>
                 ) : leads.map((lead) => (
-                  <div key={lead.id} className={`border ${card} p-4`}>
+                  <div key={lead.id} id={`lead-${lead.id}`} className={`border ${card} p-4 ${String(lead.id) === searchParams.get('leadId') ? 'ring-2 ring-sky-500' : ''}`}>
                     <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1226,7 +1255,7 @@ function AgentDashboardContent() {
                         </button>
                       </div>
                     </div>
-                    {lead.follow_up_date && <p className="text-xs text-[var(--brand-blue)] font-black mt-3">Follow-up: {new Date(lead.follow_up_date).toLocaleDateString('en-IN')}</p>}
+                    <FollowUpActions lead={lead} canManage={Number(lead.agent_id) === Number(agent?.id)} authFetch={authFetch} onReschedule={() => startEditLead(lead)} onSaved={(saved) => { setLeads((current) => current.map((item) => item.id === saved.id ? saved : item)); loadActivities(true); }} />
                   </div>
                 ))}
               </div>
@@ -1576,7 +1605,7 @@ function AgentDashboardContent() {
                       <button
                         key={activity.id}
                         type="button"
-                        onClick={() => markActivityRead(activity.id)}
+                        onClick={() => { markActivityRead(activity.id); if (activity.type === 'follow_up_reminder') router.push(`/agent/dashboard?tab=leads&leadId=${activity.entity_id}`); }}
                         className={`w-full text-left border rounded-lg p-4 transition-colors hover:bg-slate-50 dark:hover:bg-zinc-900/80 ${
                           activity.is_read
                             ? `${card} opacity-75`
