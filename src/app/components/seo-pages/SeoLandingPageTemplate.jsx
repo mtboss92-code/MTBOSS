@@ -164,9 +164,6 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       </div>
     </div></section>}
 
-    {showQuickHomeServices && <QuickServices />}
-    {showConstructionServices && <Services />}
-
     {showFreePlanningTool && <CalculatorCTA />}
 
     <style>{CSS}</style>

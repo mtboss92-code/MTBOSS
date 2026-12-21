@@ -3,7 +3,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Copy, Eye, Pencil, Send, Trash2 } from 'lucide-react';
+import { Check, Copy, Eye, Pencil, Send, Trash2 } from 'lucide-react';
 import ImportSeoPageModal from '../components/ImportSeoPageModal';
 import ExportContentModal from '../components/ExportContentModal';
 import ContentThumbnail from '../components/ContentThumbnail';
@@ -52,6 +52,8 @@ export default function SeoPagesListing() {
   const [creators, setCreators] = useState([]);
   const [hardcodedSummary, setHardcodedSummary] = useState(null);
   const [canViewAll, setCanViewAll] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
+  const copyTimerRef = useRef(null);
   const activeRequest = useRef(null);
   const [allowed, setAllowed] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -102,11 +104,30 @@ export default function SeoPagesListing() {
     setPage(1);
   }
 
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
+
   async function copyPageUrl(row) {
     try {
       const url = new URL(pagePublicPath(row), window.location.origin).toString();
-      await navigator.clipboard.writeText(url);
-      setMessage({ type: 'ok', text: 'Page URL copied.' });
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const input = document.createElement('textarea');
+        input.value = url;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      setCopiedId(row.id);
+      copyTimerRef.current = setTimeout(() => setCopiedId(null), 1800);
+      setMessage({ type: 'ok', text: `Page URL copied: ${url}` });
     } catch {
       setMessage({ type: 'error', text: 'Could not copy the page URL.' });
     }
@@ -146,7 +167,14 @@ export default function SeoPagesListing() {
     <a className="content-action content-action-icon content-view-action" title="View full SEO page" aria-label="View full SEO page" href={pageViewHref(row)} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" /></a>
     {row.isOwner && <>
       {staff.permissions.includes('seo.page.edit') && <Link className="content-action content-action-icon content-edit-action" title="Edit SEO page" aria-label="Edit SEO page" href={`/seo/pages/${row.id}`}><Pencil aria-hidden="true" /></Link>}
-      {staff.permissions.includes('seo.page.create') && <button type="button" className="content-action content-action-icon content-copy-action" title="Copy page URL" aria-label="Copy page URL" onClick={() => copyPageUrl(row)}><Copy aria-hidden="true" /></button>}
+      {staff.permissions.includes('seo.page.create') && <button
+        type="button"
+        className={`content-action content-action-icon content-copy-action ${copiedId === row.id ? 'copied' : ''}`}
+        title={copiedId === row.id ? 'Copied!' : 'Copy page URL'}
+        aria-label={copiedId === row.id ? 'Copied page URL' : 'Copy page URL'}
+        data-copied={copiedId === row.id ? 'true' : undefined}
+        onClick={() => copyPageUrl(row)}
+      >{copiedId === row.id ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}</button>}
       {staff.permissions.includes('seo.page.submit') && ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'CHANGES_REQUESTED', 'REJECTED', 'UNPUBLISHED'].includes(row.status) && <button type="button" className="content-action content-action-icon content-submit-action" title="Publish page" aria-label="Publish page" disabled={busyId === row.id} onClick={() => submitRow(row)}><Send aria-hidden="true" /></button>}
       {staff.permissions.includes('seo.page.delete') && <button type="button" className="content-action content-action-icon content-delete-action" title="Delete SEO page" aria-label="Delete SEO page" disabled={busyId === row.id} onClick={() => deletePage(row)}><Trash2 aria-hidden="true" /></button>}
     </>}

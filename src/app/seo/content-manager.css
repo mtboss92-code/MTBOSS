@@ -157,14 +157,49 @@
 .content-actions .content-action::before { content: none !important; }
 .content-actions .content-action svg { width: 18px; height: 18px; stroke-width: 2.2; }
 .content-actions .content-action:hover { transform: translateY(-1px); }
+.content-actions .content-action:active { transform: scale(.91); }
 .content-actions .content-action:focus-visible { outline: 3px solid rgba(22,119,255,.22); outline-offset: 2px; }
 .content-actions .content-action:disabled { cursor: not-allowed; opacity: .48; transform: none; }
 .content-actions .content-view-action { border-color: #bfdbfe !important; background: #eff6ff !important; color: #1677ff !important; }
 .content-actions .content-view-action:hover { border-color: #93c5fd !important; background: #dbeafe !important; }
 .content-actions .content-edit-action { border-color: #fde68a !important; background: #fffbeb !important; color: #d97706 !important; }
 .content-actions .content-edit-action:hover { border-color: #fcd34d !important; background: #fef3c7 !important; }
-.content-actions .content-copy-action { border-color: #ddd6fe !important; background: #f5f3ff !important; color: #7c3aed !important; }
+.content-actions .content-copy-action { position: relative; border-color: #ddd6fe !important; background: #f5f3ff !important; color: #7c3aed !important; }
 .content-actions .content-copy-action:hover { border-color: #c4b5fd !important; background: #ede9fe !important; }
+.content-actions .content-copy-action.copied {
+  border-color: #86efac !important;
+  background: #ecfdf3 !important;
+  color: #15803d !important;
+  animation: cmsCopyPop .38s cubic-bezier(.22, 1, .36, 1);
+}
+.content-actions .content-copy-action.copied::after {
+  content: 'Copied!';
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #fff;
+  font: 700 11px/1.2 Inter, system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, .22);
+  animation: cmsCopyFloat 1.8s ease forwards;
+  z-index: 20;
+}
+@keyframes cmsCopyPop {
+  0% { transform: scale(.86); }
+  45% { transform: scale(1.16) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
+}
+@keyframes cmsCopyFloat {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(.92); }
+  14% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  80% { opacity: 1; transform: translate(-50%, -2px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -6px) scale(.96); }
+}
 .content-actions .content-submit-action { border-color: #bbf7d0 !important; background: #f0fdf4 !important; color: #15803d !important; }
 .content-actions .content-submit-action:hover { border-color: #86efac !important; background: #dcfce7 !important; }
 .content-actions .content-delete-action { border-color: #fecaca !important; background: #fff1f2 !important; color: #dc2626 !important; }
