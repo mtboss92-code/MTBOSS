@@ -45,31 +45,12 @@ export const CONTENT_PERMISSIONS = Object.freeze({
   SEO_SUBMIT: 'seo.submit',
 });
 
-export const DEFAULT_SEO_PERMISSIONS = Object.freeze([
-  'seo.dashboard.view',
-  'seo.page.view',
-  'seo.page.edit',
-  'seo.page.create',
-  'seo.page.import',
-  'seo.page.submit',
-  'seo.page.delete',
-  'seo.blog.view',
-  'seo.blog.create',
-  'seo.blog.edit',
-  'seo.blog.import',
-  'seo.blog.submit',
-  'seo.keyword.view',
-  'seo.keyword.edit',
-  'seo.import',
-  'seo.submit',
-  'seo.export',
-  'seo.image_alt.edit',
-  'seo.schema.edit',
-  'seo.redirect.view',
-  'seo.sitemap.view',
-  'seo.audit.view',
-  'seo.publish',
-]);
+// All staff share standard access; cross-account visibility remains opt-in.
+export const DEFAULT_SEO_PERMISSIONS = Object.freeze(SEO_PERMISSIONS.filter((key) => key !== 'seo.page.view_all'));
+
+export function effectiveSeoPermissions(input) {
+  return [...DEFAULT_SEO_PERMISSIONS, ...(sanitizePermissions(input).includes('seo.page.view_all') ? ['seo.page.view_all'] : [])];
+}
 
 export const SEO_FIELDS = Object.freeze([
   'seoTitle', 'metaDescription', 'focusKeyword', 'secondaryKeywords', 'slug',

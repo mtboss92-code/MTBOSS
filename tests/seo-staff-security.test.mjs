@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DEFAULT_SEO_PERMISSIONS, SEO_PERMISSIONS, canViewAllSeoPages, ownsSeoPage, sanitizePermissions, sanitizeSeoFields } from '../src/lib/seo-policy.js';
+import { DEFAULT_SEO_PERMISSIONS, effectiveSeoPermissions, SEO_PERMISSIONS, canViewAllSeoPages, ownsSeoPage, sanitizePermissions, sanitizeSeoFields } from '../src/lib/seo-policy.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -19,11 +19,14 @@ test('all-account page viewing is opt-in, requires page access and never transfe
   assert.equal(canViewAllSeoPages(staff), false);
 });
 
-test('default SEO staff permissions include publishing but exclude administration', () => {
+test('all staff receive standard access while view-all stays opt-in', () => {
   assert.equal(DEFAULT_SEO_PERMISSIONS.includes('seo.publish'), true);
   for (const permission of ['seo.redirect.manage', 'seo.sitemap.regenerate', 'seo_staff.manage']) {
-    assert.equal(DEFAULT_SEO_PERMISSIONS.includes(permission), false);
+    assert.equal(DEFAULT_SEO_PERMISSIONS.includes(permission), true);
   }
+  assert.deepEqual(effectiveSeoPermissions([]), DEFAULT_SEO_PERMISSIONS);
+  assert.equal(effectiveSeoPermissions(['seo.page.view_all']).includes('seo.page.view_all'), true);
+  assert.equal(effectiveSeoPermissions([]).includes('seo.page.view_all'), false);
   for (const permission of ['seo.product.view', 'seo.product.edit', 'seo.service.view', 'seo.service.edit']) {
     assert.equal(SEO_PERMISSIONS.includes(permission), false);
     assert.equal(DEFAULT_SEO_PERMISSIONS.includes(permission), false);

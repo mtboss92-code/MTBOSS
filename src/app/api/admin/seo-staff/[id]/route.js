@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import pool from '@/lib/db';
 import { requireAdmin } from '@/lib/agent-auth';
-import { sanitizePermissions } from '@/lib/seo-policy';
+import { effectiveSeoPermissions } from '@/lib/seo-policy';
 import { seoAudit } from '@/lib/seo-auth';
 
 export async function PATCH(req, { params }) {
@@ -41,7 +41,7 @@ export async function PATCH(req, { params }) {
 
     const nextStatus = ['ACTIVE', 'INACTIVE', 'BLOCKED'].includes(body.status) ? body.status : existing.status;
     if (Object.prototype.hasOwnProperty.call(body, 'status')) add('status', nextStatus);
-    if (body.permissions != null) add('permissions', sanitizePermissions(body.permissions), '::text[]');
+    if (body.permissions != null) add('permissions', effectiveSeoPermissions(body.permissions), '::text[]');
     const passwordHash = password ? await bcrypt.hash(password, 12) : null;
     if (passwordHash) add('password_hash', passwordHash);
     // SEO staff passwords are admin-managed. Never force a staff member into a self-service password flow.

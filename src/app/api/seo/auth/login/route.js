@@ -1,3 +1,4 @@
+import { effectiveSeoPermissions } from '@/lib/seo-policy';
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import pool from '@/lib/db';
@@ -66,7 +67,7 @@ export async function POST(req) {
     const token = signSeoToken(staff, remember);
     const response = NextResponse.json({
       success: true,
-      user: { id: staff.id, name: staff.full_name, loginId: staff.login_id, email: staff.email, role: 'SEO_STAFF', permissions: staff.permissions, mustChangePassword: false },
+      user: { id: staff.id, name: staff.full_name, loginId: staff.login_id, email: staff.email, role: 'SEO_STAFF', permissions: effectiveSeoPermissions(staff.permissions), mustChangePassword: false },
       redirectTo: '/seo/dashboard',
     });
     clearOtherAuthCookies(response, 'seo-auth-token');

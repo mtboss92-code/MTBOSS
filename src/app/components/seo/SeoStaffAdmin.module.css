@@ -32,3 +32,49 @@
 .member { display: flex; align-items: center; gap: 10px; }
 .avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #eaf3ff; color: #2761ab; font-weight: 650; flex-shrink: 0; }
 @media (max-width: 640px) { .permissionGrid { grid-template-columns: 1fr; } .workspace h2 { font-size: 19px; } .workspace :global(.admin-input) { min-width: 0 !important; } .workspace [role=dialog] { padding: 16px !important; } }
+
+/* Keep the work filters on one line without inheriting form field widths. */
+.workspace { --font-admin-heading: var(--font-admin-body, Arial, sans-serif); }
+.workspace.workspace h2, .workspace.workspace h3 { font-family: var(--font-admin-body, Arial, sans-serif) !important; }
+.workHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; }
+.workHeader > div:first-child { flex: 1 1 320px; }
+.workHeader p { margin-top: 6px; font-size: 13px; }
+.workToolbar { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+.workToolbar > label { flex: 1 1 260px; min-width: 180px; }
+.workToolbar :global(select.admin-input) { width: 140px; flex: 0 0 140px; }
+.workToolbar > button { flex-shrink: 0; white-space: nowrap; min-height: 42px; }
+.workToolbar :global(input.admin-input) { min-width: 0 !important; }
+.workspace td :global(.admin-status-badge) { white-space: nowrap; }
+@media (max-width: 760px) {
+  .workToolbar { flex: 1 1 100%; flex-wrap: wrap; }
+  .workToolbar > label { flex-basis: 100%; }
+  .workToolbar :global(select.admin-input) { flex: 1 1 140px; }
+}
+
+.workspace.workspace button { display: inline-flex !important; flex-direction: row; align-items: center; gap: 8px; }
+.workspace button svg { flex-shrink: 0; }
+.profileCard { padding: 24px; }
+.profileNavigation { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #718096; font-size: 12px; }
+.profileHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; padding: 26px 0; border-bottom: 1px solid var(--line, #e3e8ef); }
+.profileIdentity { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.profileIdentity > div { min-width: 0; }
+.profileAvatar { width: 64px; height: 64px; flex-shrink: 0; display: grid; place-items: center; border-radius: 18px; background: #eaf3ff center/cover; color: #1768b0; font-size: 26px; font-weight: 650; }
+.profileTitle { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.profileTitle h2 { margin: 0; }
+.profileIdentity p { margin: 7px 0 0; color: #667085; font-size: 13px; overflow-wrap: anywhere; }
+.profileLayout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 24px; padding: 24px 0; }
+.profilePanel h3, .accessPanel h3, .securitySection h3 { margin: 0 0 7px; }
+.profileDetails { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 24px 0 0; }
+.profileDetails dt { color: #667085; font-size: 12px; margin-bottom: 7px; }
+.profileDetails dd { margin: 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.accessPanel { padding: 20px; border: 1px solid var(--line, #dce7f1); border-radius: 12px; background: var(--bg-subtle, #f7faff); }
+.accessPanel > svg { color: #0785c1; margin-bottom: 10px; }
+.accessPanel p { font-size: 13px; color: #52647a; line-height: 1.6; margin: 12px 0 8px; }
+.accessPanel small { display: block; color: #667085; font-size: 12px; line-height: 1.5; margin-bottom: 16px; }
+.securitySection { padding-top: 24px; border-top: 1px solid var(--line, #e3e8ef); }
+.securityActions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.securityActions > div { padding: 18px; border: 1px solid var(--line, #e3e8ef); border-radius: 10px; }
+.securityActions strong { font-size: 13px; }
+.securityActions p { color: #667085; font-size: 12px; line-height: 1.6; margin: 6px 0 16px; }
+@media (max-width: 850px) { .profileLayout { grid-template-columns: 1fr; } .securityActions { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .profileCard { padding: 16px; } .profileDetails { grid-template-columns: 1fr; } .profileNavigation > span { display: none; } }

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import pool from '@/lib/db';
 import { requireAdmin } from '@/lib/agent-auth';
-import { DEFAULT_SEO_PERMISSIONS, sanitizePermissions } from '@/lib/seo-policy';
+import { DEFAULT_SEO_PERMISSIONS, effectiveSeoPermissions } from '@/lib/seo-policy';
 import { seoAudit } from '@/lib/seo-auth';
 
 function publicStaff(row) {
@@ -22,7 +22,7 @@ export async function GET(req) {
     );
     return NextResponse.json({
       success: true,
-      data: result.rows.map((row) => ({ ...row, permissions: sanitizePermissions(row.permissions) })),
+      data: result.rows.map((row) => ({ ...row, permissions: effectiveSeoPermissions(row.permissions) })),
     });
   } catch (error) {
     console.error('Load SEO staff error:', error);
@@ -67,7 +67,7 @@ export async function POST(req) {
     if (duplicateState.seo_email_exists) {
       return NextResponse.json({ success: false, field: 'email', error: 'This email is already assigned to another SEO Staff account.' }, { status: 409 });
     }
-    const permissions = sanitizePermissions(body.permissions?.length ? body.permissions : DEFAULT_SEO_PERMISSIONS);
+    const permissions = effectiveSeoPermissions(body.permissions?.length ? body.permissions : DEFAULT_SEO_PERMISSIONS);
     // Account-management permission is never granted implicitly.
     const passwordHash = await bcrypt.hash(password, 12);
     const result = await pool.query(
