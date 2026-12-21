@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import pool from '@/lib/db';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
 import { getSeoPageById, softDeleteSeoPage, updateSeoPageDraft } from '@/lib/seo-landing-page';
-import { ownsSeoPage } from '@/lib/seo-policy';
+import { canViewAllSeoPages, ownsSeoPage } from '@/lib/seo-policy';
 
 export async function GET(req, { params }) {
   const staff = await requireSeoStaff(req, 'seo.page.view');
@@ -13,7 +13,7 @@ export async function GET(req, { params }) {
   if (!page) return NextResponse.json({ success: false, error: 'SEO page not found.' }, { status: 404 });
   return NextResponse.json({
     success: true, data: page,
-    canEdit: ownsSeoPage(staff, page.createdByStaff) && staff.permissions.includes('seo.page.edit'),
+    canEdit: (ownsSeoPage(staff, page.createdByStaff) || canViewAllSeoPages(staff)) && staff.permissions.includes('seo.page.edit'),
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
@@ -25,7 +25,7 @@ export async function PUT(req, { params }) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const updated = await updateSeoPageDraft(client, id, body, staff.id);
+    const updated = await updateSeoPageDraft(client, id, body, staff.id, canViewAllSeoPages(staff));
     await client.query('COMMIT');
     await seoAudit({
       actorType: 'SEO_STAFF', actorId: staff.id, action: 'SEO_PAGE_UPDATED',
@@ -55,7 +55,7 @@ export async function DELETE(req, { params }) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const deleted = await softDeleteSeoPage(client, id, staff.id);
+    const deleted = await softDeleteSeoPage(client, id, staff.id, canViewAllSeoPages(staff));
     await client.query('COMMIT');
     await seoAudit({
       actorType: 'SEO_STAFF', actorId: staff.id, action: 'SEO_PAGE_ARCHIVED',

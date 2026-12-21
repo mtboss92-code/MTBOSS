@@ -627,9 +627,9 @@ export async function insertSeoPageDraft(client, page, staffId) {
 }
 
 /** View-all grants read access only. Only the creator may change a page through the staff portal. */
-export async function updateSeoPageDraft(client, id, page, staffId) {
+export async function updateSeoPageDraft(client, id, page, staffId, canManageAll = false) {
     assertValidSchemaInput(page);
-    const current = await client.query('SELECT id FROM seo_landing_pages WHERE id = $1 AND created_by_staff = $2 AND deleted_at IS NULL FOR UPDATE', [id, staffId]);
+    const current = await client.query('SELECT id FROM seo_landing_pages WHERE id = $1 AND ($3::boolean OR created_by_staff = $2) AND deleted_at IS NULL FOR UPDATE', [id, staffId, canManageAll]);
     if (!current.rows[0]) throw httpError('Page not found.', 404);
     const data = normalizeSeoPage(page);
     if (!data.slug) throw httpError('Slug is required.', 400);
@@ -664,11 +664,11 @@ export async function updateSeoPageDraft(client, id, page, staffId) {
     return saved;
 }
 
-export async function softDeleteSeoPage(client, id, staffId = null) {
+export async function softDeleteSeoPage(client, id, staffId = null, canManageAll = false) {
     const result = await client.query(
         `UPDATE seo_landing_pages SET deleted_at = NOW(), status = CASE WHEN status = 'PUBLISHED' THEN 'UNPUBLISHED' ELSE status END,
             updated_by_staff = COALESCE($2, updated_by_staff), updated_at = NOW()
-      WHERE id = $1 AND created_by_staff = $2 AND deleted_at IS NULL RETURNING id, slug, status`, [id, staffId]
+      WHERE id = $1 AND ($3::boolean OR created_by_staff = $2) AND deleted_at IS NULL RETURNING id, slug, status`, [id, staffId]
     );
     if (!result.rows[0]) throw httpError('Page not found.', 404);
     // A deleted page must not keep serving live SEO metadata.
@@ -677,7 +677,7 @@ export async function softDeleteSeoPage(client, id, staffId = null) {
 }
 
 export async function submitSeoPage(client, id, staff) {
-    const current = await client.query('SELECT * FROM seo_landing_pages WHERE id = $1 AND created_by_staff = $2 AND deleted_at IS NULL FOR UPDATE', [id, staff.id]);
+    const current = await client.query('SELECT * FROM seo_landing_pages WHERE id = $1 AND ($3::boolean OR created_by_staff = $2) AND deleted_at IS NULL FOR UPDATE', [id, staff.id]);
     const row = current.rows[0];
     if (!row) throw httpError('Page not found.', 404);
     if (!['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'ERROR', 'UNPUBLISHED'].includes(row.status)) {

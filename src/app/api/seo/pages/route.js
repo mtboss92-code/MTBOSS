@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
 import { insertSeoPageDraft, listSeoPages } from '@/lib/seo-landing-page';
-import { ownsSeoPage } from '@/lib/seo-policy';
+import { canViewAllSeoPages, ownsSeoPage } from '@/lib/seo-policy';
 
 export async function GET(req) {
   try {
@@ -21,6 +21,8 @@ export async function GET(req) {
     const rows = result.rows.map((row) => ({
       ...row,
       isOwner: ownsSeoPage(staff, row.created_by_staff),
+      canManage: ownsSeoPage(staff, row.created_by_staff) || canViewAllSeoPages(staff),
+      canManage: ownsSeoPage(staff, row.created_by_staff) || canViewAllSeoPages(staff),
     }));
     return NextResponse.json({
       success: true,

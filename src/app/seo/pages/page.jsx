@@ -165,7 +165,7 @@ export default function SeoPagesListing() {
 
   const actions = (row) => <div className="content-actions" aria-label={`Actions for ${row.title}`}>
     <a className="content-action content-action-icon content-view-action" title="View full SEO page" aria-label="View full SEO page" href={pageViewHref(row)} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" /></a>
-    {row.isOwner && <>
+    {row.canManage && <>
       {staff.permissions.includes('seo.page.edit') && <Link className="content-action content-action-icon content-edit-action" title="Edit SEO page" aria-label="Edit SEO page" href={`/seo/pages/${row.id}`}><Pencil aria-hidden="true" /></Link>}
       {staff.permissions.includes('seo.page.create') && <button
         type="button"
