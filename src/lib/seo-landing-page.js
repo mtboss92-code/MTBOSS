@@ -557,10 +557,12 @@ export async function listSeoPages(pool, staff, { search = '', status = '', crea
     };
 }
 
-export async function getSeoPageById(pool, id, staff) {
+export async function getSeoPageById(pool, id, staff, includeOtherAccounts = false) {
     if (!/^\d+$/.test(String(id))) return null;
     const params = [id];
-    const scope = seoPageVisibility(staff, params);
+    const scope = includeOtherAccounts && canViewAllSeoPages(staff)
+        ? 'p.deleted_at IS NULL'
+        : seoPageVisibility(staff, params);
     const result = await pool.query(`SELECT p.* FROM seo_landing_pages p WHERE p.id = $1 AND ${scope}`, params);
     return rowToSeoPage(result.rows[0]);
 }

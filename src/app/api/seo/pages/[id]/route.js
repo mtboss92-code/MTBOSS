@@ -9,7 +9,7 @@ export async function GET(req, { params }) {
   const staff = await requireSeoStaff(req, 'seo.page.view');
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   const { id } = await params;
-  const page = await getSeoPageById(pool, id, staff);
+  const page = await getSeoPageById(pool, id, staff, true);
   if (!page) return NextResponse.json({ success: false, error: 'SEO page not found.' }, { status: 404 });
   return NextResponse.json({
     success: true, data: page,
@@ -21,7 +21,7 @@ export async function PUT(req, { params }) {
   const staff = await requireSeoStaff(req, 'seo.page.edit');
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   const { id } = await params;
-  const target = await getSeoPageById(pool, id, staff);
+  const target = await getSeoPageById(pool, id, staff, true);
   if (!target || (!ownsSeoPage(staff, target.createdByStaff) && !canViewAllSeoPages(staff))) return NextResponse.json({ success: false, error: 'Page not found or you cannot manage it.' }, { status: 404 });
   const body = await req.json();
   const client = await pool.connect();
@@ -54,7 +54,7 @@ export async function DELETE(req, { params }) {
   const staff = await requireSeoStaff(req, 'seo.page.delete');
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   const { id } = await params;
-  const target = await getSeoPageById(pool, id, staff);
+  const target = await getSeoPageById(pool, id, staff, true);
   if (!target || (!ownsSeoPage(staff, target.createdByStaff) && !canViewAllSeoPages(staff))) return NextResponse.json({ success: false, error: 'Page not found or you cannot manage it.' }, { status: 404 });
   const client = await pool.connect();
   try {
