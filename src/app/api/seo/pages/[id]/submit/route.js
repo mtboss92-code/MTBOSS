@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import pool from '@/lib/db';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
 import { submitSeoPage } from '@/lib/seo-landing-page';
+import { canViewAllSeoPages } from '@/lib/seo-policy';
 
 export async function POST(req, { params }) {
   const staff = await requireSeoStaff(req, 'seo.page.submit');
@@ -11,7 +12,7 @@ export async function POST(req, { params }) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const result = await submitSeoPage(client, id, staff);
+    const result = await submitSeoPage(client, id, staff, canViewAllSeoPages(staff));
     await client.query('COMMIT');
     await seoAudit({
       actorType: 'SEO_STAFF', actorId: staff.id, action: 'SEO_PAGE_PUBLISHED',
