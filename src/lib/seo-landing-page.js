@@ -677,7 +677,7 @@ export async function softDeleteSeoPage(client, id, staffId = null, canManageAll
 }
 
 export async function submitSeoPage(client, id, staff) {
-    const current = await client.query('SELECT * FROM seo_landing_pages WHERE id = $1 AND ($3::boolean OR created_by_staff = $2) AND deleted_at IS NULL FOR UPDATE', [id, staff.id]);
+    const current = await client.query('SELECT * FROM seo_landing_pages WHERE id = $1 AND created_by_staff = $2 AND deleted_at IS NULL FOR UPDATE', [id, staff.id]);
     const row = current.rows[0];
     if (!row) throw httpError('Page not found.', 404);
     if (!['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'ERROR', 'UNPUBLISHED'].includes(row.status)) {
