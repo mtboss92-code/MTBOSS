@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pool, { connectWithRetry, isTransientConnectionError } from '../src/lib/db.js';
-import { backfillHardcodedSeoPages } from './backfill-hardcoded-seo-pages.mjs';
+import { backfillHardcodedSeoPages, discoverHardcodedSeoPages } from './backfill-hardcoded-seo-pages.mjs';
 
 const MIGRATIONS = [
   ['20261203_seo_staff_portal', './migrations/20261203_seo_staff_portal.sql'],
@@ -129,7 +129,7 @@ async function verifySchema(client) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function runAttempt() {
+async function runAttempt(discoveredPages) {
   let client;
   let locked = false;
   let failure;
@@ -155,7 +155,8 @@ async function runAttempt() {
     for (const [name, file] of MIGRATIONS) await applyMigration(client, name, file);
     await client.query('BEGIN');
     try {
-      const backfill = await backfillHardcodedSeoPages(client);
+      await client.query("SET LOCAL statement_timeout = '120s'");
+      const backfill = await backfillHardcodedSeoPages(client, { discoveredPages });
       await client.query('COMMIT');
       console.log(`[migration] hardcoded SEO pages: discovered=${backfill.discovered} inserted=${backfill.inserted} updated=${backfill.updated} protected=${backfill.protected}`);
     } catch (error) {
@@ -176,12 +177,15 @@ async function runAttempt() {
 }
 
 async function run() {
+  // Scan hardcoded routes on disk BEFORE checking out a database connection so
+  // the Postgres client never sits idle during filesystem discovery.
+  const discoveredPages = await discoverHardcodedSeoPages();
   const maxAttempts = 5;
   let lastError;
   try {
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       try {
-        await runAttempt();
+        await runAttempt(discoveredPages);
         return;
       } catch (error) {
         lastError = error;

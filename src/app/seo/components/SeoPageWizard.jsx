@@ -89,7 +89,12 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
 
   const setField = (key, value) => setPage((prev) => {
     const next = { ...prev, [key]: value };
-    const sectionKey = { showQuickHomeServices: 'quickHomeServices', showFreePlanningTool: 'freePlanningTool' }[key];
+    const sectionKey = {
+      showQuickHomeServices: 'quickHomeServices',
+      showConstructionServices: 'constructionServices',
+      showFreePlanningTool: 'freePlanningTool',
+      showFooter: 'footer',
+    }[key];
     if (sectionKey) next.enabledDefaultSections = { ...prev.enabledDefaultSections, [sectionKey]: value };
     if (key === 'slug' && !String(prev.canonicalUrl || '').trim()) next.canonicalUrl = `https://www.MTBOSS.in/${slugify(value)}`;
     if (key === 'title' && !String(prev.slug || '').trim() && !String(prev.canonicalUrl || '').trim()) next.canonicalUrl = `https://www.MTBOSS.in/${slugify(value)}`;
@@ -126,7 +131,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   }, [page, draftStorageKey, ready, draftBanner]);
 
   useEffect(() => {
-    if (tab !== 3 && tab !== 4) return;
+    if (!staff?.id) return undefined;
     let cancelled = false;
     fetch('/api/seo/entities?type=SERVICE')
       .then((r) => r.json())
@@ -144,7 +149,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         setCityServicePages([]);
       });
     return () => { cancelled = true; };
-  }, [tab]);
+  }, [staff?.id]);
 
   useEffect(() => {
     if (tab !== 4) return;
@@ -189,7 +194,20 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     const previewKey = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
       const storageKey = `mtboss-seo-preview-${staffKey}-${previewKey}`;
-      const previewPayload = normalizePage({ ...page, schemaJson: schemaText });
+      const selectedPrimaryServices = (services || [])
+        .filter((item) => page.relatedServiceIds.includes(Number(item.id)))
+        .map((item) => ({
+          id: Number(item.id) || item.id,
+          slug: item.slug,
+          title: item.label || item.title,
+          description: item.description || '',
+          href: item.href,
+        }));
+      const previewPayload = normalizePage({
+        ...page,
+        schemaJson: schemaText,
+        relatedServices: selectedPrimaryServices,
+      });
       previewPayload._editHref = currentId ? `/seo/pages/${currentId}` : '/seo/pages/new';
       localStorage.setItem(storageKey, JSON.stringify(previewPayload));
       const opened = window.open(`/seo-page-preview/draft?preview=${encodeURIComponent(previewKey)}`, '_blank');
@@ -541,6 +559,30 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
             </div>
           )}
 
+          {page.relatedServiceIds.length > 0 && (
+            <div className="seo-card seo-compact-list-card">
+              <div className="seo-compact-list-head">
+                <strong>Selected Construction Services ({page.relatedServiceIds.length})</strong>
+              </div>
+              <div className="seo-city-filter-bar" style={{ margin: 0 }}>
+                {page.relatedServiceIds.map((svcId) => {
+                  const matched = (services || []).find((s) => Number(s.id) === Number(svcId));
+                  return (
+                    <button
+                      key={`sel-pri-${svcId}`}
+                      type="button"
+                      className="seo-city-chip on"
+                      title="Click to remove"
+                      onClick={() => setField('relatedServiceIds', page.relatedServiceIds.filter((id) => id !== svcId))}
+                    >
+                      {matched?.label || matched?.title || `Service #${svcId}`} ×
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {manualServices.length > 0 && (
             <div className="seo-card seo-compact-list-card">
               <div className="seo-compact-list-head">
@@ -762,7 +804,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
                 }
                 return !linkSearch.trim() || hay.includes(linkSearch.trim().toLowerCase());
               })
-              .sort((a, b) => Number(page.relatedLinks.some((link) => link.href === b.href)) - Number(page.relatedLinks.some((link) => link.href === a.href)))
               .map((item) => {
                 const selected = page.relatedLinks.some((link) => link.href === item.href);
                 return (

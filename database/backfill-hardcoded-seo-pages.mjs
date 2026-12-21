@@ -59,60 +59,73 @@ async function walk(directory, output = []) {
   return output;
 }
 
+async function readHardcodedDirectory(directory) {
+  const route = routeFromDirectory(directory);
+  if (!route) return null;
+  const pageFile = path.join(directory, 'page.jsx');
+  const [source, bannerSource] = await Promise.all([
+    readFile(pageFile, 'utf8'),
+    readFile(path.join(directory, 'Banner.jsx'), 'utf8').catch(() => ''),
+  ]);
+  const slug = route.split('/').filter(Boolean).at(-1)?.toLowerCase() || '';
+  if (!slug) return null;
+  const title = property(source, 'title') || titleFromSlug(slug);
+  const description = property(source, 'description');
+  const keywords = property(source, 'keywords');
+  const canonical = property(source, 'canonical') || `https://www.MTBOSS.in${route}`;
+  const metadataImage = openGraphImage(source);
+  const featuredImage = bannerImage(bannerSource) || metadataImage;
+  const imageAlt = property(source, 'alt');
+  return {
+    external_id: `${HARDCODED_PREFIX}${route}`,
+    slug,
+    title,
+    short_description: description,
+    featured_image_url: featuredImage,
+    featured_image_alt: imageAlt || title,
+    meta_title: title,
+    meta_description: description,
+    focus_keyword: keywords.split(',')[0]?.trim() || title,
+    secondary_keywords: keywords,
+    canonical_url: canonical,
+    og_title: property(source, 'title') || title,
+    og_description: description,
+    og_image_url: metadataImage || featuredImage,
+    twitter_title: title,
+    twitter_description: description,
+    twitter_image_url: metadataImage || featuredImage,
+    robots_index: true,
+    robots_follow: true,
+    sitemap_include: true,
+    sitemap_priority: 0.7,
+    change_frequency: 'weekly',
+    hero_json: { badge: 'MT BOSS', h1: title, subtitle: '', description, imageUrl: featuredImage, imageAlt: imageAlt || title, primaryCtaText: '', primaryCtaHref: '', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] },
+    content_sections_json: [],
+    faqs_json: [],
+    related_service_ids: [],
+    related_links_json: [],
+    schema_json: null,
+  };
+}
+
 export async function discoverHardcodedSeoPages() {
   const directories = await walk(APP_DIR);
   const pages = [];
-  for (const directory of directories) {
-    const route = routeFromDirectory(directory);
-    if (!route) continue;
-    const pageFile = path.join(directory, 'page.jsx');
-    const source = await readFile(pageFile, 'utf8');
-    const bannerSource = await readFile(path.join(directory, 'Banner.jsx'), 'utf8').catch(() => '');
-    const slug = route.split('/').filter(Boolean).at(-1)?.toLowerCase() || '';
-    if (!slug) continue;
-    const title = property(source, 'title') || titleFromSlug(slug);
-    const description = property(source, 'description');
-    const keywords = property(source, 'keywords');
-    const canonical = property(source, 'canonical') || `https://www.MTBOSS.in${route}`;
-    const metadataImage = openGraphImage(source);
-    const featuredImage = bannerImage(bannerSource) || metadataImage;
-    const imageAlt = property(source, 'alt');
-    pages.push({
-      external_id: `${HARDCODED_PREFIX}${route}`,
-      slug,
-      title,
-      short_description: description,
-      featured_image_url: featuredImage,
-      featured_image_alt: imageAlt || title,
-      meta_title: title,
-      meta_description: description,
-      focus_keyword: keywords.split(',')[0]?.trim() || title,
-      secondary_keywords: keywords,
-      canonical_url: canonical,
-      og_title: property(source, 'title') || title,
-      og_description: description,
-      og_image_url: metadataImage || featuredImage,
-      twitter_title: title,
-      twitter_description: description,
-      twitter_image_url: metadataImage || featuredImage,
-      robots_index: true,
-      robots_follow: true,
-      sitemap_include: true,
-      sitemap_priority: 0.7,
-      change_frequency: 'weekly',
-      hero_json: { badge: 'MT BOSS', h1: title, subtitle: '', description, imageUrl: featuredImage, imageAlt: imageAlt || title, primaryCtaText: '', primaryCtaHref: '', secondaryCtaText: '', secondaryCtaHref: '', phone: '', theme: 'blue', stats: [] },
-      content_sections_json: [],
-      faqs_json: [],
-      related_service_ids: [],
-      related_links_json: [],
-      schema_json: null,
-    });
+  const batchSize = 30;
+  for (let i = 0; i < directories.length; i += batchSize) {
+    const batch = directories.slice(i, i + batchSize);
+    const items = await Promise.all(batch.map(readHardcodedDirectory));
+    for (const item of items) {
+      if (item) pages.push(item);
+    }
   }
   return pages.sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
-export async function backfillHardcodedSeoPages(client) {
-  const pages = await discoverHardcodedSeoPages();
+export async function backfillHardcodedSeoPages(client, options = {}) {
+  const pages = Array.isArray(options?.discoveredPages)
+    ? options.discoveredPages
+    : await discoverHardcodedSeoPages();
   if (!pages.length) return { discovered: 0, inserted: 0, updated: 0, protected: 0 };
 
   const existing = await client.query(

@@ -11,8 +11,18 @@ export async function GET(req, { params }) {
   const { id } = await params;
   const page = await getSeoPageById(pool, id, staff, true);
   if (!page) return NextResponse.json({ success: false, error: 'SEO page not found.' }, { status: 404 });
+  let relatedServices = [];
+  if (page.relatedServiceIds?.length) {
+    try {
+      const result = await pool.query(
+        `SELECT id, slug, title, description, image FROM primary_services WHERE id = ANY($1::int[]) ORDER BY COALESCE(sort_order, 0) ASC, id ASC`,
+        [page.relatedServiceIds]
+      );
+      relatedServices = result.rows;
+    } catch { relatedServices = []; }
+  }
   return NextResponse.json({
-    success: true, data: page,
+    success: true, data: { ...page, relatedServices },
     canEdit: (ownsSeoPage(staff, page.createdByStaff) || canViewAllSeoPages(staff)) && staff.permissions.includes('seo.page.edit'),
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

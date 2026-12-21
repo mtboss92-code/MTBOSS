@@ -264,11 +264,11 @@ export function normalizeSeoPage(input = {}) {
         showFreePlanningTool: bool(src.showFreePlanningTool, true),
         showFooter: bool(src.showFooter, true),
         enabledDefaultSections: {
-            quickHomeServices: bool(src.enabledDefaultSections?.quickHomeServices ?? src.showQuickHomeServices, true),
-            constructionServices: bool(src.enabledDefaultSections?.constructionServices ?? src.showConstructionServices, true),
-            freePlanningTool: bool(src.enabledDefaultSections?.freePlanningTool ?? src.showFreePlanningTool, true),
-            finalCTA: bool(src.enabledDefaultSections?.finalCTA ?? src.showFinalCTA, true),
-            footer: bool(src.enabledDefaultSections?.footer ?? src.showFooter, true),
+            quickHomeServices: bool(src.showQuickHomeServices ?? src.enabledDefaultSections?.quickHomeServices, true),
+            constructionServices: bool(src.showConstructionServices ?? src.enabledDefaultSections?.constructionServices, true),
+            freePlanningTool: bool(src.showFreePlanningTool ?? src.enabledDefaultSections?.freePlanningTool, true),
+            finalCTA: bool(src.showFinalCTA ?? src.enabledDefaultSections?.finalCTA, true),
+            footer: bool(src.showFooter ?? src.enabledDefaultSections?.footer, true),
             manualServices,
         },
     };
