@@ -626,7 +626,7 @@ export async function insertSeoPageDraft(client, page, staffId) {
     return saved;
 }
 
-/** View-all grants read access only. Only the creator may change a page through the staff portal. */
+/** Update a page when the staff member owns it or has cross-account access. */
 export async function updateSeoPageDraft(client, id, page, staffId, canManageAll = false) {
     assertValidSchemaInput(page);
     const current = await client.query('SELECT id FROM seo_landing_pages WHERE id = $1 AND ($3::boolean OR created_by_staff = $2) AND deleted_at IS NULL FOR UPDATE', [id, staffId, canManageAll]);
@@ -668,7 +668,7 @@ export async function softDeleteSeoPage(client, id, staffId = null, canManageAll
     const result = await client.query(
         `UPDATE seo_landing_pages SET deleted_at = NOW(), status = CASE WHEN status = 'PUBLISHED' THEN 'UNPUBLISHED' ELSE status END,
             updated_by_staff = COALESCE($2, updated_by_staff), updated_at = NOW()
-      WHERE id = $1 AND ($3::boolean OR created_by_staff = $2) AND deleted_at IS NULL RETURNING id, slug, status`, [id, staffId]
+      WHERE id = $1 AND ($3::boolean OR created_by_staff = $2) AND deleted_at IS NULL RETURNING id, slug, status`, [id, staffId, canManageAll]
     );
     if (!result.rows[0]) throw httpError('Page not found.', 404);
     // A deleted page must not keep serving live SEO metadata.

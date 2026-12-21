@@ -21,6 +21,8 @@ export async function PUT(req, { params }) {
   const staff = await requireSeoStaff(req, 'seo.page.edit');
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   const { id } = await params;
+  const target = await getSeoPageById(pool, id, staff);
+  if (!target || (!ownsSeoPage(staff, target.createdByStaff) && !canViewAllSeoPages(staff))) return NextResponse.json({ success: false, error: 'Page not found or you cannot manage it.' }, { status: 404 });
   const body = await req.json();
   const client = await pool.connect();
   try {
@@ -52,6 +54,8 @@ export async function DELETE(req, { params }) {
   const staff = await requireSeoStaff(req, 'seo.page.delete');
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   const { id } = await params;
+  const target = await getSeoPageById(pool, id, staff);
+  if (!target || (!ownsSeoPage(staff, target.createdByStaff) && !canViewAllSeoPages(staff))) return NextResponse.json({ success: false, error: 'Page not found or you cannot manage it.' }, { status: 404 });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
