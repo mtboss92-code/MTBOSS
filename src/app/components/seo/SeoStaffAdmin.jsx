@@ -3,11 +3,26 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, BookOpen, Eye, EyeOff, FileText, KeyRound, Plus, Search, ShieldCheck, Users, X } from 'lucide-react';
 import { AdminButton, AdminStatCard, AdminStatusBadge } from '@/app/dashboard/AdminUI';
+import styles from './SeoStaffAdmin.module.css';
 import BlogArticle from '@/app/blog/BlogArticle';
 import { CONTENT_PERMISSIONS, DEFAULT_SEO_PERMISSIONS as DEFAULTS, SEO_PERMISSIONS as PERMISSIONS } from '@/lib/seo-policy';
 
 const { SEO_PAGE_VIEW, SEO_PAGE_VIEW_ALL } = CONTENT_PERMISSIONS;
-const permissionLabel = (permission) => permission === SEO_PAGE_VIEW_ALL ? 'All Account SEO Pages View' : permission;
+const permissionLabel = (permission) => ({
+  'seo.page.view_all': 'View pages from all accounts',
+  'seo_staff.manage': 'Manage staff accounts',
+  'seo.image_alt.edit': 'Edit image descriptions',
+  'seo.schema.edit': 'Edit structured data',
+}[permission] || permission.replace(/^seo\./, '').replaceAll('.', ' ').replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase()));
+const permissionGroups = [
+  { title: 'SEO pages', description: 'Page creation, editing and visibility', keys: PERMISSIONS.filter((key) => key.startsWith('seo.page.')) },
+  { title: 'Blog content', description: 'Articles, drafts and submissions', keys: PERMISSIONS.filter((key) => key.startsWith('seo.blog.')) },
+  { title: 'SEO optimization', description: 'Keywords, images and structured data', keys: PERMISSIONS.filter((key) => /seo\.(keyword|image_alt|schema)\./.test(key)) },
+  { title: 'Technical SEO', description: 'Redirects and sitemap management', keys: PERMISSIONS.filter((key) => /seo\.(redirect|sitemap)\./.test(key)) },
+  { title: 'Dashboard & reporting', description: 'Overview, audits and exports', keys: ['seo.dashboard.view', 'seo.audit.view', 'seo.export'] },
+  { title: 'Publishing & imports', description: 'Import content, submit and publish', keys: ['seo.import', 'seo.submit', 'seo.publish'] },
+  { title: 'Staff administration', description: 'Permission to manage staff accounts', keys: ['seo_staff.manage'] },
+];
 const WORK_PAGE_SIZE = 20;
 const emptyForm = () => ({ fullName: '', loginId: '', email: '', phone: '', profileImage: '', password: '', confirmPassword: '', status: 'ACTIVE', permissions: DEFAULTS });
 
@@ -36,7 +51,7 @@ export default function SeoStaffAdmin() {
   const [workFilter, setWorkFilter] = useState('PAGE');
   const [search, setSearch] = useState('');
   const [workPage, setWorkPage] = useState(1);
-  const [workspaceView, setWorkspaceView] = useState('WORK');
+  const [workspaceView, setWorkspaceView] = useState('STAFF');
   const [selectedStaffId, setSelectedStaffId] = useState(null);
   const [staffSearch, setStaffSearch] = useState('');
 
@@ -192,7 +207,7 @@ export default function SeoStaffAdmin() {
     return <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button className="admin-btn" onClick={() => reviewChange(item.id, 'APPROVE')}>Approve</button><button className="admin-btn" onClick={() => reviewChange(item.id, 'REJECT')}>Reject</button></div>;
   }
 
-  return <section style={{ display: 'grid', gap: 20 }}>
+  return <section className={styles.workspace} style={{ display: 'grid', gap: 20 }}>
     <div className="admin-card" style={{ padding: 20 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div><h2 style={{ margin: 0 }}>SEO Staff Management</h2><p style={{ margin: '6px 0 0', color: '#667085' }}>Manage accounts, permissions, SEO pages, blogs and reviews.</p></div>
@@ -203,7 +218,7 @@ export default function SeoStaffAdmin() {
 
     {formOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) closeForm(); }} style={{ position: 'fixed', inset: 0, zIndex: 10000, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(15, 23, 42, 0.58)', backdropFilter: 'blur(2px)' }}>
       <div className="admin-section-card" role="dialog" aria-modal="true" aria-labelledby="seo-account-modal-title" style={{ width: 'min(1120px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: 24, border: '1px solid var(--line, #d0d5dd)', borderRadius: 16, background: 'var(--bg-surface, #ffffff)', color: 'var(--ink-900, #101828)', boxShadow: '0 24px 70px rgba(15, 23, 42, 0.35)', isolation: 'isolate' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 16 }}><div><h2 id="seo-account-modal-title" style={{ margin: 0 }}>{editing ? 'Edit SEO Account' : 'Create SEO Account'}</h2><p style={{ color: '#667085', marginBottom: 0 }}>{editing ? 'Update only what you need. Details, permissions and password are saved independently.' : 'Create login details and choose permissions for this SEO staff member.'}</p></div><button type="button" onClick={closeForm} disabled={saving} aria-label="Close account form" style={{ border: 0, background: 'transparent', cursor: 'pointer', padding: 4 }}><X size={24} /></button></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 16 }}><div><h2 id="seo-account-modal-title" style={{ margin: 0 }}>{editing ? 'Edit SEO Account' : 'Create SEO Account'}</h2><p style={{ color: '#667085', marginBottom: 0 }}>{editing ? 'Update profile details and access, then save your changes.' : 'Create login details and choose permissions for this SEO staff member.'}</p></div><button type="button" onClick={closeForm} disabled={saving} aria-label="Close account form" style={{ border: 0, background: 'transparent', cursor: 'pointer', padding: 4 }}><X size={24} /></button></div>
       <form onSubmit={save} style={{ display: 'grid', gap: 14, marginTop: 18 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12 }}>
           {input('Full name', 'fullName', 'text', true)}{input('Login ID (unique username)', 'loginId', 'text', true)}{input('Email (optional)', 'email', 'email')}{input('Phone (optional)', 'phone')}{input('Profile image URL (optional)', 'profileImage', 'url')}
@@ -212,13 +227,20 @@ export default function SeoStaffAdmin() {
           <label>Status<select className="admin-input" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option>ACTIVE</option><option>INACTIVE</option><option>BLOCKED</option></select></label>
         </div>
         {editing && <p style={{ margin: 0, padding: '10px 12px', borderRadius: 8, background: '#eff6ff', color: '#1e40af' }}><KeyRound size={17} style={{ verticalAlign: 'text-bottom', marginRight: 7 }} />Existing passwords are securely hashed and cannot be viewed. Enter a new password only when the admin wants to replace it.</p>}
-        <fieldset style={{ border: '1px solid #d8dee9', borderRadius: 10, padding: 14 }}>
-          <legend>Assigned permissions</legend>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 8 }}>
-            {PERMISSIONS.map((permission) => <label key={permission}>
-              <input type="checkbox" checked={form.permissions.includes(permission)} onChange={() => toggle(permission)} /> {permissionLabel(permission)}
-              {permission === SEO_PAGE_VIEW_ALL && <small style={{ display: 'block', color: '#475467' }}>View other creators’ pages and hardcoded pages. Leave unchecked for own pages only.</small>}
-            </label>)}
+        <fieldset className={styles.permissions}>
+          <legend>Access & permissions</legend>
+          <p className={styles.hint}>Choose a category to adjust access. {form.permissions.length} permissions enabled.</p>
+          <div className={styles.permissionGrid}>
+            {permissionGroups.map((group) => {
+              const count = group.keys.filter((key) => form.permissions.includes(key)).length;
+              return <details className={styles.permissionGroup} key={group.title}>
+                <summary><span><strong>{group.title}</strong><small>{group.description}</small></span><span className={styles.count}>{count}/{group.keys.length}</span></summary>
+                <div className={styles.permissionOptions}>{group.keys.map((permission) => <label key={permission}>
+                  <input type="checkbox" checked={form.permissions.includes(permission)} onChange={() => toggle(permission)} />
+                  <span>{permissionLabel(permission)}{permission === SEO_PAGE_VIEW_ALL && <small>Includes other creators&apos; pages. Leave off for own pages only.</small>}</span>
+                </label>)}</div>
+              </details>;
+            })}
           </div>
         </fieldset>
         <div style={{ display: 'flex', gap: 8 }}><AdminButton type="submit" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Create SEO account'}</AdminButton><AdminButton variant="secondary" type="button" onClick={closeForm} disabled={saving}>Cancel</AdminButton></div>
@@ -226,7 +248,7 @@ export default function SeoStaffAdmin() {
       </div>
     </div>}
 
-    {workspaceView === 'WORK' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 12 }}>
+    {workspaceView !== 'DETAIL' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 12 }}>
       <AdminStatCard label="SEO members" value={accounts.length} icon={Users} tone="info" helper={`${accounts.filter((item) => item.status === 'ACTIVE').length} active`} />
       <AdminStatCard label="Active accounts" value={accounts.filter((item) => item.status === 'ACTIVE').length} icon={ShieldCheck} tone="success" />
       <AdminStatCard label="SEO pages" value={pageSummary.total || pageReviews.length} icon={FileText} tone="accent" />
@@ -235,12 +257,12 @@ export default function SeoStaffAdmin() {
 
     {workspaceView === 'STAFF' && <section className="admin-section-card" style={{ padding: 20, overflow: 'hidden' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
-        <div><AdminButton variant="secondary" onClick={() => setWorkspaceView('WORK')}><ArrowLeft size={16} aria-hidden="true" /> Back to work</AdminButton><h2 style={{ margin: '18px 0 4px' }}>SEO Staff Members</h2><p style={{ margin: 0, color: '#667085' }}>Select a row to view account details and management actions.</p></div>
+        <div><AdminButton variant="secondary" onClick={() => setWorkspaceView('WORK')}><ArrowLeft size={16} aria-hidden="true" /> Review content</AdminButton><h2 style={{ margin: '18px 0 4px' }}>SEO Staff Members</h2><p style={{ margin: 0, color: '#667085' }}>Select a row to view account details and management actions.</p></div>
         <label style={{ position: 'relative' }}><Search size={17} style={{ position: 'absolute', left: 11, top: 11, color: '#667085' }} aria-hidden="true" /><input className="admin-input" aria-label="Search SEO staff" placeholder="Search staff name, login or email" value={staffSearch} onChange={(event) => setStaffSearch(event.target.value)} style={{ paddingLeft: 36, minWidth: 300 }} /></label>
       </div>
       <div style={{ overflowX: 'auto', marginTop: 18 }}><table style={{ width: '100%', minWidth: 820 }}><thead><tr><th>Name</th><th>Login ID</th><th>Email / Phone</th><th>Status</th><th>Permissions</th><th>Last login</th></tr></thead><tbody>
         {filteredAccounts.map((account) => <tr key={account.id} tabIndex={0} aria-label={`Open ${account.full_name} details`} onClick={() => openStaffDetail(account.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openStaffDetail(account.id); } }} style={{ cursor: 'pointer' }}>
-          <td><strong>{account.full_name}</strong></td><td>{account.login_id}</td><td>{account.email || 'No email'}<small style={{ display: 'block', marginTop: 4 }}>{account.phone || 'No phone'}</small></td><td><AdminStatusBadge status={account.status}>{account.status}</AdminStatusBadge></td><td>{(account.permissions || []).length}</td><td>{formatDate(account.last_login_at)}</td>
+          <td><div className={styles.member}><span className={styles.avatar}>{(account.full_name || account.login_id || "S").slice(0, 1).toUpperCase()}</span><strong>{account.full_name}</strong></div></td><td>{account.login_id}</td><td>{account.email || 'No email'}<small style={{ display: 'block', marginTop: 4 }}>{account.phone || 'No phone'}</small></td><td><AdminStatusBadge status={account.status}>{account.status}</AdminStatusBadge></td><td><span className={styles.count}>{(account.permissions || []).length} enabled</span></td><td>{formatDate(account.last_login_at)}</td>
         </tr>)}
         {!loading && !filteredAccounts.length && <tr><td colSpan="6" style={{ textAlign: 'center', padding: 28 }}>No matching SEO staff members found.</td></tr>}
         {loading && <tr><td colSpan="6" style={{ textAlign: 'center', padding: 28 }}>Loading members...</td></tr>}
@@ -257,7 +279,10 @@ export default function SeoStaffAdmin() {
         <div><small style={{ color: '#667085' }}>Email</small><p style={{ margin: '5px 0 0' }}>{selectedStaff.email || 'Not provided'}</p></div><div><small style={{ color: '#667085' }}>Phone</small><p style={{ margin: '5px 0 0' }}>{selectedStaff.phone || 'Not provided'}</p></div><div><small style={{ color: '#667085' }}>Last login</small><p style={{ margin: '5px 0 0' }}>{formatDate(selectedStaff.last_login_at)}</p></div><div><small style={{ color: '#667085' }}>Created</small><p style={{ margin: '5px 0 0' }}>{formatDate(selectedStaff.created_at)}</p></div>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 24 }}><AdminButton onClick={() => edit(selectedStaff)}>Open / Edit</AdminButton><AdminButton variant="secondary" onClick={() => edit(selectedStaff)}><KeyRound size={15} aria-hidden="true" /> Set new password</AdminButton><AdminButton variant="secondary" onClick={() => accountAction(selectedStaff.id, { status: selectedStaff.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }, selectedStaff.status === 'ACTIVE' ? 'Account deactivated.' : 'Account activated.')}>{selectedStaff.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</AdminButton><AdminButton variant="secondary" onClick={() => accountAction(selectedStaff.id, { forceLogout: true }, 'All staff sessions were signed out.')}>Force logout</AdminButton></div>
-      <div style={{ marginTop: 24 }}><h3>Assigned permissions ({(selectedStaff.permissions || []).length})</h3><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{(selectedStaff.permissions || []).map((permission) => <span key={permission} style={{ padding: '6px 9px', borderRadius: 999, background: '#f2f4f7', color: '#344054', fontSize: 13 }}>{permissionLabel(permission)}</span>)}</div></div>
+      <div style={{ marginTop: 24 }}><h3>Access overview</h3><p className={styles.hint}>Expand a category to see assigned permissions.</p><div className={styles.permissionGrid}>{permissionGroups.map((group) => {
+        const assigned = group.keys.filter((key) => (selectedStaff.permissions || []).includes(key));
+        return <details className={styles.permissionGroup} key={group.title}><summary><span><strong>{group.title}</strong><small>{assigned.length ? `${assigned.length} permissions enabled` : 'No access'}</small></span></summary><div className={styles.permissionOptions}>{assigned.length ? assigned.map((key) => <span key={key}>{permissionLabel(key)}</span>) : <span className={styles.hint}>No permissions assigned.</span>}</div></details>;
+      })}</div></div>
     </section>}
 
     {workspaceView === 'DETAIL' && !selectedStaff && !loading && <section className="admin-section-card" style={{ padding: 24 }}><p>This SEO staff account is no longer available.</p><AdminButton variant="secondary" onClick={openStaffList}>Back to SEO staff</AdminButton></section>}
@@ -278,3 +303,4 @@ export default function SeoStaffAdmin() {
     {previewBlog && <div className="admin-card" style={{ padding: 20 }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><strong>Blog draft preview</strong><button className="admin-btn" onClick={() => setPreviewBlog(null)}>Close</button></div><div style={{ marginTop: 14, border: '1px solid #d8dee9', borderRadius: 12, overflow: 'hidden' }}><BlogArticle embedded blog={{ ...previewBlog, author_name: previewBlog.author_name || previewBlog.author, cover_image: previewBlog.cover_image || previewBlog.featuredImageUrl, featured_image_alt: previewBlog.featured_image_alt || previewBlog.featuredImageAlt, read_time: previewBlog.read_time || previewBlog.readTime, publish_date: previewBlog.publish_date || previewBlog.publishDate, sections_json: previewBlog.sections_json || previewBlog.sections, render_source: (previewBlog.sections_json || previewBlog.sections)?.length ? 'blocks' : previewBlog.render_source }} /></div></div>}
   </section>;
 }
+
