@@ -1,14 +1,13 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "NODE_OPTIONS=--max-old-space-size=6144 npm run build",
-  "crons": [
-    {
-      "path": "/api/cron/payu-recheck",
-      "schedule": "0 2 * * *"
-    },
-    {
-      "path": "/api/cron/agent-follow-ups",
-      "schedule": "30 3 * * *"
-    }
-  ]
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "buildCommand": "NODE_OPTIONS=--max-old-space-size=6144 npm run build",
+    "crons": [{
+            "path": "/api/cron/payu-recheck",
+            "schedule": "0 2 * * *"
+        },
+        {
+            "path": "/api/cron/agent-follow-ups",
+            "schedule": "30 3 * * *"
+        }
+    ]
 }
