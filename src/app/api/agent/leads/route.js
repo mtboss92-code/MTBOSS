@@ -2,6 +2,7 @@ import { after, NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { ensureAgentSchema, requireAgent } from '@/lib/agent-auth';
 import { convertFinalLeadToProject, ensureProjectOpsSchema } from '@/lib/project-ops';
+import { ensureAgentNotificationsSchema } from '@/lib/agent-notifications';
 
 import { ensureFollowUpSchema } from '@/lib/agent-follow-up-schema';
 import { runFollowUpReminders } from '@/lib/agent-follow-ups';
@@ -31,6 +32,7 @@ export async function GET(req) {
   try {
     await ensureAgentSchema();
     await ensureProjectOpsSchema();
+    await ensureAgentNotificationsSchema();
     await ensureFollowUpSchema();
     const agent = await requireAgent(req);
     if (!agent) {
@@ -39,6 +41,8 @@ export async function GET(req) {
     const gate = passwordGate(agent);
     if (gate) return gate;
 
+    // Backfill a durable dashboard reminder whenever the agent opens or refreshes
+    // Leads, so reminders still appear if a scheduled job was delayed or missed.
     const result = await pool.query(
       `SELECT l.*,
               COALESCE(l.converted_project_id, pm.id) AS converted_project_id,
@@ -50,6 +54,13 @@ export async function GET(req) {
         ORDER BY l.created_at DESC, l.id DESC`,
       [agent.id, JSON.stringify([agent.id])]
     );
+
+    // Process overdue reminders during lead refresh as a recovery path when the
+    // scheduled Vercel invocation was delayed. Notification + email are deduped.
+    after(async () => {
+      try { await runFollowUpReminders({ origin: getPublicAppOrigin(req) }); }
+      catch (error) { console.error('Follow-up reminder refresh dispatch failed:', error.message); }
+    });
 
     return NextResponse.json({ success: true, data: result.rows, city: agent.city });
   } catch (error) {
