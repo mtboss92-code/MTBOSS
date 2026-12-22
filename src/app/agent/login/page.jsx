@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Mail, Lock, Eye, EyeOff, Smartphone, ArrowRight } from 'lucide-react';
 import { clearWebSessionExcept } from '@/lib/client-session';
@@ -14,7 +13,6 @@ function dashboardDestination() {
 }
 
 export default function AgentLoginPage() {
-  const router = useRouter();
   const [dark, setDark] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -67,7 +65,9 @@ export default function AgentLoginPage() {
       localStorage.setItem('agent-token', data.token);
       localStorage.setItem('agent', JSON.stringify(data.agent));
       window.dispatchEvent(new Event('userLoggedIn'));
-      router.replace(dashboardDestination());
+      // A full navigation lets middleware see the agent auth cookie that the
+      // OTP/login response just set before protecting /agent/dashboard.
+      window.location.replace(dashboardDestination());
     } catch (err) {
       if (err?.name === 'AbortError') {
         setError('Sign-in timed out. Please check your connection and try again.');
@@ -81,7 +81,9 @@ export default function AgentLoginPage() {
   }
 
   const handleOtpSuccess = () => {
-    router.replace(dashboardDestination());
+    // OTP login sets the agent cookie in the response. Let the browser send
+    // that cookie on the next request so middleware doesn't bounce the agent.
+    window.location.replace(dashboardDestination());
   };
 
   const isDark = dark;
