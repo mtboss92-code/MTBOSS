@@ -8,6 +8,11 @@ import { clearWebSessionExcept } from '@/lib/client-session';
 import PartnerMobileOtpAuth from '@/app/components/auth/PartnerMobileOtpAuth';
 import RequiredAsterisk from '@/app/components/shared/RequiredAsterisk';
 
+function dashboardDestination() {
+  const next = new URLSearchParams(window.location.search).get('next') || '';
+  return next === '/agent/dashboard' || next.startsWith('/agent/dashboard?') ? next : '/agent/dashboard';
+}
+
 export default function AgentLoginPage() {
   const router = useRouter();
   const [dark, setDark] = useState(false);
@@ -62,7 +67,7 @@ export default function AgentLoginPage() {
       localStorage.setItem('agent-token', data.token);
       localStorage.setItem('agent', JSON.stringify(data.agent));
       window.dispatchEvent(new Event('userLoggedIn'));
-      router.replace('/agent/dashboard');
+      router.replace(dashboardDestination());
     } catch (err) {
       if (err?.name === 'AbortError') {
         setError('Sign-in timed out. Please check your connection and try again.');
@@ -76,7 +81,7 @@ export default function AgentLoginPage() {
   }
 
   const handleOtpSuccess = () => {
-    router.replace('/agent/dashboard');
+    router.replace(dashboardDestination());
   };
 
   const isDark = dark;
