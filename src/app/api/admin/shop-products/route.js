@@ -449,10 +449,11 @@ export async function GET(req) {
       const pIdx = params.length;
       where.push(`(
         CAST(id AS TEXT) ILIKE $${pIdx} OR
+        ('MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0')) ILIKE $${pIdx} OR
         name ILIKE $${pIdx} OR 
         category ILIKE $${pIdx} OR 
         COALESCE(brand,'') ILIKE $${pIdx} OR 
-        COALESCE(product_code,'') ILIKE $${pIdx} OR 
+        COALESCE(NULLIF(TRIM(product_code), ''), 'MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0')) ILIKE $${pIdx} OR 
         COALESCE(sku,'') ILIKE $${pIdx} OR 
         COALESCE(barcode,'') ILIKE $${pIdx} OR 
         COALESCE(mpn,'') ILIKE $${pIdx}
