@@ -27,6 +27,8 @@ export default function LaborAttendanceHistory() {
                 <th>Labor Name</th>
                 <th>Trade</th>
                 <th>Status</th>
+                <th>In / Out</th>
+                <th>Worked</th>
                 <th>Wage Amount</th>
                 <th>Marked By</th>
                 <th>Action</th>
@@ -62,6 +64,8 @@ export default function LaborAttendanceHistory() {
                         )}
                       </div>
                     </td>
+                    <td>{h.in_time ? String(h.in_time).slice(0, 5) : '—'} / {h.out_time ? String(h.out_time).slice(0, 5) : '—'}</td>
+                    <td>{h.worked_hours != null ? `${h.worked_hours}h` : '—'}</td>
                     <td style={{ fontWeight: 600, color: '#22c55e' }}>{INR(h.wage_amount)}</td>
                     <td style={{ fontSize: 12, color: '#64748b' }}>{h.created_by || '—'}</td>
                     <td onClick={(e) => e.stopPropagation()}>
@@ -80,10 +84,13 @@ export default function LaborAttendanceHistory() {
                               labor_name: h.labor_name || lab?.name || 'Worker',
                               trade: h.trade || lab?.trade || 'Helper',
                               daily_rate: dailyRate,
+                              standard_shift_hours: Number(lab?.standard_shift_hours || 10),
                               attendance_date: dateStr,
                               status: h.status || 'present',
                               shift_type: h.shift_type || 'day',
                               overtime_hours: Number(h.overtime_hours || 0),
+                              in_time: h.in_time ? String(h.in_time).slice(0, 5) : '',
+                              out_time: h.out_time ? String(h.out_time).slice(0, 5) : '',
                               wage_amount: Number(h.wage_amount || 0),
                               note: h.note || '',
                               marked_by: h.created_by || '—',
@@ -106,10 +113,13 @@ export default function LaborAttendanceHistory() {
                               labor_name: h.labor_name || lab?.name || 'Worker',
                               trade: h.trade || lab?.trade || 'Helper',
                               daily_rate: Number(lab?.daily_rate || h.daily_rate || 0),
+                              standard_shift_hours: Number(lab?.standard_shift_hours || 10),
                               attendance_date: dateStr,
                               status: h.status || 'present',
                               shift_type: h.shift_type || 'day',
                               overtime_hours: Number(h.overtime_hours || 0),
+                              in_time: h.in_time ? String(h.in_time).slice(0, 5) : '',
+                              out_time: h.out_time ? String(h.out_time).slice(0, 5) : '',
                               wage_amount: Number(h.wage_amount || 0),
                               note: h.note || '',
                               marked_by: h.created_by || '—',

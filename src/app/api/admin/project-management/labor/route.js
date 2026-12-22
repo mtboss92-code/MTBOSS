@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
-import { ensureProjectManagementSchema, pageParams, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
+import { ensureProjectManagementSchema, ensureAttendanceShiftsAndOvertimeSchema, pageParams, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
 
 export async function GET(req) {
   try {
     await ensureProjectManagementSchema();
+    await ensureAttendanceShiftsAndOvertimeSchema();
     const s = new URL(req.url).searchParams;
     const projectId = Number(s.get('projectId') || s.get('project_id'));
     const contractorId = s.get('contractorId') || s.get('contractor_id') || s.get('projectVendorId') || s.get('project_vendor_id') || s.get('vendorId') || '';
@@ -86,6 +87,7 @@ export async function GET(req) {
 export async function POST(req) {
   try {
     await ensureProjectManagementSchema();
+    await ensureAttendanceShiftsAndOvertimeSchema();
     const b = await req.json();
     console.log("LABOR POST PAYLOAD:", b);
 
@@ -103,6 +105,7 @@ export async function POST(req) {
     const trade = b.trade ? String(b.trade).trim() : null;
     const rawRate = b.daily_rate ?? b.dailyRate ?? 0;
     const dailyRate = Number(rawRate);
+    const standardShiftHours = Number(b.standard_shift_hours ?? b.standardShiftHours ?? 10);
 
     if (!Number.isInteger(projectId) || projectId <= 0) {
       return NextResponse.json({ success: false, error: 'Valid project_id is required' }, { status: 400 });
@@ -113,6 +116,7 @@ export async function POST(req) {
     if (!Number.isFinite(dailyRate) || dailyRate < 0) {
       return NextResponse.json({ success: false, error: 'Valid daily_rate (>= 0) is required' }, { status: 400 });
     }
+    if (!Number.isFinite(standardShiftHours) || standardShiftHours < 1 || standardShiftHours > 24) return NextResponse.json({ success: false, error: 'Standard shift hours must be between 1 and 24' }, { status: 400 });
 
     const auth = await assertAgentAccess(req, projectId, 'labor');
     if (!auth.allowed) return auth.response;
@@ -150,10 +154,10 @@ export async function POST(req) {
       }
 
       const r = await client.query(
-        `INSERT INTO pm_labor(project_id, vendor_id, project_vendor_id, contractor_id, name, phone, trade, daily_rate, is_active)
-         VALUES($1, $2, $3, $3, $4, $5, $6, $7, TRUE)
+        `INSERT INTO pm_labor(project_id, vendor_id, project_vendor_id, contractor_id, name, phone, trade, daily_rate, standard_shift_hours, is_active)
+         VALUES($1, $2, $3, $3, $4, $5, $6, $7, $8, TRUE)
          RETURNING *`,
-        [projectId, linkedVendorId, projectVendorId, name, phone, trade, dailyRate]
+        [projectId, linkedVendorId, projectVendorId, name, phone, trade, dailyRate, standardShiftHours]
       );
 
       await writePmPhase2Audit(client, 'pm_labor', r.rows[0].id, 'created', actor, null, r.rows[0]);

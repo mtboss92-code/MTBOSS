@@ -131,7 +131,7 @@ export function computeVendorWage(workersCount, ratePerWorker, status, shiftType
   const workers = Number(workersCount || 1);
   const rate = Number(ratePerWorker || 0);
   const ot = Math.max(0, Number(overtimeHours || 0));
-  const hourlyRate = rate > 0 ? (rate / 8) : 0;
+  const hourlyRate = rate > 0 ? (rate / 10) : 0;
   const otAmount = Math.round(workers * ot * hourlyRate * 100) / 100;
 
   if (status === 'absent' || !status) return 0;
@@ -142,10 +142,10 @@ export function computeVendorWage(workersCount, ratePerWorker, status, shiftType
   return Math.round((base + otAmount) * 100) / 100;
 }
 
-export function computeLaborWage(dailyRate, status, shiftType = 'day', overtimeHours = 0) {
+export function computeLaborWage(dailyRate, status, shiftType = 'day', overtimeHours = 0, standardHours = 10) {
   const rate = Number(dailyRate || 0);
   const ot = Math.max(0, Number(overtimeHours || 0));
-  const hourlyRate = rate > 0 ? (rate / 8) : 0;
+  const hourlyRate = rate > 0 ? (rate / Math.max(1, Number(standardHours || 10))) : 0;
   const otAmount = Math.round(ot * hourlyRate * 100) / 100;
 
   if (status === 'absent' || !status) return 0;
@@ -154,6 +154,23 @@ export function computeLaborWage(dailyRate, status, shiftType = 'day', overtimeH
   else if (status === 'half_day') base = Math.round(rate * 0.5 * 100) / 100;
 
   return Math.round((base + otAmount) * 100) / 100;
+}
+
+export function calculateTimedAttendance(inTime, outTime, standardHours = 10, shiftType = 'day', breakHours = 0) {
+  if (!inTime || !outTime) return null;
+  const toMinutes = (value) => {
+    const [hours, minutes] = String(value).slice(0, 5).split(':').map(Number);
+    return hours * 60 + minutes;
+  };
+  const start = toMinutes(inTime);
+  let end = toMinutes(outTime);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+  if (end <= start) end += 24 * 60;
+  const workedHours = Math.max(0, (end - start) / 60 - Math.max(0, Number(breakHours || 0)));
+  const shiftHours = Math.max(1, Number(standardHours || 10)) * (shiftType === 'double' ? 2 : 1);
+  const regularHours = Math.min(workedHours, shiftHours);
+  const overtimeHours = Math.max(0, workedHours - shiftHours);
+  return { workedHours: Math.round(workedHours * 100) / 100, regularHours: Math.round(regularHours * 100) / 100, overtimeHours: Math.round(overtimeHours * 100) / 100, shiftHours };
 }
 
 export const partyBlank = { name: '', phone: '', email: '', gst_no: '', address: '' };
@@ -176,7 +193,7 @@ export const projectBlank = {
 
 export const materialBlank = { name: '', unit: 'bags', category: 'Civil', min_stock_level: 0, is_active: true };
 export const receivedBlank = { material_id: '', material_name: '', unit: 'bags', supplier_id: '', quantity: '', rate: '', received_date: today(), supplier_name: '', challan_no: '', note: '', bill_url: '', bill_filename: '', vehicle_no: '', driver_name: '', driver_phone: '', received_by: '' };
-export const staffBlank = { name: '', phone: '', role: 'Site Supervisor', pay_type: 'monthly', salary_rate: '', commission_rate: '', commission_notes: '', is_active: true };
+export const staffBlank = { name: '', phone: '', role: 'Site Supervisor', pay_type: 'monthly', salary_rate: '', standard_shift_hours: 10, commission_rate: '', commission_notes: '', is_active: true };
 export const staffRolesList = [
   'Site Supervisor',
   'Site Engineer',

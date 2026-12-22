@@ -31,6 +31,7 @@ export async function PATCH(req, { params }) {
       const role = b.role !== undefined ? String(b.role).trim() : old.role;
       const payType = b.pay_type !== undefined ? (['monthly', 'per_day', 'fixed_fee'].includes(b.pay_type) ? b.pay_type : old.pay_type) : old.pay_type;
       const salaryRate = b.salary_rate !== undefined ? Number(b.salary_rate) : old.salary_rate;
+      const standardShiftHours = b.standard_shift_hours !== undefined ? Number(b.standard_shift_hours) : Number(old.standard_shift_hours || 10);
       const commissionRate = b.commission_rate !== undefined ? Number(b.commission_rate) : old.commission_rate;
       const commissionNotes = b.commission_notes !== undefined ? (b.commission_notes ? String(b.commission_notes).trim() : null) : old.commission_notes;
       const isActive = b.is_active !== undefined ? Boolean(b.is_active) : old.is_active;
@@ -39,15 +40,19 @@ export async function PATCH(req, { params }) {
         await c.query('ROLLBACK');
         return NextResponse.json({ success: false, error: 'Staff name cannot be empty' }, { status: 400 });
       }
+      if (!Number.isFinite(standardShiftHours) || standardShiftHours < 1 || standardShiftHours > 24) {
+        await c.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'Standard shift hours must be between 1 and 24' }, { status: 400 });
+      }
 
       const r = await c.query(
         `UPDATE pm_project_staff
          SET name = $1, phone = $2, role = $3, pay_type = $4,
-             salary_rate = $5, commission_rate = $6, commission_notes = $7,
-             is_active = $8, updated_at = NOW()
-         WHERE id = $9
+             salary_rate = $5, standard_shift_hours = $6, commission_rate = $7, commission_notes = $8,
+             is_active = $9, updated_at = NOW()
+         WHERE id = $10
          RETURNING *`,
-        [name, phone, role, payType, salaryRate, commissionRate, commissionNotes, isActive, id]
+        [name, phone, role, payType, salaryRate, standardShiftHours, commissionRate, commissionNotes, isActive, id]
       );
 
       const actor = actorFromAdmin(auth.user || auth.agent);

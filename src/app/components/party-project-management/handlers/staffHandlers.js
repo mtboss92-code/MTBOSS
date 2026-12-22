@@ -1,12 +1,18 @@
 'use client';
 
-import { isEditableWithin48Hours, staffBlank, today } from '../shared';
+import { calculateTimedAttendance, isEditableWithin48Hours, staffBlank, today } from '../shared';
 import { api } from '../api';
 
 export function registerStaffHandlers(ctx, h) {
   const { editingStaffId, loadProjectStaff, loadStaffAttendance, loadStaffPayments, project, setEditingStaffId, setMessage, setModalError, setSavingStaffAttendance, setStaffForm, setStaffModal, setStaffPaymentForm, setStaffPaymentModal, staffAttendanceDate, staffDailyAttendance, staffForm, staffPaymentForm, staffPaymentSavingRef, staffSavingRef } = ctx;
-const computeStaffWage = (salaryRate, payType, status, shiftType = 'day', overtimeHours = 0) => {
+const computeStaffWage = (salaryRate, payType, status, shiftType = 'day', overtimeHours = 0, inTime = '', outTime = '', standardHours = 10) => {
     if (status === 'absent' || !status || status === 'unmarked') return 0;
+    const timed = calculateTimedAttendance(inTime, outTime, standardHours, shiftType);
+    if ((inTime && !outTime) || (!inTime && outTime)) return 0;
+    if (timed) {
+      const rate = Number(salaryRate || 0) / (payType === 'per_day' ? Number(standardHours || 10) : 30 * Number(standardHours || 10));
+      return Math.round((timed.regularHours + timed.overtimeHours) * rate * 100) / 100;
+    }
     const mult = shiftType === 'double' ? 2 : 1;
     let base = 0;
     const rate = Number(salaryRate || 0);
@@ -19,7 +25,7 @@ const computeStaffWage = (salaryRate, payType, status, shiftType = 'day', overti
     }
     let ot = 0;
     if (Number(overtimeHours) > 0) {
-      const hourly = rate > 0 ? (rate / (payType === 'monthly' ? 240 : 8)) : 0;
+      const hourly = rate > 0 ? (rate / (payType === 'per_day' ? Number(standardHours || 10) : 30 * Number(standardHours || 10))) : 0;
       ot = Math.round(hourly * Number(overtimeHours));
     }
     return Math.round(base + ot);
@@ -43,6 +49,7 @@ const saveAllStaffAttendance = async () => {
         overtime_hours: Number(r.overtime_hours || 0),
         in_time: r.status === 'absent' ? null : (r.in_time || null),
         out_time: r.status === 'absent' ? null : (r.out_time || null),
+        break_hours: Number(r.break_hours || 0),
         wage_amount: r.wage_amount,
         note: r.note || '',
       }));
@@ -74,6 +81,7 @@ const saveStaffMember = async (e) => {
         ...staffForm,
         project_id: project.id,
         salary_rate: Number(staffForm.salary_rate || 0),
+        standard_shift_hours: Number(staffForm.standard_shift_hours || 10),
         commission_rate: Number(staffForm.commission_rate || 0),
       };
 

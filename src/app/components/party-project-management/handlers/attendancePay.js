@@ -16,6 +16,8 @@ const saveAllAttendance = async () => {
           status: r.status,
           shift_type: r.shift_type || 'day',
           overtime_hours: Number(r.overtime_hours || 0),
+          in_time: r.status === 'absent' ? null : (r.in_time || null),
+          out_time: r.status === 'absent' ? null : (r.out_time || null),
           workers_count: r.workers_count,
           rate_per_worker: r.rate_per_worker,
           note: r.note,
@@ -122,6 +124,7 @@ const saveLabor = async (e) => {
         trade: laborForm.trade,
         project_vendor_id: laborForm.project_vendor_id ? Number(laborForm.project_vendor_id) : null,
         daily_rate: Number(laborForm.daily_rate || 0),
+        standard_shift_hours: Number(laborForm.standard_shift_hours || 10),
         is_active: laborForm.is_active !== undefined ? laborForm.is_active : true,
       };
 
@@ -142,7 +145,7 @@ const saveLabor = async (e) => {
       setEditingLaborId(null);
       setLockedContractorId(null);
       setModalError('');
-      setLaborForm({ name: '', phone: '', trade: '', project_vendor_id: '', daily_rate: '', is_active: true });
+      setLaborForm({ name: '', phone: '', trade: '', project_vendor_id: '', daily_rate: '', standard_shift_hours: 10, is_active: true });
       loadProjectLabors(project.id);
       h.refreshProjectData(project.id);
     } catch (err) {
@@ -204,6 +207,8 @@ const saveAllLaborAttendance = async (customRows, includeUntouched = false) => {
         status: r.status || 'present',
         shift_type: r.shift_type || 'day',
         overtime_hours: Number(r.overtime_hours || 0),
+        in_time: r.in_time || null,
+        out_time: r.out_time || null,
         wage_amount: Number(r.wage_amount || 0),
         note: r.note || '',
       }));
@@ -243,6 +248,8 @@ const saveAttendanceDetailModal = async (e) => {
           status: attendanceDetailModal.status || 'present',
           shift_type: attendanceDetailModal.shift_type || 'day',
           overtime_hours: Number(attendanceDetailModal.overtime_hours || 0),
+          in_time: attendanceDetailModal.in_time || null,
+          out_time: attendanceDetailModal.out_time || null,
           wage_amount: Number(attendanceDetailModal.wage_amount || 0),
           note: attendanceDetailModal.note || '',
         }];
@@ -269,6 +276,8 @@ const saveAttendanceDetailModal = async (e) => {
           status: attendanceDetailModal.status || 'present',
           shift_type: attendanceDetailModal.shift_type || 'day',
           overtime_hours: Number(attendanceDetailModal.overtime_hours || 0),
+          in_time: attendanceDetailModal.in_time || null,
+          out_time: attendanceDetailModal.out_time || null,
           workers_count: Number(attendanceDetailModal.workers_count || 1),
           rate_per_worker: Number(attendanceDetailModal.rate_per_worker || 0),
           wage_amount: Number(attendanceDetailModal.wage_amount || 0),

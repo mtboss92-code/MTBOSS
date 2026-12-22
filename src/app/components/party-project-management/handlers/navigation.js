@@ -49,6 +49,7 @@ const handleConstructionSubChange = (sub) => {
       project_id: worker.project_id,
       project_name: worker.project_name,
       daily_rate: worker.daily_rate,
+      standard_shift_hours: worker.standard_shift_hours || 10,
     };
     const rate = Number(defaultProj?.daily_rate || worker.daily_rate || 0);
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());

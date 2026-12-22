@@ -2,29 +2,40 @@
 
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
-import { computeVendorWage, INR, formatDateIST, isSameDayIST } from '../../shared';
+import { calculateTimedAttendance, computeVendorWage, INR, formatDateIST, isSameDayIST } from '../../shared';
 
 export default function VendorAttendanceView() {
   const {
     projectVendors, attendanceRows, setAttendanceRows, projectVendorAttendanceHistory,
     setAttendanceDetailModal, openVendorDetail,
   } = usePm();
+  const timedFor = (row) => calculateTimedAttendance(row.in_time, row.out_time, 10, row.shift_type);
+  const wageFor = (row) => {
+    if ((row.in_time && !row.out_time) || (!row.in_time && row.out_time)) return 0;
+    const timed = timedFor(row);
+    if (!timed) return computeVendorWage(row.workers_count, row.rate_per_worker, row.status, row.shift_type, row.overtime_hours);
+    if (row.status === 'absent') return 0;
+    return Math.round(Number(row.workers_count || 1) * (timed.regularHours + timed.overtimeHours) * Number(row.rate_per_worker || 0) / 10 * 100) / 100;
+  };
 
   return (
     <>
       <style jsx>{pmStyles}</style>
       <div>
         <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', margin: '8px 0 16px', borderRadius: 8, border: '1px solid #e2e8f0' }}>
-          <table style={{ minWidth: 1060, width: '100%', borderCollapse: 'collapse', margin: 0 }}>
+          <table style={{ minWidth: 1290, width: '100%', borderCollapse: 'collapse', margin: 0 }}>
             <thead>
               <tr style={{ background: '#f8fafc' }}>
                 <th style={{ minWidth: 170, whiteSpace: 'nowrap' }}>Service Provider (Daily Wage)</th>
                 <th style={{ minWidth: 110, whiteSpace: 'nowrap' }}>Trade</th>
                 <th style={{ minWidth: 200, whiteSpace: 'nowrap' }}>Status</th>
                 <th style={{ minWidth: 140, whiteSpace: 'nowrap' }}>Shift</th>
+                <th style={{ minWidth: 95, whiteSpace: 'nowrap' }}>In Time</th>
+                <th style={{ minWidth: 95, whiteSpace: 'nowrap' }}>Out Time</th>
+                <th style={{ minWidth: 110, whiteSpace: 'nowrap' }}>Hours</th>
                 <th style={{ minWidth: 90, whiteSpace: 'nowrap' }}>Workers Count</th>
                 <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Overtime (OT)</th>
-                <th style={{ minWidth: 110, whiteSpace: 'nowrap' }}>Rate / Worker</th>
+                <th style={{ minWidth: 110, whiteSpace: 'nowrap' }} title="Daily rate is prorated over a 10-hour standard shift">Rate / Worker (10h)</th>
                 <th style={{ minWidth: 110, whiteSpace: 'nowrap' }}>Wage Amount</th>
                 <th style={{ minWidth: 140, whiteSpace: 'nowrap' }}>Note</th>
               </tr>
@@ -50,8 +61,9 @@ export default function VendorAttendanceView() {
                           onClick={() => {
                             const next = [...attendanceRows];
                             next[idx].status = st;
+                            if (st === 'absent') { next[idx].in_time = ''; next[idx].out_time = ''; next[idx].overtime_hours = 0; }
                             next[idx].dirty = true;
-                            next[idx].wage_amount = computeVendorWage(next[idx].workers_count, next[idx].rate_per_worker, st, next[idx].shift_type, next[idx].overtime_hours);
+                            next[idx].wage_amount = wageFor({ ...next[idx], status: st });
                             setAttendanceRows(next);
                           }}
                           className={row.status === st ? 'active-btn' : 'muted'}
@@ -82,7 +94,7 @@ export default function VendorAttendanceView() {
                         if (!next[idx].status || next[idx].status === 'absent') {
                           next[idx].status = 'present';
                         }
-                        next[idx].wage_amount = computeVendorWage(next[idx].workers_count, next[idx].rate_per_worker, next[idx].status, val, next[idx].overtime_hours);
+                        next[idx].wage_amount = wageFor(next[idx]);
                         setAttendanceRows(next);
                       }}
                       style={{
@@ -104,6 +116,9 @@ export default function VendorAttendanceView() {
                       <option value="double">⚡ Double (2x)</option>
                     </select>
                   </td>
+                  <td><input type="time" disabled={row.status === 'absent'} aria-label={`In time for ${row.vendor_name}`} value={row.in_time || ''} onChange={(e) => { const next = [...attendanceRows]; next[idx].in_time = e.target.value; next[idx].dirty = true; if (e.target.value && next[idx].status === 'absent') next[idx].status = 'present'; const timed = timedFor(next[idx]); if (timed) next[idx].overtime_hours = timed.overtimeHours; next[idx].wage_amount = wageFor(next[idx]); setAttendanceRows(next); }} style={{ width: 88, padding: '5px 4px' }} /></td>
+                  <td><input type="time" disabled={row.status === 'absent'} aria-label={`Out time for ${row.vendor_name}`} value={row.out_time || ''} onChange={(e) => { const next = [...attendanceRows]; next[idx].out_time = e.target.value; next[idx].dirty = true; if (e.target.value && next[idx].status === 'absent') next[idx].status = 'present'; const timed = timedFor(next[idx]); if (timed) next[idx].overtime_hours = timed.overtimeHours; next[idx].wage_amount = wageFor(next[idx]); setAttendanceRows(next); }} style={{ width: 88, padding: '5px 4px' }} /></td>
+                  <td style={{ fontSize: 11 }}>{(() => { const hours = timedFor(row); return hours ? <>{hours.workedHours}h{hours.overtimeHours > 0 ? <b style={{ display: 'block', color: '#0284c7' }}>+{hours.overtimeHours}h OT</b> : <span style={{ display: 'block', color: '#64748b' }}>{Math.max(0, hours.shiftHours - hours.workedHours).toFixed(2)}h short</span>}</> : <span style={{ color: '#94a3b8' }}>Enter both</span>; })()}</td>
                   <td>
                     <input
                       type="number"
@@ -117,7 +132,7 @@ export default function VendorAttendanceView() {
                         if (!next[idx].status && Number(e.target.value) > 0) {
                           next[idx].status = 'present';
                         }
-                        next[idx].wage_amount = computeVendorWage(e.target.value, next[idx].rate_per_worker, next[idx].status, next[idx].shift_type, next[idx].overtime_hours);
+                        next[idx].wage_amount = wageFor(next[idx]);
                         setAttendanceRows(next);
                       }}
                       style={{ width: 65, padding: '5px 8px', fontSize: 12, borderRadius: 4, border: '1px solid #cbd5e1' }}
@@ -130,7 +145,7 @@ export default function VendorAttendanceView() {
                         min="0"
                         max="16"
                         step="0.5"
-                        disabled={row.status === 'absent'}
+                        disabled={row.status === 'absent' || Boolean(row.in_time && row.out_time)}
                         value={row.overtime_hours !== undefined ? row.overtime_hours : 0}
                         onChange={(e) => {
                           const val = Math.max(0, Number(e.target.value || 0));
@@ -140,7 +155,7 @@ export default function VendorAttendanceView() {
                           if (!next[idx].status || next[idx].status === 'absent') {
                             next[idx].status = 'present';
                           }
-                          next[idx].wage_amount = computeVendorWage(next[idx].workers_count, next[idx].rate_per_worker, next[idx].status, next[idx].shift_type, val);
+                          next[idx].wage_amount = wageFor(next[idx]);
                           setAttendanceRows(next);
                         }}
                         style={{
@@ -158,7 +173,7 @@ export default function VendorAttendanceView() {
                     </div>
                     {Number(row.overtime_hours || 0) > 0 && (
                       <span style={{ fontSize: 10, color: '#0284c7', fontWeight: 600, display: 'block', marginTop: 2 }}>
-                        +{INR(Math.round(Number(row.workers_count || 1) * Number(row.overtime_hours) * (Number(row.rate_per_worker || 0) / 8)))}
+                        +{INR(Math.round(Number(row.workers_count || 1) * Number(row.overtime_hours) * (Number(row.rate_per_worker || 0) / 10)))}
                       </span>
                     )}
                   </td>
@@ -171,14 +186,14 @@ export default function VendorAttendanceView() {
                         const next = [...attendanceRows];
                         next[idx].rate_per_worker = e.target.value;
                         next[idx].dirty = true;
-                        next[idx].wage_amount = computeVendorWage(next[idx].workers_count, e.target.value, next[idx].status, next[idx].shift_type, next[idx].overtime_hours);
+                        next[idx].wage_amount = wageFor(next[idx]);
                         setAttendanceRows(next);
                       }}
                       style={{ width: 85, padding: '5px 8px', fontSize: 12, borderRadius: 4, border: '1px solid #cbd5e1' }}
                     />
                   </td>
                   <td style={{ fontWeight: 700, color: '#16a34a' }}>
-                    <div>{INR(row.wage_amount)}</div>
+                    <div>{INR(wageFor(row))}</div>
                     {row.status !== 'absent' && (row.shift_type === 'double' || Number(row.overtime_hours || 0) > 0) && (
                       <div style={{ fontSize: 10, color: '#64748b', fontWeight: 400, marginTop: 2 }}>
                         {row.shift_type === 'double' ? '2x Shift' : '1x Base'}
@@ -229,6 +244,8 @@ export default function VendorAttendanceView() {
             <th style={{ minWidth: 140 }}>Vendor</th>
             <th style={{ minWidth: 100 }}>Trade</th>
             <th style={{ minWidth: 160 }}>Status</th>
+            <th style={{ minWidth: 115 }}>In / Out</th>
+            <th style={{ minWidth: 80 }}>Hours</th>
             <th style={{ minWidth: 80 }}>Workers</th>
             <th style={{ minWidth: 100 }}>Rate / Worker</th>
             <th style={{ minWidth: 100 }}>Wage Amount</th>
@@ -266,6 +283,8 @@ export default function VendorAttendanceView() {
                   )}
                 </div>
               </td>
+              <td>{h.in_time ? String(h.in_time).slice(0, 5) : '—'} / {h.out_time ? String(h.out_time).slice(0, 5) : '—'}</td>
+              <td>{h.worked_hours != null ? `${h.worked_hours}h` : '—'}</td>
               <td>{h.workers_count || 1}</td>
               <td>{INR(h.rate_per_worker)}</td>
               <td style={{ fontWeight: 600, color: '#16a34a' }}>{INR(h.wage_amount)}</td>
@@ -287,6 +306,8 @@ export default function VendorAttendanceView() {
                         status: h.status || 'present',
                         shift_type: h.shift_type || 'day',
                         overtime_hours: Number(h.overtime_hours || 0),
+                        in_time: h.in_time ? String(h.in_time).slice(0, 5) : '',
+                        out_time: h.out_time ? String(h.out_time).slice(0, 5) : '',
                         workers_count: Number(h.workers_count || 1),
                         rate_per_worker: Number(h.rate_per_worker || 0),
                         wage_amount: Number(h.wage_amount || 0),
@@ -313,6 +334,8 @@ export default function VendorAttendanceView() {
                         status: h.status || 'present',
                         shift_type: h.shift_type || 'day',
                         overtime_hours: Number(h.overtime_hours || 0),
+                        in_time: h.in_time ? String(h.in_time).slice(0, 5) : '',
+                        out_time: h.out_time ? String(h.out_time).slice(0, 5) : '',
                         workers_count: Number(h.workers_count || 1),
                         rate_per_worker: Number(h.rate_per_worker || 0),
                         wage_amount: Number(h.wage_amount || 0),

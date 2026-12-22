@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireRole, unauthorized } from '@/lib/auth';
-import { ensureProjectManagementSchema, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
+import { ensureProjectManagementSchema, ensureAttendanceShiftsAndOvertimeSchema, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
 
 export async function GET(req, { params }) {
   try {
     await ensureProjectManagementSchema();
+    await ensureAttendanceShiftsAndOvertimeSchema();
     const id = Number((await params).id);
     if (!Number.isInteger(id) || id <= 0) {
       return NextResponse.json({ success: false, error: 'Invalid laborer id' }, { status: 400 });
@@ -59,6 +60,7 @@ export async function GET(req, { params }) {
 export async function PATCH(req, { params }) {
   try {
     await ensureProjectManagementSchema();
+    await ensureAttendanceShiftsAndOvertimeSchema();
     const id = Number((await params).id);
     if (!Number.isInteger(id) || id <= 0) {
       return NextResponse.json({ success: false, error: 'Invalid laborer id' }, { status: 400 });
@@ -73,6 +75,7 @@ export async function PATCH(req, { params }) {
     if (rawPv === 'independent' || rawPv === 'none' || rawPv === 'null' || rawPv === '') rawPv = null;
     const projectVendorId = rawPv !== undefined ? (rawPv ? Number(rawPv) : null) : undefined;
     const dailyRate = b.daily_rate !== undefined ? Number(b.daily_rate) : undefined;
+    const standardShiftHours = b.standard_shift_hours !== undefined ? Number(b.standard_shift_hours) : undefined;
     const isActive = b.is_active !== undefined ? Boolean(b.is_active) : undefined;
 
     if (name !== null && !name) {
@@ -81,6 +84,7 @@ export async function PATCH(req, { params }) {
     if (dailyRate !== undefined && (!Number.isFinite(dailyRate) || dailyRate < 0)) {
       return NextResponse.json({ success: false, error: 'Valid daily_rate is required' }, { status: 400 });
     }
+    if (standardShiftHours !== undefined && (!Number.isFinite(standardShiftHours) || standardShiftHours < 1 || standardShiftHours > 24)) return NextResponse.json({ success: false, error: 'Standard shift hours must be between 1 and 24' }, { status: 400 });
 
     const client = await pool.connect();
     try {
@@ -116,8 +120,9 @@ export async function PATCH(req, { params }) {
              project_vendor_id = CASE WHEN $8::bigint IS NOT NULL OR $9 = true THEN $8::bigint ELSE project_vendor_id END,
              contractor_id = CASE WHEN $8::bigint IS NOT NULL OR $9 = true THEN $8::bigint ELSE contractor_id END,
              daily_rate = COALESCE($10, daily_rate),
-             is_active = COALESCE($11, is_active)
-         WHERE id = $12
+             standard_shift_hours = COALESCE($11, standard_shift_hours),
+             is_active = COALESCE($12, is_active)
+         WHERE id = $13
          RETURNING *`,
         [
           name,
@@ -130,6 +135,7 @@ export async function PATCH(req, { params }) {
           projectVendorId ?? null,
           projectVendorId !== undefined,
           dailyRate ?? null,
+          standardShiftHours ?? null,
           isActive ?? null,
           id,
         ]

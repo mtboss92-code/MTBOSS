@@ -53,7 +53,7 @@ export async function GET(req) {
                 -- Total earned calculation based on pay_type
                 CASE
                   WHEN st.pay_type = 'per_day' THEN (COALESCE(att.att_wages, 0) + COALESCE(att.overtime_earned, 0))
-                  WHEN st.pay_type = 'monthly' THEN (st.salary_rate + COALESCE(att.overtime_earned, 0))
+                  WHEN st.pay_type = 'monthly' THEN (COALESCE(att.att_wages, 0) + COALESCE(att.overtime_earned, 0))
                   ELSE st.salary_rate
                 END::numeric AS total_salary_earned,
                 st.commission_rate AS total_commission_earned,
@@ -64,7 +64,7 @@ export async function GET(req) {
                 (
                   (CASE
                     WHEN st.pay_type = 'per_day' THEN (COALESCE(att.att_wages, 0) + COALESCE(att.overtime_earned, 0))
-                    WHEN st.pay_type = 'monthly' THEN (st.salary_rate + COALESCE(att.overtime_earned, 0))
+                    WHEN st.pay_type = 'monthly' THEN (COALESCE(att.att_wages, 0) + COALESCE(att.overtime_earned, 0))
                     ELSE st.salary_rate
                   END)
                   + COALESCE(st.commission_rate, 0)
@@ -149,6 +149,7 @@ export async function POST(req) {
     const role = b.role ? String(b.role).trim() : 'Site Supervisor';
     const payType = ['monthly', 'per_day', 'fixed_fee'].includes(b.pay_type) ? b.pay_type : 'monthly';
     const salaryRate = Number(b.salary_rate || 0);
+    const standardShiftHours = Number(b.standard_shift_hours ?? b.standardShiftHours ?? 10);
     const commissionRate = Number(b.commission_rate || 0);
     const commissionNotes = b.commission_notes ? String(b.commission_notes).trim() : null;
     const isActive = b.is_active !== undefined ? Boolean(b.is_active) : true;
@@ -162,6 +163,7 @@ export async function POST(req) {
     if (!Number.isFinite(salaryRate) || salaryRate < 0) {
       return NextResponse.json({ success: false, error: 'Valid salary/rate (>= 0) is required' }, { status: 400 });
     }
+    if (!Number.isFinite(standardShiftHours) || standardShiftHours < 1 || standardShiftHours > 24) return NextResponse.json({ success: false, error: 'Standard shift hours must be between 1 and 24' }, { status: 400 });
     if (!Number.isFinite(commissionRate) || commissionRate < 0) {
       return NextResponse.json({ success: false, error: 'Valid commission rate (>= 0) is required' }, { status: 400 });
     }
@@ -191,11 +193,11 @@ export async function POST(req) {
 
       const ins = await c.query(
         `INSERT INTO pm_project_staff(
-           project_id, name, phone, role, pay_type, salary_rate,
+           project_id, name, phone, role, pay_type, salary_rate, standard_shift_hours,
            commission_rate, commission_notes, is_active, created_by
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          RETURNING *`,
-        [projectId, name, phone, role, payType, salaryRate, commissionRate, commissionNotes, isActive, actor]
+        [projectId, name, phone, role, payType, salaryRate, standardShiftHours, commissionRate, commissionNotes, isActive, actor]
       );
 
       await writePmPhase2Audit(c, 'pm_project_staff', ins.rows[0].id, 'created', actor, null, ins.rows[0]);

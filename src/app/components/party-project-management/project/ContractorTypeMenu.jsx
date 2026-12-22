@@ -41,7 +41,7 @@ export default function ContractorTypeMenu() {
                       }
                       const targetVendor = matching[0];
                       setLockedContractorId(String(targetVendor.id));
-                      setLaborForm({ name: '', phone: '', trade: targetVendor.trade || '', project_vendor_id: String(targetVendor.id), daily_rate: '', is_active: true });
+                      setLaborForm({ name: '', phone: '', trade: targetVendor.trade || '', project_vendor_id: String(targetVendor.id), daily_rate: '', standard_shift_hours: 10, is_active: true });
                       setEditingLaborId(null);
                       setModalError('');
                       setAddLaborModal(true);

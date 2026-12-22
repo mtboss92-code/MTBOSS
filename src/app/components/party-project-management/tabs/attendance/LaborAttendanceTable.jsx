@@ -2,7 +2,7 @@
 
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
-import { isEditableWithin48Hours, INR, computeLaborWage, today } from '../../shared';
+import { calculateTimedAttendance, isEditableWithin48Hours, INR, computeLaborWage, today } from '../../shared';
 
 export default function LaborAttendanceTable() {
   const {
@@ -10,6 +10,14 @@ export default function LaborAttendanceTable() {
     laborAttendanceSection, attendanceContractorFilter, selectedLaborIds, setSelectedLaborIds,
     applyBulkStatus, saveAllLaborAttendance,
   } = usePm();
+  const timedFor = (row) => calculateTimedAttendance(row.in_time, row.out_time, row.standard_shift_hours, row.shift_type);
+  const wageFor = (row) => {
+    if ((row.in_time && !row.out_time) || (!row.in_time && row.out_time)) return 0;
+    const timed = timedFor(row);
+    if (!timed) return computeLaborWage(row.daily_rate, row.status, row.shift_type || 'day', row.overtime_hours || 0, row.standard_shift_hours);
+    if (row.status === 'absent') return 0;
+    return Math.round((timed.regularHours + timed.overtimeHours) * Number(row.daily_rate || 0) / Number(row.standard_shift_hours || 10) * 100) / 100;
+  };
 
   return (
     <>
@@ -202,7 +210,7 @@ export default function LaborAttendanceTable() {
                 </h4>
 
                 <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', margin: '4px 0', borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                  <table style={{ minWidth: 980, width: '100%', borderCollapse: 'collapse', margin: 0 }}>
+                  <table style={{ minWidth: 1220, width: '100%', borderCollapse: 'collapse', margin: 0 }}>
                     <thead>
                       <tr style={{ background: '#f8fafc' }}>
                         <th style={{ width: 40, textAlign: 'center', display: 'none' }}>
@@ -230,6 +238,9 @@ export default function LaborAttendanceTable() {
                         <th style={{ minWidth: 105, whiteSpace: 'nowrap' }}>Daily Rate</th>
                         <th style={{ minWidth: 190, whiteSpace: 'nowrap' }}>Status</th>
                         <th style={{ minWidth: 135, whiteSpace: 'nowrap' }}>Shift</th>
+                        <th style={{ minWidth: 95, whiteSpace: 'nowrap' }}>In Time</th>
+                        <th style={{ minWidth: 95, whiteSpace: 'nowrap' }}>Out Time</th>
+                        <th style={{ minWidth: 105, whiteSpace: 'nowrap' }}>Hours</th>
                         <th style={{ minWidth: 115, whiteSpace: 'nowrap' }}>Overtime (OT)</th>
                         <th style={{ minWidth: 110, whiteSpace: 'nowrap' }}>Wage Amount</th>
                         <th style={{ minWidth: 130, whiteSpace: 'nowrap' }}>Note</th>
@@ -306,8 +317,9 @@ export default function LaborAttendanceTable() {
                                   onClick={() => {
                                     const next = [...laborAttendanceRows];
                                     next[idx].status = st;
+                                    if (st === 'absent') { next[idx].in_time = ''; next[idx].out_time = ''; next[idx].overtime_hours = 0; }
                                     next[idx].dirty = true;
-                                    next[idx].wage_amount = computeLaborWage(row.daily_rate, st, row.shift_type || 'day', row.overtime_hours || 0);
+                                    next[idx].wage_amount = wageFor({ ...next[idx], status: st });
                                     setLaborAttendanceRows(next);
                                   }}
                                   className={row.status === st ? 'active-btn' : 'muted'}
@@ -335,7 +347,7 @@ export default function LaborAttendanceTable() {
                                 if (!next[idx].status || next[idx].status === 'absent') {
                                   next[idx].status = 'present';
                                 }
-                                next[idx].wage_amount = computeLaborWage(row.daily_rate, next[idx].status, val, row.overtime_hours || 0);
+                                next[idx].wage_amount = wageFor(next[idx]);
                                 setLaborAttendanceRows(next);
                               }}
                               style={{
@@ -358,13 +370,32 @@ export default function LaborAttendanceTable() {
                             </select>
                           </td>
                           <td>
+                            <input type="time" aria-label={`In time for ${row.name}`} disabled={!isLaborDateToday || row.status === 'absent'} value={row.in_time || ''} onChange={(e) => {
+                              const next = [...laborAttendanceRows]; next[idx].in_time = e.target.value; next[idx].dirty = true;
+                              if (e.target.value && (!next[idx].status || next[idx].status === 'unmarked')) next[idx].status = 'present';
+                              const timed = timedFor(next[idx]); if (timed) next[idx].overtime_hours = timed.overtimeHours;
+                              next[idx].wage_amount = wageFor(next[idx]); setLaborAttendanceRows(next);
+                            }} style={{ width: 88, padding: '5px 4px' }} />
+                          </td>
+                          <td>
+                            <input type="time" aria-label={`Out time for ${row.name}`} disabled={!isLaborDateToday || row.status === 'absent'} value={row.out_time || ''} onChange={(e) => {
+                              const next = [...laborAttendanceRows]; next[idx].out_time = e.target.value; next[idx].dirty = true;
+                              if (e.target.value && (!next[idx].status || next[idx].status === 'unmarked')) next[idx].status = 'present';
+                              const timed = timedFor(next[idx]); if (timed) next[idx].overtime_hours = timed.overtimeHours;
+                              next[idx].wage_amount = wageFor(next[idx]); setLaborAttendanceRows(next);
+                            }} style={{ width: 88, padding: '5px 4px' }} />
+                          </td>
+                          <td style={{ fontSize: 11 }}>
+                            {(() => { const hours = timedFor(row); return hours ? <>{hours.workedHours}h{hours.overtimeHours > 0 ? <b style={{ display: 'block', color: '#0284c7' }}>+{hours.overtimeHours}h OT</b> : <span style={{ display: 'block', color: '#64748b' }}>{Math.max(0, hours.shiftHours - hours.workedHours).toFixed(2)}h short</span>}</> : <span style={{ color: '#94a3b8' }}>Enter both</span>; })()}
+                          </td>
+                          <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                               <input
                                 type="number"
                                 min="0"
                                 max="16"
                                 step="0.5"
-                                disabled={!isLaborDateToday || row.status === 'absent'}
+                                disabled={!isLaborDateToday || row.status === 'absent' || Boolean(row.in_time && row.out_time)}
                                 value={row.overtime_hours !== undefined ? row.overtime_hours : 0}
                                 onChange={(e) => {
                                   const val = Math.max(0, Number(e.target.value || 0));
@@ -374,7 +405,7 @@ export default function LaborAttendanceTable() {
                                   if (!next[idx].status || next[idx].status === 'absent') {
                                     next[idx].status = 'present';
                                   }
-                                  next[idx].wage_amount = computeLaborWage(row.daily_rate, next[idx].status, row.shift_type || 'day', val);
+                                  next[idx].wage_amount = wageFor(next[idx]);
                                   setLaborAttendanceRows(next);
                                 }}
                                 style={{
@@ -392,12 +423,12 @@ export default function LaborAttendanceTable() {
                             </div>
                             {Number(row.overtime_hours || 0) > 0 && (
                               <span style={{ fontSize: 10, color: '#0284c7', fontWeight: 600, display: 'block', marginTop: 2 }}>
-                                +{INR(Math.round(Number(row.overtime_hours) * (Number(row.daily_rate || 0) / 8)))}
+                                +{INR(Math.round(Number(row.overtime_hours) * (Number(row.daily_rate || 0) / Number(row.standard_shift_hours || 10))))}
                               </span>
                             )}
                           </td>
                           <td style={{ fontWeight: 700, color: '#16a34a' }}>
-                            <div>{INR(row.wage_amount)}</div>
+                            <div>{INR(wageFor(row))}</div>
                             {row.status !== 'absent' && (row.shift_type === 'double' || Number(row.overtime_hours || 0) > 0) && (
                               <div style={{ fontSize: 10, color: '#64748b', fontWeight: 400, marginTop: 2 }}>
                                 {row.shift_type === 'double' ? '2x Shift' : '1x Base'}

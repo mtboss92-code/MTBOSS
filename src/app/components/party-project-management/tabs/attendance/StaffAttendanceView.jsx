@@ -2,7 +2,7 @@
 
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
-import { isEditableWithin48Hours, INR } from '../../shared';
+import { calculateTimedAttendance, isEditableWithin48Hours, INR } from '../../shared';
 
 export default function StaffAttendanceView() {
   const {
@@ -31,13 +31,14 @@ export default function StaffAttendanceView() {
               <div style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>Loading attendance…</div>
             ) : (
               <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', margin: '8px 0 16px', borderRadius: 8, border: '1px solid rgba(148,163,184,0.2)' }}>
-                <table style={{ minWidth: 1260, width: '100%', borderCollapse: 'collapse', margin: 0 }}>
+                <table style={{ minWidth: 1350, width: '100%', borderCollapse: 'collapse', margin: 0 }}>
                   <thead>
                     <tr>
                       <th style={{ minWidth: 170, whiteSpace: 'nowrap' }}>Staff Member</th>
                       <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Role</th>
                       <th style={{ minWidth: 200, whiteSpace: 'nowrap' }}>Status</th>
                       <th style={{ minWidth: 105, whiteSpace: 'nowrap' }}>In Time</th>
+                      <th style={{ minWidth: 125, whiteSpace: 'nowrap' }}>Hours / OT</th>
                       <th style={{ minWidth: 105, whiteSpace: 'nowrap' }}>Out Time</th>
                       <th style={{ minWidth: 140, whiteSpace: 'nowrap' }}>Shift</th>
                       <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Overtime (OT)</th>
@@ -74,9 +75,10 @@ export default function StaffAttendanceView() {
                                   if (st === 'absent') {
                                     next[idx].in_time = '';
                                     next[idx].out_time = '';
+                                    next[idx].overtime_hours = 0;
                                   }
                                   next[idx].dirty = true;
-                                  next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, st, next[idx].shift_type, next[idx].overtime_hours);
+                                next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, st, next[idx].shift_type, next[idx].overtime_hours, next[idx].in_time, next[idx].out_time, next[idx].standard_shift_hours);
                                   setStaffDailyAttendance(next);
                                 }}
                                 className={row.status === st ? 'active-btn' : 'muted'}
@@ -110,12 +112,18 @@ export default function StaffAttendanceView() {
                               next[idx].dirty = true;
                               if (!next[idx].status || next[idx].status === 'unmarked') {
                                 next[idx].status = 'present';
-                                next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, 'present', next[idx].shift_type, next[idx].overtime_hours);
                               }
+                              next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, next[idx].status, next[idx].shift_type, next[idx].overtime_hours, next[idx].in_time, next[idx].out_time, next[idx].standard_shift_hours);
                               setStaffDailyAttendance(next);
                             }}
                             style={{ width: 92, padding: '5px 6px', fontSize: 12, borderRadius: 4, cursor: (!isStaffDateToday || row.status === 'absent') ? 'not-allowed' : 'text', opacity: (!isStaffDateToday || row.status === 'absent') ? 0.6 : 1 }}
                           />
+                        </td>
+                        <td>
+                          {(() => {
+                            const hours = calculateTimedAttendance(row.in_time, row.out_time, row.standard_shift_hours, row.shift_type);
+                            return hours ? <span style={{ fontSize: 11 }}>{hours.workedHours}h worked{hours.overtimeHours > 0 ? <b style={{ display: 'block', color: '#0284c7' }}>+{hours.overtimeHours}h OT</b> : <span style={{ display: 'block', color: '#64748b' }}>{Math.max(0, hours.shiftHours - hours.workedHours).toFixed(2)}h short</span>}</span> : <span style={{ color: '#94a3b8', fontSize: 11 }}>Enter both times</span>;
+                          })()}
                         </td>
                         <td>
                           <input
@@ -130,8 +138,8 @@ export default function StaffAttendanceView() {
                               next[idx].dirty = true;
                               if (!next[idx].status || next[idx].status === 'unmarked') {
                                 next[idx].status = 'present';
-                                next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, 'present', next[idx].shift_type, next[idx].overtime_hours);
                               }
+                              next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, next[idx].status, next[idx].shift_type, next[idx].overtime_hours, next[idx].in_time, next[idx].out_time, next[idx].standard_shift_hours);
                               setStaffDailyAttendance(next);
                             }}
                             style={{ width: 92, padding: '5px 6px', fontSize: 12, borderRadius: 4, cursor: (!isStaffDateToday || row.status === 'absent') ? 'not-allowed' : 'text', opacity: (!isStaffDateToday || row.status === 'absent') ? 0.6 : 1 }}
@@ -150,7 +158,7 @@ export default function StaffAttendanceView() {
                               if (!next[idx].status || next[idx].status === 'absent' || next[idx].status === 'unmarked') {
                                 next[idx].status = 'present';
                               }
-                              next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, next[idx].status, val, next[idx].overtime_hours);
+                              next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, next[idx].status, val, next[idx].overtime_hours, next[idx].in_time, next[idx].out_time, next[idx].standard_shift_hours);
                               setStaffDailyAttendance(next);
                             }}
                             style={{
@@ -175,7 +183,7 @@ export default function StaffAttendanceView() {
                               min="0"
                               max="16"
                               step="0.5"
-                              disabled={!isStaffDateToday || row.status === 'absent'}
+                              disabled={!isStaffDateToday || row.status === 'absent' || Boolean(row.in_time && row.out_time)}
                               value={row.overtime_hours !== undefined ? row.overtime_hours : 0}
                               onChange={(e) => {
                                 if (!isStaffDateToday) return;
@@ -186,7 +194,7 @@ export default function StaffAttendanceView() {
                                 if (!next[idx].status || next[idx].status === 'absent' || next[idx].status === 'unmarked') {
                                   next[idx].status = 'present';
                                 }
-                                next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, next[idx].status, next[idx].shift_type, val);
+                                next[idx].wage_amount = computeStaffWage(next[idx].salary_rate, next[idx].pay_type, next[idx].status, next[idx].shift_type, val, next[idx].in_time, next[idx].out_time, next[idx].standard_shift_hours);
                                 setStaffDailyAttendance(next);
                               }}
                               style={{
@@ -235,7 +243,7 @@ export default function StaffAttendanceView() {
                     ))}
                     {staffDailyAttendance.length === 0 && (
                       <tr>
-                        <td colSpan={10} style={{ textAlign: 'center', padding: '2rem', color: '#94a3b8' }}>
+                        <td colSpan={11} style={{ textAlign: 'center', padding: '2rem', color: '#94a3b8' }}>
                           No active staff members assigned to this project to mark attendance. Click &quot;Staff&quot; tab to assign staff.
                         </td>
                       </tr>
@@ -265,6 +273,7 @@ export default function StaffAttendanceView() {
                       <th style={{ minWidth: 120 }}>Status</th>
                       <th style={{ minWidth: 85 }}>In Time</th>
                       <th style={{ minWidth: 85 }}>Out Time</th>
+                      <th style={{ minWidth: 85 }}>Worked</th>
                       <th style={{ minWidth: 90 }}>Shift</th>
                       <th style={{ minWidth: 80 }}>Overtime</th>
                       <th style={{ minWidth: 110 }}>Wage Amount</th>
@@ -300,13 +309,14 @@ export default function StaffAttendanceView() {
                         </td>
                         <td>{h.in_time ? String(h.in_time).slice(0, 5) : '-'}</td>
                         <td>{h.out_time ? String(h.out_time).slice(0, 5) : '-'}</td>
+                        <td>{h.worked_hours != null ? `${h.worked_hours}h` : '—'}</td>
                         <td>
                           <span style={{ textTransform: 'capitalize' }}>
                             {h.shift_type === 'double' ? '⚡ Double' : h.shift_type === 'night' ? '🌙 Night' : '☀️ Day'}
                           </span>
                         </td>
                         <td>{Number(h.overtime_hours || 0) > 0 ? `${h.overtime_hours} hrs` : '—'}</td>
-                        <td style={{ fontWeight: 600, color: '#22c55e' }}>{INR(h.wage_amount || 0)}</td>
+                        <td style={{ fontWeight: 600, color: '#22c55e' }}>{INR(Number(h.wage_amount || 0) + Number(h.overtime_amount || 0))}</td>
                         <td style={{ fontSize: 12, color: '#94a3b8' }}>{h.created_by || '—'}</td>
                         <td style={{ fontSize: 12, color: '#94a3b8' }}>{h.note || '—'}</td>
                         <td style={{ textAlign: 'right' }}>

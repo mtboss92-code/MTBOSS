@@ -31,6 +31,7 @@ export async function GET(req) {
                 COALESCE(a.shift_type, 'day') AS shift_type,
                 COALESCE(a.overtime_hours, 0) AS overtime_hours,
                 COALESCE(a.overtime_amount, 0) AS overtime_amount
+                ,a.in_time, a.out_time, a.worked_hours
          FROM pm_attendance a
          JOIN pm_project_vendors pv ON pv.id = a.project_vendor_id
          JOIN pm_vendors v ON v.id = pv.vendor_id
@@ -88,6 +89,7 @@ export async function GET(req) {
               COALESCE(a.rate_per_worker, p.daily_rate) rate_per_worker,
               COALESCE(a.wage_amount, 0) wage_amount,
               a.note,
+              a.in_time, a.out_time, a.worked_hours,
               a.created_by,
               a.created_at,
               a.updated_at,
@@ -200,17 +202,36 @@ export async function PUT(req) {
         const snapshot = rate ?? Number(pv.daily_rate);
         const shiftType = ['day', 'night', 'double'].includes(String(e.shift_type || '')) ? String(e.shift_type) : 'day';
         const overtime = Math.max(0, Number(e.overtime_hours || 0));
-        const hourlyRate = snapshot > 0 ? (snapshot / 8) : 0;
-        const overtimeAmount = Math.round(workers * overtime * hourlyRate * 100) / 100;
+        const inTime = status === 'absent' || !e.in_time ? null : String(e.in_time).slice(0, 5);
+        const outTime = status === 'absent' || !e.out_time ? null : String(e.out_time).slice(0, 5);
+        if ((inTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(inTime)) || (outTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(outTime))) throw new Error('In/Out time must use HH:MM format');
+        if (Boolean(inTime) !== Boolean(outTime)) throw new Error('Please enter both In Time and Out Time.');
+        let workedHours = null;
+        let overtimeHours = overtime;
+        let overtimeAmount = 0;
 
         let baseWage = 0;
-        if (status === 'present') {
+        if (inTime && outTime) {
+          const [ih, im] = inTime.split(':').map(Number);
+          const [oh, om] = outTime.split(':').map(Number);
+          let end = oh * 60 + om;
+          const start = ih * 60 + im;
+          if (end <= start) end += 1440;
+          workedHours = Math.max(0, (end - start) / 60 - Math.max(0, Number(e.break_hours || 0)));
+          const regularHours = Math.min(workedHours, 10 * (shiftType === 'double' ? 2 : 1));
+          overtimeHours = Math.max(0, workedHours - regularHours);
+          const hourlyRate = snapshot / 10;
+          baseWage = status === 'absent' ? 0 : workers * regularHours * hourlyRate;
+          overtimeAmount = status === 'absent' ? 0 : workers * overtimeHours * hourlyRate;
+        } else if (status === 'present') {
           baseWage = shiftType === 'double' ? (workers * snapshot * 2) : (workers * snapshot);
         } else if (status === 'half_day') {
           baseWage = Math.round(workers * snapshot * 0.5 * 100) / 100;
         } else {
           baseWage = 0;
         }
+
+        if (!inTime && status !== 'absent' && overtime > 0) overtimeAmount = Math.round(workers * overtime * snapshot / 10 * 100) / 100;
 
         const wage = status !== 'absent' ? Math.round((baseWage + overtimeAmount) * 100) / 100 : 0;
         const old = (
@@ -221,12 +242,12 @@ export async function PUT(req) {
         ).rows[0];
 
         const r = await client.query(
-          `INSERT INTO pm_attendance(project_vendor_id, attendance_date, status, workers_count, rate_per_worker, wage_amount, note, created_by, shift_type, overtime_hours, overtime_amount)
-           VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          `INSERT INTO pm_attendance(project_vendor_id, attendance_date, status, workers_count, rate_per_worker, wage_amount, note, created_by, shift_type, overtime_hours, overtime_amount, in_time, out_time, worked_hours)
+           VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
            ON CONFLICT(project_vendor_id, attendance_date)
-           DO UPDATE SET status = EXCLUDED.status, shift_type = EXCLUDED.shift_type, overtime_hours = EXCLUDED.overtime_hours, overtime_amount = EXCLUDED.overtime_amount, workers_count = EXCLUDED.workers_count, rate_per_worker = EXCLUDED.rate_per_worker, wage_amount = EXCLUDED.wage_amount, note = EXCLUDED.note
+           DO UPDATE SET status = EXCLUDED.status, shift_type = EXCLUDED.shift_type, overtime_hours = EXCLUDED.overtime_hours, overtime_amount = EXCLUDED.overtime_amount, workers_count = EXCLUDED.workers_count, rate_per_worker = EXCLUDED.rate_per_worker, wage_amount = EXCLUDED.wage_amount, note = EXCLUDED.note, in_time = EXCLUDED.in_time, out_time = EXCLUDED.out_time, worked_hours = EXCLUDED.worked_hours
            RETURNING *`,
-          [id, e.attendance_date, status, workers, snapshot, wage, e.note || null, actor, shiftType, overtime, overtimeAmount]
+          [id, e.attendance_date, status, workers, snapshot, wage, e.note || null, actor, shiftType, overtimeHours, overtimeAmount, inTime, outTime, workedHours]
         );
 
         await writePmPhase2Audit(

@@ -2,12 +2,23 @@
 
 import { usePm } from '../PmContext';
 import pmStyles from '../pmStyles';
-import { computeLaborWage, computeVendorWage, INR } from '../shared';
+import { calculateTimedAttendance, computeLaborWage, computeVendorWage, INR } from '../shared';
 
 export default function AttendanceDetailEditForm() {
   const {
     attendanceDetailModal, setAttendanceDetailModal, savingAttendanceDetail, saveAttendanceDetailModal,
   } = usePm();
+  const updateTime = (key, value) => {
+    const next = { ...attendanceDetailModal, [key]: value };
+    const timed = calculateTimedAttendance(next.in_time, next.out_time, next.standard_shift_hours || 10, next.shift_type || 'day');
+    if (timed) {
+      next.overtime_hours = timed.overtimeHours;
+      const rate = next.type === 'labor' ? Number(next.daily_rate || 0) : Number(next.rate_per_worker || 0);
+      const workers = next.type === 'labor' ? 1 : Number(next.workers_count || 1);
+      next.wage_amount = next.status === 'absent' ? 0 : Math.round(workers * (timed.regularHours + timed.overtimeHours) * rate / 10 * 100) / 100;
+    }
+    setAttendanceDetailModal(next);
+  };
 
   return (
     <>
@@ -33,7 +44,8 @@ export default function AttendanceDetailEditForm() {
                         attendanceDetailModal.daily_rate,
                         st,
                         attendanceDetailModal.shift_type || 'day',
-                        attendanceDetailModal.overtime_hours || 0
+                        attendanceDetailModal.overtime_hours || 0,
+                        attendanceDetailModal.standard_shift_hours || 10
                       );
                     } else {
                       newWage = computeVendorWage(
@@ -70,6 +82,19 @@ export default function AttendanceDetailEditForm() {
           </div>
         </div>
 
+        {(attendanceDetailModal.type === 'labor' || attendanceDetailModal.type === 'vendor') && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+            {[['in_time', 'In Time'], ['out_time', 'Out Time']].map(([key, label]) => (
+              <label key={key} style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>{label}
+                <input type="time" value={attendanceDetailModal[key] || ''} disabled={attendanceDetailModal.status === 'absent'} onChange={(e) => updateTime(key, e.target.value)} style={{ display: 'block', width: '100%', marginTop: 5, padding: '8px', border: '1px solid #cbd5e1', borderRadius: 6 }} />
+              </label>
+            ))}
+            <div style={{ fontSize: 12, color: '#475569' }}>Worked hours
+              <b style={{ display: 'block', marginTop: 9 }}>{(() => { const x = calculateTimedAttendance(attendanceDetailModal.in_time, attendanceDetailModal.out_time, attendanceDetailModal.standard_shift_hours || 10, attendanceDetailModal.shift_type || 'day'); return x ? `${x.workedHours}h${x.overtimeHours ? ` · ${x.overtimeHours}h OT` : ''}` : 'Enter both times'; })()}</b>
+            </div>
+          </div>
+        )}
+
         {/* Shift and Overtime */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div>
@@ -87,7 +112,8 @@ export default function AttendanceDetailEditForm() {
                     attendanceDetailModal.daily_rate,
                     attendanceDetailModal.status,
                     nextShift,
-                    attendanceDetailModal.overtime_hours || 0
+                    attendanceDetailModal.overtime_hours || 0,
+                    attendanceDetailModal.standard_shift_hours || 10
                   );
                 } else {
                   newWage = computeVendorWage(
@@ -138,7 +164,8 @@ export default function AttendanceDetailEditForm() {
                     attendanceDetailModal.daily_rate,
                     attendanceDetailModal.status,
                     attendanceDetailModal.shift_type || 'day',
-                    otVal
+                    otVal,
+                    attendanceDetailModal.standard_shift_hours || 10
                   );
                 } else {
                   newWage = computeVendorWage(
