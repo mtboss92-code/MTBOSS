@@ -443,21 +443,30 @@ export async function GET(req) {
 
     const where = ['is_deleted = FALSE'];
     const params = [];
+    let searchOrderSql = '';
 
     if (q) {
-      params.push(`%${q}%`);
-      const pIdx = params.length;
-      where.push(`(
-        CAST(id AS TEXT) ILIKE $${pIdx} OR
-        ('MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0')) ILIKE $${pIdx} OR
-        name ILIKE $${pIdx} OR 
-        category ILIKE $${pIdx} OR 
-        COALESCE(brand,'') ILIKE $${pIdx} OR 
-        COALESCE(NULLIF(TRIM(product_code), ''), 'MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0')) ILIKE $${pIdx} OR 
-        COALESCE(sku,'') ILIKE $${pIdx} OR 
-        COALESCE(barcode,'') ILIKE $${pIdx} OR 
-        COALESCE(mpn,'') ILIKE $${pIdx}
-      )`);
+      params.push(q);
+      const qIdx = params.length;
+      const searchableFields = `CONCAT_WS(' ', CAST(id AS TEXT), 'MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0'), name, category, brand, product_code, sku, barcode, mpn)`;
+      const tokens = [...new Set(q.toLowerCase().split(/\s+/).filter(Boolean))];
+      tokens.forEach((token) => {
+        params.push(`%${token}%`);
+        where.push(`LOWER(${searchableFields}) LIKE $${params.length}`);
+      });
+      const exactCodeSql = `LOWER(TRIM(CAST(id AS TEXT))) = LOWER(TRIM($${qIdx}))
+        OR LOWER(TRIM('MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0'))) = LOWER(TRIM($${qIdx}))
+        OR LOWER(TRIM(COALESCE(product_code, ''))) = LOWER(TRIM($${qIdx}))
+        OR LOWER(TRIM(COALESCE(sku, ''))) = LOWER(TRIM($${qIdx}))
+        OR LOWER(TRIM(COALESCE(barcode, ''))) = LOWER(TRIM($${qIdx}))
+        OR LOWER(TRIM(COALESCE(mpn, ''))) = LOWER(TRIM($${qIdx}))`;
+      searchOrderSql = `CASE
+        WHEN ${exactCodeSql} THEN 0
+        WHEN LOWER(TRIM(name)) = LOWER(TRIM($${qIdx})) THEN 1
+        WHEN name ILIKE ($${qIdx} || '%') THEN 2
+        WHEN name ILIKE ('%' || $${qIdx} || '%') THEN 3
+        ELSE 4
+      END,`;
     }
 
     if (category && category !== 'all') {
@@ -533,7 +542,7 @@ export async function GET(req) {
       `SELECT ${selectList}
        FROM supplier_materials
        ${whereSql}
-       ORDER BY ${sort} ${order}, id DESC
+       ORDER BY ${searchOrderSql} ${sort} ${order}, id DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
