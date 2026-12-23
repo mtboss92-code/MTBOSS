@@ -3037,7 +3037,15 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                   {showProductSuggestions && productSearch.trim() && (
                     <div role="listbox" style={{ position: 'absolute', zIndex: 20, top: 'calc(100% + 4px)', left: 0, width: '100%', maxHeight: 280, overflowY: 'auto', background: '#fff', border: '1px solid #cbd5e1', borderRadius: 7, boxShadow: '0 8px 18px rgba(15,23,42,.16)' }}>
                       {productSuggestions.length ? productSuggestions.map((product) => (
-                        <button key={product.id} type="button" role="option" aria-selected="false" onMouseDown={(e) => e.preventDefault()} onClick={() => { setProductSearch(product.product_code || product.sku || String(product.id)); setShowProductSuggestions(false); }} style={{ display: 'block', width: '100%', minHeight: 0, padding: '8px 10px', textAlign: 'left', border: 0, borderBottom: '1px solid #e2e8f0', borderRadius: 0, background: '#fff', color: '#0f172a' }}>
+                        <button key={product.id} type="button" role="option" aria-selected="false" onMouseDown={(e) => e.preventDefault()} onClick={() => {
+                          const selectedId = String(product.id);
+                          rememberListPosition(product.id);
+                          setProductSearch(selectedId);
+                          setDebouncedProductSearch(selectedId);
+                          setProductPage(1);
+                          setShowProductSuggestions(false);
+                          updateListUrl({ q: selectedId, page: 1 });
+                        }} style={{ display: 'block', width: '100%', minHeight: 0, padding: '8px 10px', textAlign: 'left', border: 0, borderBottom: '1px solid #e2e8f0', borderRadius: 0, background: '#fff', color: '#0f172a' }}>
                           <strong style={{ display: 'block', fontSize: 13 }}>{product.name}</strong>
                           <span style={{ fontSize: 11, color: '#64748b' }}>ID: {product.id}{product.product_code ? ` | ${product.product_code}` : ''}{product.sku ? ` | ${product.sku}` : ''}</span>
                         </button>
