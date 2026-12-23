@@ -78,7 +78,7 @@ export default function VendorDetailView() {
                     trade: selectedVendor.trade || '',
                     project_vendor_id: String(selectedVendor.id),
                     daily_rate: '',
-                    standard_shift_hours: 10,
+                    standard_shift_hours: 9,
                     is_active: true,
                   });
                   setLockedContractorId(String(selectedVendor.id));

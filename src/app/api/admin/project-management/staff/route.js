@@ -149,7 +149,7 @@ export async function POST(req) {
     const role = b.role ? String(b.role).trim() : 'Site Supervisor';
     const payType = ['monthly', 'per_day', 'fixed_fee'].includes(b.pay_type) ? b.pay_type : 'monthly';
     const salaryRate = Number(b.salary_rate || 0);
-    const standardShiftHours = Number(b.standard_shift_hours ?? b.standardShiftHours ?? 10);
+    const standardShiftHours = Number(b.standard_shift_hours ?? b.standardShiftHours ?? 9);
     const commissionRate = Number(b.commission_rate || 0);
     const commissionNotes = b.commission_notes ? String(b.commission_notes).trim() : null;
     const isActive = b.is_active !== undefined ? Boolean(b.is_active) : true;

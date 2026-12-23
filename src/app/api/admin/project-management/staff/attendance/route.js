@@ -146,7 +146,7 @@ export async function POST(req) {
         const actor = actorFromAdmin(auth.user || auth.agent);
 
         const shiftMultiplier = shiftType === 'double' ? 2 : 1;
-        const standardHours = Math.max(1, Number(staff.standard_shift_hours || 10));
+        const standardHours = Math.max(1, Number(staff.standard_shift_hours || 9));
         if (Boolean(inTime) !== Boolean(outTime)) {
           await c.query('ROLLBACK');
           return NextResponse.json({ success: false, error: 'Please enter both In Time and Out Time.' }, { status: 400 });

@@ -31,7 +31,7 @@ export async function PATCH(req, { params }) {
       const role = b.role !== undefined ? String(b.role).trim() : old.role;
       const payType = b.pay_type !== undefined ? (['monthly', 'per_day', 'fixed_fee'].includes(b.pay_type) ? b.pay_type : old.pay_type) : old.pay_type;
       const salaryRate = b.salary_rate !== undefined ? Number(b.salary_rate) : old.salary_rate;
-      const standardShiftHours = b.standard_shift_hours !== undefined ? Number(b.standard_shift_hours) : Number(old.standard_shift_hours || 10);
+      const standardShiftHours = b.standard_shift_hours !== undefined ? Number(b.standard_shift_hours) : Number(old.standard_shift_hours || 9);
       const commissionRate = b.commission_rate !== undefined ? Number(b.commission_rate) : old.commission_rate;
       const commissionNotes = b.commission_notes !== undefined ? (b.commission_notes ? String(b.commission_notes).trim() : null) : old.commission_notes;
       const isActive = b.is_active !== undefined ? Boolean(b.is_active) : old.is_active;

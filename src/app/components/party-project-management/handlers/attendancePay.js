@@ -124,7 +124,7 @@ const saveLabor = async (e) => {
         trade: laborForm.trade,
         project_vendor_id: laborForm.project_vendor_id ? Number(laborForm.project_vendor_id) : null,
         daily_rate: Number(laborForm.daily_rate || 0),
-        standard_shift_hours: Number(laborForm.standard_shift_hours || 10),
+        standard_shift_hours: Number(laborForm.standard_shift_hours || 9),
         is_active: laborForm.is_active !== undefined ? laborForm.is_active : true,
       };
 
@@ -145,7 +145,7 @@ const saveLabor = async (e) => {
       setEditingLaborId(null);
       setLockedContractorId(null);
       setModalError('');
-      setLaborForm({ name: '', phone: '', trade: '', project_vendor_id: '', daily_rate: '', standard_shift_hours: 10, is_active: true });
+      setLaborForm({ name: '', phone: '', trade: '', project_vendor_id: '', daily_rate: '', standard_shift_hours: 9, is_active: true });
       loadProjectLabors(project.id);
       h.refreshProjectData(project.id);
     } catch (err) {

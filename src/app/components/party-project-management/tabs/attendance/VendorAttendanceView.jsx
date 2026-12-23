@@ -9,13 +9,13 @@ export default function VendorAttendanceView() {
     projectVendors, attendanceRows, setAttendanceRows, projectVendorAttendanceHistory,
     setAttendanceDetailModal, openVendorDetail,
   } = usePm();
-  const timedFor = (row) => calculateTimedAttendance(row.in_time, row.out_time, 10, row.shift_type);
+  const timedFor = (row) => calculateTimedAttendance(row.in_time, row.out_time, 9, row.shift_type);
   const wageFor = (row) => {
     if ((row.in_time && !row.out_time) || (!row.in_time && row.out_time)) return 0;
     const timed = timedFor(row);
     if (!timed) return computeVendorWage(row.workers_count, row.rate_per_worker, row.status, row.shift_type, row.overtime_hours);
     if (row.status === 'absent') return 0;
-    return Math.round(Number(row.workers_count || 1) * (timed.regularHours + timed.overtimeHours) * Number(row.rate_per_worker || 0) / 10 * 100) / 100;
+    return Math.round(Number(row.workers_count || 1) * (timed.regularHours + timed.overtimeHours) * Number(row.rate_per_worker || 0) / 9 * 100) / 100;
   };
 
   return (
@@ -35,7 +35,7 @@ export default function VendorAttendanceView() {
                 <th style={{ minWidth: 110, whiteSpace: 'nowrap' }}>Hours</th>
                 <th style={{ minWidth: 90, whiteSpace: 'nowrap' }}>Workers Count</th>
                 <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Overtime (OT)</th>
-                <th style={{ minWidth: 110, whiteSpace: 'nowrap' }} title="Daily rate is prorated over a 10-hour standard shift">Rate / Worker (10h)</th>
+                <th style={{ minWidth: 110, whiteSpace: 'nowrap' }} title="Daily rate is prorated over a 9-hour standard shift">Rate / Worker (9h)</th>
                 <th style={{ minWidth: 110, whiteSpace: 'nowrap' }}>Wage Amount</th>
                 <th style={{ minWidth: 140, whiteSpace: 'nowrap' }}>Note</th>
               </tr>
@@ -173,7 +173,7 @@ export default function VendorAttendanceView() {
                     </div>
                     {Number(row.overtime_hours || 0) > 0 && (
                       <span style={{ fontSize: 10, color: '#0284c7', fontWeight: 600, display: 'block', marginTop: 2 }}>
-                        +{INR(Math.round(Number(row.workers_count || 1) * Number(row.overtime_hours) * (Number(row.rate_per_worker || 0) / 10)))}
+                        +{INR(Math.round(Number(row.workers_count || 1) * Number(row.overtime_hours) * (Number(row.rate_per_worker || 0) / 9)))}
                       </span>
                     )}
                   </td>

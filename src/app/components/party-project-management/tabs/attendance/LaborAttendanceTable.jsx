@@ -16,7 +16,7 @@ export default function LaborAttendanceTable() {
     const timed = timedFor(row);
     if (!timed) return computeLaborWage(row.daily_rate, row.status, row.shift_type || 'day', row.overtime_hours || 0, row.standard_shift_hours);
     if (row.status === 'absent') return 0;
-    return Math.round((timed.regularHours + timed.overtimeHours) * Number(row.daily_rate || 0) / Number(row.standard_shift_hours || 10) * 100) / 100;
+    return Math.round((timed.regularHours + timed.overtimeHours) * Number(row.daily_rate || 0) / Number(row.standard_shift_hours || 9) * 100) / 100;
   };
 
   return (
@@ -423,7 +423,7 @@ export default function LaborAttendanceTable() {
                             </div>
                             {Number(row.overtime_hours || 0) > 0 && (
                               <span style={{ fontSize: 10, color: '#0284c7', fontWeight: 600, display: 'block', marginTop: 2 }}>
-                                +{INR(Math.round(Number(row.overtime_hours) * (Number(row.daily_rate || 0) / Number(row.standard_shift_hours || 10))))}
+                                +{INR(Math.round(Number(row.overtime_hours) * (Number(row.daily_rate || 0) / Number(row.standard_shift_hours || 9))))}
                               </span>
                             )}
                           </td>

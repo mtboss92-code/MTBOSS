@@ -93,7 +93,7 @@ export default function AddLaborModal() {
               min="0"
               placeholder="e.g. 600"
             />
-            <Input label="Standard Shift Hours" name="standard_shift_hours" type="number" step="0.5" min="1" max="24" value={laborForm.standard_shift_hours ?? 10} set={setLaborForm} required />
+            <Input label="Standard Shift Hours" name="standard_shift_hours" type="number" step="0.5" min="1" max="24" value={laborForm.standard_shift_hours ?? 9} set={setLaborForm} required />
           </div>
 
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>

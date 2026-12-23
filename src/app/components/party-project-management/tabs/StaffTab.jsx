@@ -204,7 +204,7 @@ export default function StaffTab() {
                                 role: st.role,
                                 pay_type: st.pay_type,
                                 salary_rate: String(st.salary_rate || ''),
-                                standard_shift_hours: Number(st.standard_shift_hours || 10),
+                                standard_shift_hours: Number(st.standard_shift_hours || 9),
                                 commission_rate: String(st.commission_rate || ''),
                                 commission_notes: st.commission_notes || '',
                                 is_active: Boolean(st.is_active),

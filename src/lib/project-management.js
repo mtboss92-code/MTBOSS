@@ -332,7 +332,8 @@ export const ensureAttendanceShiftsAndOvertimeSchema = createInitializationGuard
     ALTER TABLE pm_labor_attendance ADD COLUMN IF NOT EXISTS overtime_hours NUMERIC(6,2) DEFAULT 0;
     ALTER TABLE pm_labor_attendance ADD COLUMN IF NOT EXISTS shift_type VARCHAR(20) NOT NULL DEFAULT 'day';
     ALTER TABLE pm_labor_attendance ADD COLUMN IF NOT EXISTS overtime_amount NUMERIC(14,2) NOT NULL DEFAULT 0;
-    ALTER TABLE pm_labor ADD COLUMN IF NOT EXISTS standard_shift_hours NUMERIC(4,2) NOT NULL DEFAULT 10;
+    ALTER TABLE pm_labor ADD COLUMN IF NOT EXISTS standard_shift_hours NUMERIC(4,2) NOT NULL DEFAULT 9;
+    ALTER TABLE pm_labor ALTER COLUMN standard_shift_hours SET DEFAULT 9;
     ALTER TABLE pm_labor_attendance ADD COLUMN IF NOT EXISTS in_time TIME;
     ALTER TABLE pm_labor_attendance ADD COLUMN IF NOT EXISTS out_time TIME;
     ALTER TABLE pm_labor_attendance ADD COLUMN IF NOT EXISTS worked_hours NUMERIC(6,2);
@@ -508,7 +509,7 @@ export const ensureProjectManagementSchema = createInitializationGuard(async () 
   // than one project/work order without mixing their labor teams.
   await pool.query(`ALTER TABLE pm_labor ADD COLUMN IF NOT EXISTS project_vendor_id BIGINT REFERENCES pm_project_vendors(id) ON DELETE SET NULL`);
   await pool.query(`ALTER TABLE pm_labor ADD COLUMN IF NOT EXISTS contractor_id BIGINT REFERENCES pm_project_vendors(id) ON DELETE SET NULL`);
-  await pool.query(`ALTER TABLE pm_labor ADD COLUMN IF NOT EXISTS standard_shift_hours NUMERIC(4,2) NOT NULL DEFAULT 10`);
+  await pool.query(`ALTER TABLE pm_labor ADD COLUMN IF NOT EXISTS standard_shift_hours NUMERIC(4,2) NOT NULL DEFAULT 9`);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS pm_labor_attendance (
       id BIGSERIAL PRIMARY KEY,
@@ -585,7 +586,7 @@ export const ensureProjectManagementSchema = createInitializationGuard(async () 
       role VARCHAR(100) NOT NULL DEFAULT 'Site Supervisor',
       pay_type VARCHAR(30) NOT NULL DEFAULT 'monthly' CHECK (pay_type IN ('monthly', 'per_day', 'fixed_fee')),
       salary_rate NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (salary_rate >= 0),
-      standard_shift_hours NUMERIC(4,2) NOT NULL DEFAULT 10,
+      standard_shift_hours NUMERIC(4,2) NOT NULL DEFAULT 9,
       commission_rate NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (commission_rate >= 0),
       commission_notes TEXT,
       is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -896,7 +897,8 @@ export const ensureStaffSchema = createInitializationGuard(async () => {
         ADD COLUMN IF NOT EXISTS in_time TIME,
         ADD COLUMN IF NOT EXISTS out_time TIME,
         ADD COLUMN IF NOT EXISTS worked_hours NUMERIC(6,2);
-      ALTER TABLE pm_project_staff ADD COLUMN IF NOT EXISTS standard_shift_hours NUMERIC(4,2) NOT NULL DEFAULT 10;
+      ALTER TABLE pm_project_staff ADD COLUMN IF NOT EXISTS standard_shift_hours NUMERIC(4,2) NOT NULL DEFAULT 9;
+      ALTER TABLE pm_project_staff ALTER COLUMN standard_shift_hours SET DEFAULT 9;
       ALTER TABLE pm_material_received
         ADD COLUMN IF NOT EXISTS vehicle_no    VARCHAR(100),
         ADD COLUMN IF NOT EXISTS driver_name   VARCHAR(150),
@@ -963,7 +965,8 @@ export const ensureStaffSchema = createInitializationGuard(async () => {
       ADD COLUMN IF NOT EXISTS in_time TIME,
       ADD COLUMN IF NOT EXISTS out_time TIME
   `);
-  await pool.query(`ALTER TABLE pm_project_staff ADD COLUMN IF NOT EXISTS standard_shift_hours NUMERIC(4,2) NOT NULL DEFAULT 10`);
+  await pool.query(`ALTER TABLE pm_project_staff ADD COLUMN IF NOT EXISTS standard_shift_hours NUMERIC(4,2) NOT NULL DEFAULT 9`);
+  await pool.query(`ALTER TABLE pm_project_staff ALTER COLUMN standard_shift_hours SET DEFAULT 9`);
   await pool.query(`ALTER TABLE pm_staff_attendance ADD COLUMN IF NOT EXISTS worked_hours NUMERIC(6,2)`);
 
   // 4. Salary / commission payments

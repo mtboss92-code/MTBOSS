@@ -20,7 +20,7 @@ export default function LaborTab() {
           <button
             onClick={() => {
               setLockedContractorId(null);
-              setLaborForm({ name: '', phone: '', trade: '', project_vendor_id: '', daily_rate: '', standard_shift_hours: 10, is_active: true });
+              setLaborForm({ name: '', phone: '', trade: '', project_vendor_id: '', daily_rate: '', standard_shift_hours: 9, is_active: true });
               setEditingLaborId(null);
               setModalError('');
               setAddLaborModal(true);
@@ -162,7 +162,7 @@ export default function LaborTab() {
                         trade: lab.trade || '',
                         project_vendor_id: lab.project_vendor_id ? String(lab.project_vendor_id) : '',
                         daily_rate: lab.daily_rate,
-                        standard_shift_hours: lab.standard_shift_hours || 10,
+                        standard_shift_hours: lab.standard_shift_hours || 9,
                         is_active: lab.is_active,
                       });
                       setEditingLaborId(lab.id);

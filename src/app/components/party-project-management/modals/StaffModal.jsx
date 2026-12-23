@@ -72,7 +72,7 @@ export default function StaffModal() {
               set={setStaffForm}
               required
             />
-            <Input label="Standard Shift Hours" name="standard_shift_hours" type="number" step="0.5" min="1" max="24" value={staffForm.standard_shift_hours ?? 10} set={setStaffForm} required />
+            <Input label="Standard Shift Hours" name="standard_shift_hours" type="number" step="0.5" min="1" max="24" value={staffForm.standard_shift_hours ?? 9} set={setStaffForm} required />
             <Input
               label="Commission Rate / Amount (₹)"
               name="commission_rate"

@@ -218,9 +218,9 @@ export async function PUT(req) {
           const start = ih * 60 + im;
           if (end <= start) end += 1440;
           workedHours = Math.max(0, (end - start) / 60 - Math.max(0, Number(e.break_hours || 0)));
-          const regularHours = Math.min(workedHours, 10 * (shiftType === 'double' ? 2 : 1));
+          const regularHours = Math.min(workedHours, 9 * (shiftType === 'double' ? 2 : 1));
           overtimeHours = Math.max(0, workedHours - regularHours);
-          const hourlyRate = snapshot / 10;
+          const hourlyRate = snapshot / 9;
           baseWage = status === 'absent' ? 0 : workers * regularHours * hourlyRate;
           overtimeAmount = status === 'absent' ? 0 : workers * overtimeHours * hourlyRate;
         } else if (status === 'present') {
@@ -231,7 +231,7 @@ export async function PUT(req) {
           baseWage = 0;
         }
 
-        if (!inTime && status !== 'absent' && overtime > 0) overtimeAmount = Math.round(workers * overtime * snapshot / 10 * 100) / 100;
+        if (!inTime && status !== 'absent' && overtime > 0) overtimeAmount = Math.round(workers * overtime * snapshot / 9 * 100) / 100;
 
         const wage = status !== 'absent' ? Math.round((baseWage + overtimeAmount) * 100) / 100 : 0;
         const old = (

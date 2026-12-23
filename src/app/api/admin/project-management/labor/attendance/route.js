@@ -95,7 +95,7 @@ export async function GET(req) {
               COALESCE(la.overtime_hours, 0) AS overtime_hours,
               COALESCE(la.shift_type, 'day') AS shift_type,
               la.in_time, la.out_time, la.worked_hours,
-              COALESCE(l.standard_shift_hours, 10) AS standard_shift_hours,
+              COALESCE(l.standard_shift_hours, 9) AS standard_shift_hours,
               la.note,
               la.created_by,
               la.created_at
@@ -200,7 +200,7 @@ export async function PUT(req) {
         let computedOvertime = overtime;
         let overtimeAmount = 0;
         let baseWage = 0;
-        const standardHours = Math.max(1, Number(laborRow?.standard_shift_hours || 10));
+        const standardHours = Math.max(1, Number(laborRow?.standard_shift_hours || 9));
         if (inTime && outTime) {
           const [ih, im] = inTime.split(':').map(Number);
           const [oh, om] = outTime.split(':').map(Number);

@@ -10,12 +10,12 @@ export default function AttendanceDetailEditForm() {
   } = usePm();
   const updateTime = (key, value) => {
     const next = { ...attendanceDetailModal, [key]: value };
-    const timed = calculateTimedAttendance(next.in_time, next.out_time, next.standard_shift_hours || 10, next.shift_type || 'day');
+    const timed = calculateTimedAttendance(next.in_time, next.out_time, next.standard_shift_hours || 9, next.shift_type || 'day');
     if (timed) {
       next.overtime_hours = timed.overtimeHours;
       const rate = next.type === 'labor' ? Number(next.daily_rate || 0) : Number(next.rate_per_worker || 0);
       const workers = next.type === 'labor' ? 1 : Number(next.workers_count || 1);
-      next.wage_amount = next.status === 'absent' ? 0 : Math.round(workers * (timed.regularHours + timed.overtimeHours) * rate / 10 * 100) / 100;
+      next.wage_amount = next.status === 'absent' ? 0 : Math.round(workers * (timed.regularHours + timed.overtimeHours) * rate / 9 * 100) / 100;
     }
     setAttendanceDetailModal(next);
   };
@@ -45,7 +45,7 @@ export default function AttendanceDetailEditForm() {
                         st,
                         attendanceDetailModal.shift_type || 'day',
                         attendanceDetailModal.overtime_hours || 0,
-                        attendanceDetailModal.standard_shift_hours || 10
+                        attendanceDetailModal.standard_shift_hours || 9
                       );
                     } else {
                       newWage = computeVendorWage(
@@ -90,7 +90,7 @@ export default function AttendanceDetailEditForm() {
               </label>
             ))}
             <div style={{ fontSize: 12, color: '#475569' }}>Worked hours
-              <b style={{ display: 'block', marginTop: 9 }}>{(() => { const x = calculateTimedAttendance(attendanceDetailModal.in_time, attendanceDetailModal.out_time, attendanceDetailModal.standard_shift_hours || 10, attendanceDetailModal.shift_type || 'day'); return x ? `${x.workedHours}h${x.overtimeHours ? ` · ${x.overtimeHours}h OT` : ''}` : 'Enter both times'; })()}</b>
+              <b style={{ display: 'block', marginTop: 9 }}>{(() => { const x = calculateTimedAttendance(attendanceDetailModal.in_time, attendanceDetailModal.out_time, attendanceDetailModal.standard_shift_hours || 9, attendanceDetailModal.shift_type || 'day'); return x ? `${x.workedHours}h${x.overtimeHours ? ` · ${x.overtimeHours}h OT` : ''}` : 'Enter both times'; })()}</b>
             </div>
           </div>
         )}
@@ -113,7 +113,7 @@ export default function AttendanceDetailEditForm() {
                     attendanceDetailModal.status,
                     nextShift,
                     attendanceDetailModal.overtime_hours || 0,
-                    attendanceDetailModal.standard_shift_hours || 10
+                    attendanceDetailModal.standard_shift_hours || 9
                   );
                 } else {
                   newWage = computeVendorWage(
@@ -165,7 +165,7 @@ export default function AttendanceDetailEditForm() {
                     attendanceDetailModal.status,
                     attendanceDetailModal.shift_type || 'day',
                     otVal,
-                    attendanceDetailModal.standard_shift_hours || 10
+                    attendanceDetailModal.standard_shift_hours || 9
                   );
                 } else {
                   newWage = computeVendorWage(

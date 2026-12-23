@@ -105,7 +105,7 @@ export async function POST(req) {
     const trade = b.trade ? String(b.trade).trim() : null;
     const rawRate = b.daily_rate ?? b.dailyRate ?? 0;
     const dailyRate = Number(rawRate);
-    const standardShiftHours = Number(b.standard_shift_hours ?? b.standardShiftHours ?? 10);
+    const standardShiftHours = Number(b.standard_shift_hours ?? b.standardShiftHours ?? 9);
 
     if (!Number.isInteger(projectId) || projectId <= 0) {
       return NextResponse.json({ success: false, error: 'Valid project_id is required' }, { status: 400 });
