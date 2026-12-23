@@ -446,14 +446,22 @@ export async function GET(req) {
     let searchOrderSql = '';
 
     if (q) {
+      params.push(`%${q}%`);
+      const patternIdx = params.length;
       params.push(q);
       const qIdx = params.length;
-      const searchableFields = `CONCAT_WS(' ', CAST(id AS TEXT), 'MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0'), name, category, brand, product_code, sku, barcode, mpn)`;
-      const tokens = [...new Set(q.toLowerCase().split(/\s+/).filter(Boolean))];
-      tokens.forEach((token) => {
-        params.push(`%${token}%`);
-        where.push(`LOWER(${searchableFields}) LIKE $${params.length}`);
-      });
+      where.push(`(
+        CAST(id AS TEXT) ILIKE $${patternIdx} OR
+        ('MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0')) ILIKE $${patternIdx} OR
+        COALESCE(name, '') ILIKE $${patternIdx} OR
+        COALESCE(category, '') ILIKE $${patternIdx} OR
+        COALESCE(brand, '') ILIKE $${patternIdx} OR
+        COALESCE(product_code, '') ILIKE $${patternIdx} OR
+        COALESCE(sku, '') ILIKE $${patternIdx} OR
+        COALESCE(barcode, '') ILIKE $${patternIdx} OR
+        COALESCE(mpn, '') ILIKE $${patternIdx} OR
+        LOWER(TRIM(COALESCE(name, ''))) = LOWER(TRIM($${qIdx}))
+      )`);
       const exactCodeSql = `LOWER(TRIM(CAST(id AS TEXT))) = LOWER(TRIM($${qIdx}))
         OR LOWER(TRIM('MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0'))) = LOWER(TRIM($${qIdx}))
         OR LOWER(TRIM(COALESCE(product_code, ''))) = LOWER(TRIM($${qIdx}))
