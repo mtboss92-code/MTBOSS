@@ -446,21 +446,14 @@ export async function GET(req) {
     let searchOrderSql = '';
 
     if (q) {
-      params.push(`%${q}%`);
-      const patternIdx = params.length;
       params.push(q);
       const qIdx = params.length;
-      where.push(`(
-        CAST(id AS TEXT) ILIKE $${patternIdx} OR
-        ('MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0')) ILIKE $${patternIdx} OR
-        COALESCE(name, '') ILIKE $${patternIdx} OR
-        COALESCE(category, '') ILIKE $${patternIdx} OR
-        COALESCE(brand, '') ILIKE $${patternIdx} OR
-        COALESCE(product_code, '') ILIKE $${patternIdx} OR
-        COALESCE(sku, '') ILIKE $${patternIdx} OR
-        COALESCE(barcode, '') ILIKE $${patternIdx} OR
-        COALESCE(mpn, '') ILIKE $${patternIdx} OR
-        LOWER(TRIM(COALESCE(name, ''))) = LOWER(TRIM($${qIdx}))
+      const searchableFields = `LOWER(CONCAT_WS(' ', CAST(id AS TEXT), 'MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0'), name, category, brand, product_code, sku, barcode, mpn, keywords))`;
+      where.push(`NOT EXISTS (
+        SELECT 1
+        FROM regexp_split_to_table(LOWER($${qIdx}), '[[:space:]]+') AS token
+        WHERE token <> ''
+          AND ${searchableFields} NOT LIKE '%' || token || '%'
       )`);
       const exactCodeSql = `LOWER(TRIM(CAST(id AS TEXT))) = LOWER(TRIM($${qIdx}))
         OR LOWER(TRIM('MTB-PROD-' || LPAD(CAST(id AS TEXT), 6, '0'))) = LOWER(TRIM($${qIdx}))
