@@ -1,5 +1,6 @@
 import { sendMail } from '@/lib/email';
-import { generateOrderInvoicePdf, getAdminOrderById } from '@/lib/orders-history';
+import { getAdminOrderById } from '@/lib/orders-history';
+import { buildMaterialOrderTaxInvoiceDocx } from '@/lib/mtboss-tax-invoice-docx.mjs';
 
 const companyName = process.env.COMPANY_NAME || 'MTBOSS Construction';
 const companyPhone = process.env.COMPANY_PHONE || process.env.NEXT_PUBLIC_COMPANY_PHONE || '+91 9458410866';
@@ -180,11 +181,11 @@ export async function deliverMaterialOrderReceipt({
         ? await getAdminOrderById(orderReference, { type: 'shop_order' })
         : null;
       if (order) {
-        const pdf = await generateOrderInvoicePdf(order);
+        const invoice = buildMaterialOrderTaxInvoiceDocx(order, { paymentMethod });
         invoiceAttachment = {
-          filename: `MTBOSS_Tax_Invoice_${String(order.order_id || orderReference).replace(/[^\w.-]+/g, '_')}.pdf`,
-          content: pdf,
-          contentType: 'application/pdf',
+          filename: invoice.filename,
+          content: invoice.buffer,
+          contentType: invoice.contentType,
         };
       } else {
         console.warn('[material-order-invoice] Order not found for invoice attachment:', orderReference);
@@ -204,7 +205,7 @@ export async function deliverMaterialOrderReceipt({
           </div>
           <table style="width:100%;border-collapse:collapse">${rows.map(([key, value]) => `<tr><td style="padding:9px 0;color:#6b7280;font-size:13px;width:38%">${escapeHtml(key)}</td><td style="padding:9px 0;font-size:13px;font-weight:600">${escapeHtml(value)}</td></tr>`).join('')}</table>
           <div style="margin-top:24px;padding:16px;background:#f0fdf4;border-left:4px solid #16a34a;border-radius:6px;font-size:13px;line-height:1.6;color:#166534">
-            Your material order has been recorded. ${invoiceAttachment ? 'Your MTBOSS tax invoice is attached as a PDF.' : 'Verified suppliers will connect with you shortly for delivery scheduling.'}
+            Your material order has been recorded. ${invoiceAttachment ? 'Your filled MTBOSS tax invoice template is attached as a Word document.' : 'Verified suppliers will connect with you shortly for delivery scheduling.'}
           </div>
         </div>
         <div style="padding:18px 30px;background:#f9fafb;color:#6b7280;font-size:12px">${escapeHtml(companyName)}${companyPhone ? ` · ${escapeHtml(companyPhone)}` : ''}</div>
@@ -214,7 +215,7 @@ export async function deliverMaterialOrderReceipt({
       to: email,
       subject: `Material Order Tax Invoice ${orderReference} - ${companyName}`,
       html,
-      text: `${companyName}\nMaterial Order ${orderReference}\nCategory: ${category}\nQuantity: ${quantity} ${unit}\nPayment: ${paymentMethod}`,
+      text: `${companyName}\nMaterial Order ${orderReference}\nCategory: ${category}\nQuantity: ${quantity} ${unit}\nPayment: ${paymentMethod}${invoiceAttachment ? '\nThe filled MTBOSS tax invoice template is attached.' : ''}`,
       attachments: invoiceAttachment ? [invoiceAttachment] : undefined,
     }));
   }

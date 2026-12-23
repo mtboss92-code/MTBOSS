@@ -157,3 +157,62 @@ export function buildTaxInvoiceDocx(row) {
         grandTotal: prepared.grandTotal,
     };
 }
+
+export function buildMaterialOrderTaxInvoiceDocx(order, { paymentMethod } = {}) {
+    const unitPrice = Number(order?.indicative_unit_price ?? order?.unit_price ?? 0);
+    const gstPercent = Math.max(0, Number(order?.gst_percent) || 0);
+    const quantityText = String(order?.quantity_text || '1').trim();
+    const quantity = Math.max(0, Number.parseFloat(quantityText) || 1);
+    const taxInclusive = order?.is_tax_inclusive === true;
+    const rate = taxInclusive && gstPercent > 0 ? unitPrice / (1 + gstPercent / 100) : unitPrice;
+    const discount = Math.max(0, Number(order?.coupon_discount) || 0);
+    const deliveryAddress = order?.delivery_address || '';
+    const city = order?.delivery_city || '';
+    const contact = [order?.customer_phone, order?.customer_email && order.customer_email !== 'N/A' ? order.customer_email : '']
+        .filter(Boolean).join(' / ');
+    const extraCharges = Number(order?.shipping_cost) || 0;
+    const walletUsed = Number(order?.wallet_used) || 0;
+    const terms = [
+        `Order status: ${String(order?.status || 'open').replace(/_/g, ' ')}.`,
+        discount > 0 ? `Coupon discount applied: Rs. ${discount.toFixed(2)}.` : '',
+        extraCharges > 0 ? `Delivery charge: Rs. ${extraCharges.toFixed(2)}.` : '',
+        walletUsed > 0 ? `Wallet amount used: Rs. ${walletUsed.toFixed(2)}.` : '',
+        'Materials are subject to the supplier return policy. Disputes are subject to Moradabad jurisdiction.',
+    ].filter(Boolean).join(' ');
+    const invoiceDetails = {
+        invoice_number: `MTBOSS-${order?.order_id || order?.id || 'Invoice'}`,
+        invoice_date: order?.created_at,
+        order_id: order?.order_id || order?.id,
+        place_of_supply: city,
+        reverse_charge: 'No',
+        dispatch_date: order?.delivery_date,
+        due_date: 'N.A.',
+        billing_name: order?.customer_name || 'Customer',
+        billing_address: deliveryAddress,
+        billing_state: city,
+        billing_gstin: 'N.A.',
+        billing_contact: contact,
+        shipping_name: order?.customer_name || 'Customer',
+        shipping_address: deliveryAddress,
+        shipping_state: city,
+        shipping_contact: order?.customer_phone || '',
+        item_description: order?.product_name || order?.material_type || order?.category_name || 'Material',
+        hsn: order?.hsn_code || 'N.A.',
+        qty: String(quantity),
+        unit: order?.order_unit || 'unit',
+        rate: rate.toFixed(2),
+        discount: discount.toFixed(2),
+        gst_percent: String(gstPercent),
+        taxable_amount: Math.max(0, (rate * quantity) - discount).toFixed(2),
+        grand_total: Number(order?.grand_total ?? order?.amount ?? 0).toFixed(2),
+        amount_in_words: '',
+        terms,
+        legal_name: process.env.COMPANY_NAME || 'MTBOSS CONSTRUCTION PRIVATE LIMITED',
+    };
+    return buildTaxInvoiceDocx({
+        invoice_details: invoiceDetails,
+        party_name: invoiceDetails.billing_name,
+        payment_date: order?.created_at,
+        mode: paymentMethod || order?.payment_mode || 'Pay on Delivery / Standard',
+    });
+}

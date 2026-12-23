@@ -364,6 +364,8 @@ export async function getAdminOrderById(orderId, { type } = {}) {
       COALESCE(me.quantity_text, '1 ' || COALESCE(me.order_unit, 'unit')) AS quantity_text,
       me.order_unit,
       me.indicative_unit_price,
+      COALESCE(NULLIF(to_jsonb(sm) ->> 'gst_percent', '')::NUMERIC, 0::NUMERIC) AS gst_percent,
+      COALESCE(NULLIF(to_jsonb(sm) ->> 'is_tax_inclusive', '')::BOOLEAN, FALSE) AS is_tax_inclusive,
       me.product_total,
       me.shipping_cost,
       me.shipping_breakdown,
