@@ -6,6 +6,7 @@ import { createSeoPageDocxTemplate, createSeoPageSampleTxt } from '../src/lib/se
 import { DEFAULT_SEO_PERMISSIONS, SEO_PERMISSIONS } from '../src/lib/seo-policy.js';
 import { discoverHardcodedSeoPages } from '../database/backfill-hardcoded-seo-pages.mjs';
 import { inferEnquiryMaterial } from '../src/lib/material-enquiry-options.js';
+import { deriveContactDetails } from '../src/lib/seo-contact-details.js';
 
 test('hardcoded SEO routes are discoverable for production backfill', async () => {
   const pages = await discoverHardcodedSeoPages();
@@ -13,6 +14,17 @@ test('hardcoded SEO routes are discoverable for production backfill', async () =
   assert.equal(new Set(pages.map((page) => page.slug)).size, pages.length);
   assert.ok(pages.every((page) => page.external_id.startsWith('hardcoded:/') && page.external_id.toLowerCase().endsWith(`/${page.slug}`)));
   assert.ok(pages.every((page) => page.title && page.canonical_url));
+});
+
+test('cleared SEO contact details stay blank instead of returning default MTBOSS values', () => {
+  const contact = deriveContactDetails({ title: 'Construction Franchise in Kanpur', contactDetails: {
+    heading: '', introduction: '', phone: '', whatsappUrl: '', email: '', websiteUrl: '',
+    primaryLinkTitle: '', primaryLinkUrl: '', secondaryLinkTitle: '', secondaryLinkUrl: '',
+    calculatorUrl: '', galleryUrl: '', officeAddress: '', freeQuoteText: '', closingParagraph: '',
+  } });
+  for (const field of ['heading', 'introduction', 'phone', 'whatsappUrl', 'email', 'websiteUrl', 'calculatorUrl', 'galleryUrl', 'officeAddress', 'freeQuoteText', 'closingParagraph']) {
+    assert.equal(contact[field], '', `${field} should remain blank after clearing it in the SEO editor`);
+  }
 });
 
 test('SEO page permissions are dotted and defaults include staff publishing', () => {

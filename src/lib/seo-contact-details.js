@@ -63,19 +63,20 @@ export function deriveContactDetails({ primaryKeyword = '', title = '', h1 = '',
     };
     const existing = contactDetails && typeof contactDetails === 'object' ? contactDetails : {};
     return {
-        ...DEFAULT_CONTACT_DETAILS,
         ...existing,
-        heading: usable(existing.heading) || `Contact MTBOSS: ${phrase}`,
-        introduction: usable(existing.introduction) || templates[service.kind],
-        freeQuoteText: usable(existing.freeQuoteText) || quote[service.kind],
-        closingParagraph: usable(existing.closingParagraph) || closing[service.kind],
-        phone: usable(existing.phone) || DEFAULT_CONTACT_DETAILS.phone,
-        whatsappUrl: usable(existing.whatsappUrl) || DEFAULT_CONTACT_DETAILS.whatsappUrl,
-        email: usable(existing.email) || DEFAULT_CONTACT_DETAILS.email,
-        websiteUrl: usable(existing.websiteUrl) || DEFAULT_CONTACT_DETAILS.websiteUrl,
-        calculatorUrl: usable(existing.calculatorUrl) || DEFAULT_CONTACT_DETAILS.calculatorUrl,
-        galleryUrl: usable(existing.galleryUrl) || DEFAULT_CONTACT_DETAILS.galleryUrl,
-        officeAddress: usable(existing.officeAddress) || DEFAULT_CONTACT_DETAILS.officeAddress,
+        // Preserve intentional blanks. Applying defaults here made cleared
+        // editor fields reappear on the public SEO page after save/reload.
+        heading: usable(existing.heading),
+        introduction: usable(existing.introduction),
+        freeQuoteText: usable(existing.freeQuoteText),
+        closingParagraph: usable(existing.closingParagraph),
+        phone: usable(existing.phone),
+        whatsappUrl: usable(existing.whatsappUrl),
+        email: usable(existing.email),
+        websiteUrl: usable(existing.websiteUrl),
+        calculatorUrl: usable(existing.calculatorUrl),
+        galleryUrl: usable(existing.galleryUrl),
+        officeAddress: usable(existing.officeAddress),
         serviceKind: service.kind,
         city,
     };
