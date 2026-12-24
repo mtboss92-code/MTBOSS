@@ -2,7 +2,7 @@ const PLACEHOLDER = /^\s*\[(?:enter|add|value|optional|required)[^\]]*\]\s*$/i;
 
 export const DEFAULT_CONTACT_DETAILS = Object.freeze({
     heading: '', introduction: '', phone: '+91 94584 10866', whatsappUrl: 'https://wa.me/919458410866',
-    email: 'mtboss2016@gmail.com', websiteUrl: 'https://www.mtboss.in/', primaryLinkTitle: '', primaryLinkUrl: '',
+    email: 'inquiry@mtboss.in', websiteUrl: 'https://www.mtboss.in/', primaryLinkTitle: '', primaryLinkUrl: '',
     secondaryLinkTitle: '', secondaryLinkUrl: '', calculatorUrl: 'https://www.mtboss.in/calculator',
     galleryUrl: 'https://www.mtboss.in/FeaturedProjects/ProjectGallery',
     officeAddress: "Harthala, Kanth Road, Behind KR Collection, near Domino's, Moradabad, Uttar Pradesh, India",

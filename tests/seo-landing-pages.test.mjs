@@ -27,6 +27,10 @@ test('cleared SEO contact details stay blank instead of returning default MTBOSS
   }
 });
 
+test('new SEO page contact template uses the MTBOSS enquiry email', () => {
+  assert.equal(emptySeoPage().contactDetails.email, 'inquiry@mtboss.in');
+});
+
 test('SEO page permissions are dotted and defaults include staff publishing', () => {
   for (const permission of SEO_PERMISSIONS) {
     assert.ok(permission === 'seo_staff.manage' || permission.startsWith('seo.'));
