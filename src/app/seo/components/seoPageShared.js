@@ -42,7 +42,7 @@ export function emptyPage() {
     canonicalUrl: '', ogTitle: '', ogDescription: '', ogImageUrl: DEFAULT_SEO_IMAGE, twitterTitle: '', twitterDescription: '', twitterImageUrl: DEFAULT_SEO_IMAGE,
     robotsIndex: true, robotsFollow: true, sitemapInclude: true, sitemapPriority: 0.7, changeFrequency: 'monthly',
     featuredImageUrl: DEFAULT_SEO_IMAGE, featuredImageAlt: '',
-    hero: emptyHero(), contentSections: [emptySection()], contactDetails: { ...DEFAULT_CONTACT_DETAILS }, faqs: [], relatedServiceIds: [], relatedLinks: [], manualServices: [], schemaJson: null,
+    hero: { ...emptyHero(), formType: 'service' }, contentSections: [emptySection()], contactDetails: { ...DEFAULT_CONTACT_DETAILS }, faqs: [], relatedServiceIds: [], relatedLinks: [], manualServices: [], schemaJson: null,
     showQuickHomeServices: true, showConstructionServices: true, showFreePlanningTool: true, showFooter: true,
     showFinalCTA: true,
     enabledDefaultSections: { quickHomeServices: true, constructionServices: true, freePlanningTool: true, finalCTA: true, footer: true },
@@ -54,6 +54,7 @@ export function normalizePage(input) {
   const base = emptyPage();
   const src = input && typeof input === 'object' ? input : {};
   const page = { ...base, ...src, hero: { ...base.hero, ...(src.hero || {}) } };
+  page.hero.formType = ['service', 'franchise', 'materials'].includes(src.hero?.formType) ? src.hero.formType : null;
   page.contactDetails = deriveContactDetails({ primaryKeyword: page.focusKeyword, title: page.title, h1: page.hero.h1, slug: page.slug, contactDetails: { ...base.contactDetails, ...(src.contactDetails || {}) } });
   page.featuredImageUrl = page.featuredImageUrl || DEFAULT_SEO_IMAGE;
   page.ogImageUrl = page.ogImageUrl || DEFAULT_SEO_IMAGE;

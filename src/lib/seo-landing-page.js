@@ -58,6 +58,7 @@ export function emptySeoPage() {
         sitemapPriority: 0.7,
         changeFrequency: 'weekly',
         hero: {
+            formType: 'service',
             badge: '',
             h1: '',
             subtitle: '',
@@ -214,6 +215,7 @@ export function normalizeSeoPage(input = {}) {
         changeFrequency: CHANGE_FREQUENCIES.includes(String(src.changeFrequency || '').toLowerCase()) ? String(src.changeFrequency).toLowerCase() : 'weekly',
         hero: {
             ...base.hero,
+            formType: ['service', 'franchise', 'materials'].includes(hero.formType) ? hero.formType : null,
             badge: text(hero.badge, 120),
             h1: text(hero.h1, 300),
             subtitle: text(hero.subtitle, 400),

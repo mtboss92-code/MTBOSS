@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import LandingEnquiry from '@/app/components/home/LandingEnquiry';
+import MaterialsEnquiry from '@/app/components/home/MaterialsEnquiry';
 import QuickServices from '@/app/components/home/QuickServices';
 import Services from '@/app/components/home/Services';
 import CalculatorCTA from '@/app/components/home/CalculatorCTA';
@@ -125,7 +126,7 @@ export default function SeoLandingPageTemplate({ page, embedded = false }) {
       <aside className="sp-aside">
         <div id="enquiry" className="sp-appointment"><div className="sp-toc-card">
           <h2>Book an Appointment</h2>
-          <LandingEnquiry landingPage={`${p.title || p.pageTitle || 'SEO page'} | /${p.slug || 'seo-landing-page'}`} />
+          {hero.formType === 'materials' ? <MaterialsEnquiry landingPage={`${p.title || p.pageTitle || 'SEO page'} | /${p.slug || 'seo-landing-page'}`} materialContext={`${p.focusKeyword || ''} ${p.title || ''} ${hero.h1 || ''} ${p.slug || ''}`} /> : <LandingEnquiry key={hero.formType || 'legacy'} formType={hero.formType || undefined} landingPage={`${p.title || p.pageTitle || 'SEO page'} | /${p.slug || 'seo-landing-page'}`} />}
         </div></div>
         <div className="sp-toc"><div className="sp-toc-card">
         <h2>On this page</h2>

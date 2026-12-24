@@ -417,6 +417,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
 
         {tab === 1 && <>
           <div className="cms-section-heading"><h2>Hero Banner & Primary Call to Action</h2><p>Configure the first section visitors see at the top of the landing page.</p></div>
+          <label>Enquiry Form<select className="seo-select" value={page.hero.formType || ''} onChange={(e) => setHero('formType', e.target.value || null)}><option value="">Keep existing Service / Franchise forms</option><option value="service">Service Enquiry</option><option value="franchise">Franchise Enquiry</option><option value="materials">Materials Enquiry</option></select><span className="seo-muted">Only the selected form will appear on this SEO page.</span></label>
           <label>Hero Badge / Pill Text<input className="seo-input" value={page.hero.badge} onChange={(e) => setHero('badge', e.target.value)} /></label>
           <label>H1 Page Title<input className="seo-input" value={page.hero.h1} onChange={(e) => setHero('h1', e.target.value)} /></label>
           <label>Hero Subtitle<textarea className="seo-textarea" value={page.hero.subtitle} onChange={(e) => setHero('subtitle', e.target.value)} /></label>

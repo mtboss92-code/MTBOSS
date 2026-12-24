@@ -5,6 +5,7 @@ import { parsePastedSeoPageText, validateSeoPageDocumentUpload } from '../src/li
 import { createSeoPageDocxTemplate, createSeoPageSampleTxt } from '../src/lib/seo-page-template-documents.js';
 import { DEFAULT_SEO_PERMISSIONS, SEO_PERMISSIONS } from '../src/lib/seo-policy.js';
 import { discoverHardcodedSeoPages } from '../database/backfill-hardcoded-seo-pages.mjs';
+import { inferEnquiryMaterial } from '../src/lib/material-enquiry-options.js';
 
 test('hardcoded SEO routes are discoverable for production backfill', async () => {
   const pages = await discoverHardcodedSeoPages();
@@ -35,6 +36,30 @@ test('validateSeoPage requires title and sanitizes HTML', () => {
   assert.match(valid.data.contentSections[0].html, /Hello/);
   assert.doesNotMatch(valid.data.contentSections[0].html, /script/i);
   assert.equal(seoPagePath('waterproofing-in-moradabad'), '/waterproofing-in-moradabad');
+});
+
+test('SEO enquiry form selection survives validation and preserves legacy pages', () => {
+  for (const formType of ['service', 'franchise', 'materials']) {
+    const result = validateSeoPage({ title: 'Enquiry page', slug: 'enquiry-page', hero: { formType } });
+    assert.equal(result.errors.length, 0);
+    assert.equal(result.data.hero.formType, formType);
+    const restored = validateSeoPage(JSON.parse(JSON.stringify(result.data)));
+    assert.equal(restored.data.hero.formType, formType);
+  }
+  for (const formType of [undefined, null, '', 'invalid']) {
+    assert.equal(validateSeoPage({ title: 'Legacy page', slug: 'legacy-page', hero: { formType } }).data.hero.formType, null);
+  }
+  const legacy = validateSeoPage({ title: 'Legacy page', slug: 'legacy-page' }).data;
+  assert.equal(legacy.hero.formType, null);
+  assert.equal(validateSeoPage({ ...legacy, title: 'Updated title' }).data.hero.formType, null);
+});
+
+test('materials enquiry preselects only an unambiguous material', () => {
+  assert.equal(inferEnquiryMaterial('cement-supplier-in-meerut'), 'Cement');
+  assert.equal(inferEnquiryMaterial('TMT Steel supplier'), 'TMT Steel / Saria');
+  assert.equal(inferEnquiryMaterial('sand-and-cement'), '');
+  assert.equal(inferEnquiryMaterial('Building materials in Meerut'), '');
+  assert.equal(inferEnquiryMaterial('painting contractor'), '');
 });
 
 test('pasted SEO page text maps metadata, content and FAQs', () => {
