@@ -24,7 +24,7 @@ async function ensureTable() {
 export async function POST(req) {
   try {
     await ensureTable();
-    const { name, phone, email, city, service, preferredSlot, plotArea } = await req.json();
+    const { name, phone, email, city, service, preferredSlot, plotArea, message, landingPage, customerType } = await req.json();
 
     const cleanName = cleanText(name);
     const cleanEmail = cleanText(email).toLowerCase();
@@ -62,7 +62,7 @@ export async function POST(req) {
 
     // Send instant admin email notification to inquiry@mtboss.in
     await notifyAdminSubmission({
-      type: 'On-Arrival Consultation Modal Lead',
+      type: cleanService.toLowerCase().includes('building materials') ? 'SEO Landing Page Building Material Enquiry' : 'On-Arrival Consultation Modal Lead',
       name: cleanName,
       phone: cleanPhone,
       email: cleanEmail || '-',
@@ -72,6 +72,9 @@ export async function POST(req) {
         'City / Location': cleanCity,
         'Preferred Time Slot': cleanSlot,
         'Plot / Built-up Area': cleanArea,
+        ...(cleanText(message) ? { 'Additional Requirements': cleanText(message) } : {}),
+        ...(cleanText(customerType) ? { 'Customer Type': cleanText(customerType) } : {}),
+        ...(cleanText(landingPage) ? { 'Landing Page': cleanText(landingPage) } : {}),
       },
     }).catch((err) => console.error('Admin lead notification error:', err));
 

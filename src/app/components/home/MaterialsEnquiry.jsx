@@ -27,12 +27,23 @@ export default function MaterialsEnquiry({ landingPage = 'general', materialCont
     }
     setBusy(true);
     try {
-      const response = await fetch('https://formsubmit.co/ajax/inquiry@mtboss.in', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ ...data, enquiryType: 'materials', service: `Materials: ${data.material}`, landingPage, _subject: `Building Material Enquiry from ${data.name} (${landingPage})` }),
+      const response = await fetch('/api/consultation-lead', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: data.name,
+          phone: data.phone,
+          email: data.email,
+          city: data.deliveryLocation,
+          service: `Building Materials: ${data.material}`,
+          preferredSlot: 'SEO landing page material quote',
+          plotArea: data.quantity ? `${data.quantity} ${data.unit || ''}`.trim() : '-',
+          message: data.message,
+          landingPage,
+          customerType: data.customerType,
+        }),
       });
       const result = await response.json();
-      if (!response.ok || result.success === false || result.success === 'false') throw new Error('Submission failed');
+      if (!response.ok || result.success !== true) throw new Error(result.error || 'Submission failed');
       setSuccess(true); setData(initialData()); setSearch(''); setOpen(false);
     } catch {
       setError('Unable to submit your enquiry. Please try again.');
