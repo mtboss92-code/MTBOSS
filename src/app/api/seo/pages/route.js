@@ -22,7 +22,6 @@ export async function GET(req) {
       ...row,
       isOwner: ownsSeoPage(staff, row.created_by_staff),
       canManage: ownsSeoPage(staff, row.created_by_staff) || canViewAllSeoPages(staff),
-      canManage: ownsSeoPage(staff, row.created_by_staff) || canViewAllSeoPages(staff),
     }));
     return NextResponse.json({
       success: true,
@@ -35,6 +34,7 @@ export async function GET(req) {
       hardcodedSummary: result.hardcodedSummary,
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
+    if (error.status === 400) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     console.error('List SEO pages error:', error);
     const schemaMissing = ['42P01', '42703'].includes(error?.code);
     return NextResponse.json({

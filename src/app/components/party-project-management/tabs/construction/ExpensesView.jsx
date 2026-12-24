@@ -1,15 +1,26 @@
 'use client';
 
+import { useState } from 'react';
+import { usePmList } from '../../usePmList';
+import ListPagination from '../../../ListPagination';
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
 import { INR, expenseBlank, parseExpenseItem, isSameDayIST } from '../../shared';
 
 export default function ExpensesView() {
   const {
-    isAgent, setModalReadOnly, setModalError, expenseRows, expenseSummary, expenseCategoryFilter,
+    isAgent, setModalReadOnly, setModalError, expenseCategoryFilter,
     setExpenseCategoryFilter, expenseSearch, setExpenseSearch, setExpenseModal, setExpenseForm,
-    setEditingExpenseId, del,
+    setEditingExpenseId, del, project, commissionRefresh,
   } = usePm();
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [sort, setSort] = useState('expense_date');
+  const [order, setOrder] = useState('desc');
+  const { result, error, loading, reload } = usePmList('/api/admin/project-management/other-expenses', { projectId: project?.id, category: expenseCategoryFilter, search: expenseSearch, page, limit, sort, order }, commissionRefresh);
+  const expenseRows = result?.data || [];
+  const expenseSummary = result?.summary || {};
 
   return (
     <>
@@ -19,7 +30,7 @@ export default function ExpensesView() {
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
       <select
       value={expenseCategoryFilter}
-      onChange={(e) => setExpenseCategoryFilter(e.target.value)}
+      onChange={(e) => { setExpenseCategoryFilter(e.target.value); setPage(1); }}
       style={{ maxWidth: 180 }}
       >
       <option value="">All Categories</option>
@@ -35,7 +46,7 @@ export default function ExpensesView() {
       type="text"
       placeholder="Search item, note..."
       value={expenseSearch}
-      onChange={(e) => setExpenseSearch(e.target.value)}
+      onChange={(e) => { setExpenseSearch(e.target.value); setPage(1); }}
       style={{ maxWidth: 200 }}
       />
       <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
@@ -55,6 +66,11 @@ export default function ExpensesView() {
       </button>
       </div>
 
+      <select aria-label="Sort expenses" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}><option value="expense_date">Date</option><option value="amount">Amount</option><option value="category">Category</option></select>
+      <select aria-label="Sort direction" value={order} onChange={(e) => { setOrder(e.target.value); setPage(1); }}><option value="desc">Descending</option><option value="asc">Ascending</option></select>
+      <button type="button" onClick={() => { setExpenseSearch(''); setExpenseCategoryFilter(''); setPage(1); }}>Clear All Filters</button>
+      {error && <p role="alert">{error} <button type="button" onClick={reload}>Retry</button></p>}
+      {loading && <p role="status">Loading expenses...</p>}
       <table>
       <thead>
       <tr>
@@ -69,23 +85,6 @@ export default function ExpensesView() {
       </thead>
       <tbody>
       {expenseRows
-      .filter((r) => {
-        const parsed = parseExpenseItem(r);
-        const rowCat = parsed.category || r.category;
-        if (expenseCategoryFilter && rowCat !== expenseCategoryFilter) return false;
-        if (expenseSearch.trim()) {
-          const q = expenseSearch.trim().toLowerCase();
-          const cat = (rowCat || '').toLowerCase();
-          const creator = (r.created_by || '').toLowerCase();
-          return (
-            parsed.item_name.toLowerCase().includes(q) ||
-            parsed.note.toLowerCase().includes(q) ||
-            cat.includes(q) ||
-            creator.includes(q)
-          );
-        }
-        return true;
-      })
       .map((r) => {
         const parsed = parseExpenseItem(r);
         const rowCat = parsed.category || r.category;
@@ -164,23 +163,7 @@ export default function ExpensesView() {
           </tr>
         );
       })}
-      {expenseRows.filter((r) => {
-      const parsed = parseExpenseItem(r);
-      const rowCat = parsed.category || r.category;
-      if (expenseCategoryFilter && rowCat !== expenseCategoryFilter) return false;
-      if (expenseSearch.trim()) {
-        const q = expenseSearch.trim().toLowerCase();
-        const cat = (rowCat || '').toLowerCase();
-        const creator = (r.created_by || '').toLowerCase();
-        return (
-          parsed.item_name.toLowerCase().includes(q) ||
-          parsed.note.toLowerCase().includes(q) ||
-          cat.includes(q) ||
-          creator.includes(q)
-        );
-      }
-      return true;
-      }).length === 0 && (
+      {expenseRows.length === 0 && (
       <tr>
         <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
           {expenseRows.length === 0 ? 'No other expenses recorded for this project.' : 'No expenses match the filter.'}
@@ -189,6 +172,7 @@ export default function ExpensesView() {
       )}
       </tbody>
       </table>
+      <ListPagination pagination={result?.pagination || { page: 1, limit, total: 0 }} onPage={setPage} onLimit={(n) => { setLimit(n); setPage(1); }} loading={loading} />
       </div>
     </>
   );

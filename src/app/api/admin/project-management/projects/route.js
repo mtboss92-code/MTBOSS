@@ -1,8 +1,9 @@
+import { readListQuery, queryList, containsPattern, ListQueryError } from '@/lib/list-query';
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireRole, unauthorized } from '@/lib/auth';
 import { requirePmAccess } from '@/lib/project-management';
-import { ensureProjectManagementPhase5Schema, pageParams, actorFromAdmin, writePmAudit } from '@/lib/project-management';
+import { ensureProjectManagementPhase5Schema, actorFromAdmin, writePmAudit } from '@/lib/project-management';
 import { recomputeProjectBenchmark } from '@/lib/pm-benchmarks';
 
 function projectValues(body) {
@@ -51,56 +52,31 @@ export async function GET(req) {
   try {
     await ensureProjectManagementPhase5Schema();
     const { searchParams } = new URL(req.url);
-    const { page, pageSize, offset } = pageParams(searchParams);
-    const partyId = searchParams.get('partyId') || '';
-    const search = String(searchParams.get('search') || '').trim();
-    const status = String(searchParams.get('status') || 'all');
-
-    const result = await pool.query(
-      `WITH paged AS (
-         SELECT p.*, COUNT(*) OVER()::int total_count
-         FROM pm_projects p
-         ${admin.role === 'agent' ? "JOIN pm_project_agents pa ON pa.project_id = p.id AND pa.agent_id = $6" : ""}
-         WHERE ($1 = '' OR p.party_id = $1::bigint)
-           AND ($2 = '' OR p.name ILIKE '%'||$2||'%' OR COALESCE(p.site_address,'') ILIKE '%'||$2||'%')
-           AND ($3 = 'all' OR p.status = $3)
-         ORDER BY p.created_at DESC
-         LIMIT $4 OFFSET $5
-       ),
-       totals AS (
-         SELECT project_id, SUM(amount) received
-         FROM pm_party_payments
-         WHERE NOT is_deleted AND project_id IN (SELECT id FROM paged)
-         GROUP BY project_id
-       )
-       SELECT p.*, pa.name party_name, COALESCE(t.received, 0) received, p.contract_value - COALESCE(t.received, 0) pending
-       FROM paged p
-       JOIN pm_parties pa ON pa.id = p.party_id
-       LEFT JOIN totals t ON t.project_id = p.id
-       ORDER BY p.created_at DESC`,
-      admin.role === 'agent' 
-        ? [partyId, search, status, pageSize, offset, admin.id] 
-        : [partyId, search, status, pageSize, offset]
-    );
-
+    const query = readListQuery(searchParams, { sorts: { created_at: 'p.created_at', name: 'p.name', start_date: 'p.start_date', status: 'p.status' }, defaultLimit: 25 });
+    const partyId = searchParams.get('partyId');
+    const status = searchParams.get('status') || 'all';
+    if (partyId && !/^[1-9]\d*$/.test(partyId)) throw new ListQueryError('Invalid party');
+    if (!['all', 'running', 'completed', 'on_hold'].includes(status)) throw new ListQueryError('Invalid status');
+    const isAgent = admin.role === 'agent';
+    const scopeParams = isAgent ? [admin.id] : [];
+    const scope = isAgent ? 'EXISTS (SELECT 1 FROM pm_project_agents pa WHERE pa.project_id = p.id AND pa.agent_id = $1)' : 'TRUE';
+    const values = [];
+    const filters = [];
+    const bind = (value) => { values.push(value); return `$${scopeParams.length + values.length}`; };
+    if (partyId) filters.push(`p.party_id = ${bind(partyId)}::bigint`);
+    if (status !== 'all') filters.push(`p.status = ${bind(status)}`);
+    if (query.search) { const token = bind(containsPattern(query.search)); filters.push(`(p.name ILIKE ${token} OR p.site_address ILIKE ${token})`); }
+    const result = await queryList(pool, { from: 'pm_projects p JOIN pm_parties pt ON pt.id = p.party_id', select: 'p.*, pt.name AS party_name',
+      scope, scopeParams, filters, filterParams: values, query, tieBreaker: 'p.id' });
     const hasPayments = admin.role === 'admin' || admin.role === 'site_supervisor' || (admin.specializations || []).includes('payments');
-    const rows = hasPayments
-      ? result.rows
-      : result.rows.map((p) => ({
-          ...p,
-          contract_value: null,
-          received: null,
-          pending: null,
-        }));
-
-    const total = Number(result.rows[0]?.total_count || 0);
-    return NextResponse.json({
-      success: true,
-      data: rows,
-      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
-    });
+    const totals = hasPayments && result.data.length ? (await pool.query('SELECT project_id, SUM(amount) AS received FROM pm_party_payments WHERE NOT is_deleted AND project_id = ANY($1::bigint[]) GROUP BY project_id', [result.data.map((p) => p.id)])).rows : [];
+    const byProject = new Map(totals.map((row) => [String(row.project_id), Number(row.received)]));
+    result.data = result.data.map((p) => ({ ...p, contract_value: hasPayments ? p.contract_value : null,
+      received: hasPayments ? (byProject.get(String(p.id)) || 0) : null,
+      pending: hasPayments ? Number(p.contract_value) - (byProject.get(String(p.id)) || 0) : null }));
+    return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
-    return NextResponse.json({ success: false, error: error.message || 'Could not load projects' }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.status === 400 ? error.message : 'Could not load projects' }, { status: error.status === 400 ? 400 : 500 });
   }
 }
 

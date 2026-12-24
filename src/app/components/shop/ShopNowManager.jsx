@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, Suspense } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
@@ -210,7 +210,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
   const router = useRouter();
   const searchParams = useSearchParams();
   const listQuery = searchParams.toString();
-  const listParams = new URLSearchParams(listQuery);
+  const listParams = useMemo(() => new URLSearchParams(listQuery), [listQuery]);
   const isVendor = ownerRole === 'vendor';
   const isSupplier = ownerRole === 'supplier';
   const isSeller = isVendor || isSupplier;
@@ -327,6 +327,9 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
   const [tierFilter, setTierFilter] = useState(() => searchParams.get('tier') || 'any');
   const [approvalFilter, setApprovalFilter] = useState(() => searchParams.get('approval_status') || 'all');
   const [productPage, setProductPage] = useState(() => Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10) || 1));
+  const productLimit = [10, 20, 50, 100].includes(Number(listParams.get('limit'))) ? Number(listParams.get('limit')) : 20;
+  const productSort = ['created_at', 'name', 'price', 'quantity', 'category'].includes(listParams.get('sort')) ? listParams.get('sort') : 'created_at';
+  const productOrder = listParams.get('order') === 'asc' ? 'asc' : 'desc';
   const [productPagination, setProductPagination] = useState({ page: 1, limit: 25, total: 0, pages: 1 });
   const [productSearch, setProductSearch] = useState(() => searchParams.get('q') || '');
   const [debouncedProductSearch, setDebouncedProductSearch] = useState(() => searchParams.get('q') || '');
@@ -360,18 +363,8 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
     return 'approved';
   };
 
-  const visibleProducts = products.filter((p) => {
-    if (isSeller && approvalFilter !== 'all') {
-      const status = getApprovalStatus(p);
-      if (approvalFilter === 'approved') return status === 'approved';
-      if (approvalFilter === 'pending') return status === 'pending';
-      if (approvalFilter === 'rejected') return status === 'rejected';
-      if (approvalFilter === 'assigned_admin') return p.is_admin_assigned === true;
-      if (approvalFilter === 'hidden') return p.is_available === false;
-      if (approvalFilter === 'live') return p.is_available === true;
-    }
-    return true;
-  });
+  const visibleProducts = products;
+  const listRequestRef = useRef(null);
 
   const updateListUrl = useCallback((changes, { replace = false } = {}) => {
     const params = new URLSearchParams(listQuery);
@@ -466,9 +459,9 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
     const t = setTimeout(() => {
       const value = productSearch.trim();
       if (value !== (listParams.get('q') || '')) updateListUrl({ q: value, page: 1 });
-    }, 300);
+    }, 350);
     return () => clearTimeout(t);
-  }, [productSearch, listQuery, updateListUrl]);
+  }, [productSearch, listParams, updateListUrl]);
 
   // Search the full catalogue for suggestions, not only the products on the
   // visible page. This makes product IDs and codes discoverable immediately.
@@ -479,17 +472,18 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       return undefined;
     }
     let cancelled = false;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const params = new URLSearchParams({ q: query, limit: '8', fields: 'list', sort: 'name', order: 'asc' });
-        const response = await fetch(`${productEndpoint}?${params}`, { headers: shopHeaders(ownerRole) });
+        const response = await fetch(`${productEndpoint}?${params}`, { headers: shopHeaders(ownerRole), signal: controller.signal });
         const data = await readApiJson(response);
         if (!cancelled && response.ok) setProductSuggestions(data.data || []);
       } catch {
         if (!cancelled) setProductSuggestions([]);
       }
-    }, 180);
-    return () => { cancelled = true; clearTimeout(timer); };
+    }, 350);
+    return () => { cancelled = true; controller.abort(); clearTimeout(timer); };
   }, [isSeller, ownerRole, productEndpoint, productSearch]);
 
   // The URL is the list's source of truth, so refreshes and browser history
@@ -504,7 +498,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
     setApprovalFilter(nextApproval);
     setProductSearch(nextSearch);
     setDebouncedProductSearch(nextSearch);
-  }, [listQuery]);
+  }, [listParams]);
 
   useEffect(() => () => {
     if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
@@ -529,25 +523,27 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
   }, [isSeller, ownerRole, loadStats]);
 
   const load = useCallback(async () => {
+    listRequestRef.current?.abort();
+    const request = new AbortController();
+    listRequestRef.current = request;
     setLoading(true);
     try {
-      const productUrl = isSeller
-        ? productEndpoint
-        : (() => {
+      const productUrl = (() => {
             const params = new URLSearchParams({
               page: String(productPage),
-              limit: '100',
+              limit: String(productLimit),
               fields: 'list',
-              sort: 'created_at',
-              order: 'desc',
+              sort: productSort,
+              order: productOrder,
             });
             if (debouncedProductSearch) params.set('q', debouncedProductSearch);
             if (tierFilter !== 'any') params.set('tier', tierFilter);
             if (approvalFilter !== 'all') params.set('approval_status', approvalFilter);
             return `${productEndpoint}?${params}`;
           })();
-      const productRes = await fetch(productUrl, { headers: shopHeaders(ownerRole) });
+      const productRes = await fetch(productUrl, { headers: shopHeaders(ownerRole), signal: request.signal });
       const productData = await readApiJson(productRes);
+      if (request.signal.aborted || listRequestRef.current !== request) return;
       if (!productRes.ok) throw new Error(productData.error || 'Could not load shop data');
       // Normalize images & specifications — pg JSONB may arrive as a string in some Next.js/edge environments
       const normalizeProduct = (p) => {
@@ -564,15 +560,15 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
       const pagination = productData.pagination || { page: 1, limit: 25, total: (productData.data || []).length, pages: 1 };
       // A mutation can make the final page disappear. Canonicalise the URL and
       // let the normal URL-driven fetch load the nearest valid page.
-      if (!isSeller && productPage > pagination.pages) {
+      if (productPage > pagination.pages) {
         updateListUrl({ page: Math.max(1, pagination.pages) }, { replace: true });
         return;
       }
       setProducts((productData.data || []).map(normalizeProduct));
       setProductPagination(pagination);
-    } catch (error) { setNotice(error.message); }
-    finally { setLoading(false); }
-  }, [isSeller, ownerRole, productEndpoint, productPage, debouncedProductSearch, tierFilter, approvalFilter, updateListUrl]);
+    } catch (error) { if (!request.signal.aborted) setNotice(error.message); }
+    finally { if (!request.signal.aborted && listRequestRef.current === request) setLoading(false); }
+  }, [ownerRole, productEndpoint, productPage, productLimit, productSort, productOrder, debouncedProductSearch, tierFilter, approvalFilter, updateListUrl]);
 
   const refreshListAfterAction = useCallback(async (productId) => {
     rememberListPosition(productId);
@@ -597,7 +593,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
   }, [products, loading, showProductForm]);
 
   useEffect(() => { loadReferenceData(); }, [loadReferenceData]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); return () => listRequestRef.current?.abort(); }, [load]);
 
   const loadAssignmentData = useCallback(async () => {
     if (isSeller) return;
@@ -3022,9 +3018,9 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
         {/* Product Catalog Table */}
         <div className="shop-admin-card product-catalog-section">
           <div className="shop-admin-list-head">
-            <h3>{isSeller ? 'My Products' : 'All Products'} ({isSeller ? products.length : productPagination.total})</h3>
+            <h3>{isSeller ? 'My Products' : 'All Products'} ({productPagination.total})</h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              {!isSeller && (
+              {(
                 <div style={{ position: 'relative' }}><input
                   value={productSearch}
                   onChange={(e) => { setProductSearch(e.target.value); setShowProductSuggestions(true); }}
@@ -3034,7 +3030,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                   placeholder="Search by Name, SKU, ID, Barcode…"
                   style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--shop-admin-border)', minWidth: 230 }}
                 />
-                  {showProductSuggestions && productSearch.trim() && (
+                  {!isSeller && showProductSuggestions && productSearch.trim() && (
                     <div role="listbox" style={{ position: 'absolute', zIndex: 20, top: 'calc(100% + 4px)', left: 0, width: '100%', maxHeight: 280, overflowY: 'auto', background: '#fff', border: '1px solid #cbd5e1', borderRadius: 7, boxShadow: '0 8px 18px rgba(15,23,42,.16)' }}>
                       {productSuggestions.length ? productSuggestions.map((product) => (
                         <button key={product.id} type="button" role="option" aria-selected="false" onMouseDown={(e) => e.preventDefault()} onClick={() => {
@@ -3054,6 +3050,16 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
                   )}
                 </div>
               )}
+              <label className="shop-admin-tier-filter">Sort
+                <select value={productSort} onChange={(e) => updateListUrl({ sort: e.target.value, page: 1 })}><option value="created_at">Created date</option><option value="name">Name</option><option value="price">Price</option><option value="quantity">Quantity</option><option value="category">Category</option></select>
+              </label>
+              <label className="shop-admin-tier-filter">Direction
+                <select value={productOrder} onChange={(e) => updateListUrl({ order: e.target.value, page: 1 })}><option value="desc">Descending</option><option value="asc">Ascending</option></select>
+              </label>
+              <label className="shop-admin-tier-filter">Page size
+                <select value={productLimit} onChange={(e) => updateListUrl({ limit: e.target.value, page: 1 })}>{[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+              </label>
+              <button type="button" onClick={() => { setProductSearch(''); updateListUrl({ q: '', tier: '', approval_status: '', page: 1 }); }}>Clear All Filters</button>
               <label className="shop-admin-tier-filter">
                 Quality Tier
                 <select value={tierFilter} onChange={(e) => { const value = e.target.value; setTierFilter(value); updateListUrl({ tier: value === 'any' ? '' : value, page: 1 }); }}>
@@ -3310,7 +3316,7 @@ function ProductManager({ ownerRole = 'admin', formId = 'shop-product-form', ini
             </div>
           )}
 
-          {!isSeller && !loading && (
+          {!loading && (
             <div className="shop-product-pagination">
               <button type="button" disabled={productPage <= 1} onClick={() => { const page = productPage - 1; setProductPage(page); updateListUrl({ page }); }}>Previous</button>
               <span className="shop-product-page-status" aria-live="polite">Page {productPagination.page} of {productPagination.pages}</span>

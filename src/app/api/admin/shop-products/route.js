@@ -1,3 +1,4 @@
+import { readListQuery, listPagination, listText } from '@/lib/list-query';
 import { NextResponse } from 'next/server';
 import pool, { connectWithRetry } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
@@ -418,7 +419,7 @@ export async function GET(req) {
     }
 
     // List View with Advanced Search & Filters
-    const q = String(searchParams.get('q') || '').trim();
+    const q = listText(searchParams.get('search') ?? searchParams.get('q'));
     const category = String(searchParams.get('category') || '').trim();
     const subcategory = String(searchParams.get('subcategory') || '').trim();
     const brand = String(searchParams.get('brand') || '').trim();
@@ -426,10 +427,6 @@ export async function GET(req) {
     const stockStatus = String(searchParams.get('stock_status') || '').trim();
     const tier = String(searchParams.get('tier') || searchParams.get('quality_tier') || '').trim();
     const approvalStatus = String(searchParams.get('approval_status') || searchParams.get('approval') || '').trim().toLowerCase();
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '25', 10) || 25));
-    const offset = (page - 1) * limit;
-
     const sortFieldMap = {
       created_at: 'created_at',
       name: 'name',
@@ -438,8 +435,10 @@ export async function GET(req) {
       product_code: 'product_code',
       category: 'category',
     };
-    const sort = sortFieldMap[searchParams.get('sort')] || 'created_at';
-    const order = String(searchParams.get('order') || 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+    const listQuery = readListQuery(searchParams, { sorts: sortFieldMap, defaultLimit: 25 });
+    const { limit } = listQuery;
+    const sort = sortFieldMap[listQuery.sortBy];
+    const order = listQuery.sortOrder.toUpperCase();
 
     const where = ['is_deleted = FALSE'];
     const params = [];
@@ -528,8 +527,10 @@ export async function GET(req) {
     }
 
     const whereSql = `WHERE ${where.join(' AND ')}`;
-    const countRes = await pool.query(`SELECT COUNT(*)::INT AS total FROM supplier_materials ${whereSql}`, params);
+    const countRes = await pool.query(`SELECT COUNT(*)::INT AS total, (SELECT COUNT(*) FROM supplier_materials WHERE is_deleted = FALSE) AS total_records FROM supplier_materials ${whereSql}`, params);
     const total = countRes.rows[0]?.total || 0;
+    const pagination = listPagination(listQuery.page, limit, countRes.rows[0]?.total_records || 0, total);
+    const offset = (pagination.page - 1) * limit;
 
     const selectList = `id, supplier_id, vendor_id, name, description, quote_price_range, price, unit, quantity, image_url,
       images, specifications, category, subcategory, brand, compare_at_price, is_featured_deal, is_featured, is_available, quality_tier,
@@ -543,7 +544,7 @@ export async function GET(req) {
       `SELECT ${selectList}
        FROM supplier_materials
        ${whereSql}
-       ORDER BY ${searchOrderSql} ${sort} ${order}, id DESC
+       ORDER BY ${searchOrderSql} ${sort} ${order} NULLS LAST, id DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
@@ -551,10 +552,11 @@ export async function GET(req) {
     return NextResponse.json({
       success: true,
       data: result.rows,
-      pagination: { page, limit, total, pages: Math.ceil(total / limit) || 1 },
+      pagination,
       sort: { field: sort, order: order.toLowerCase() },
     });
   } catch (error) {
+    if (error.status === 400) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     console.error('GET admin shop-products error:', error);
     return NextResponse.json({ success: false, error: 'Could not load products' }, { status: 500 });
   }

@@ -1,3 +1,4 @@
+import { listSellerProducts } from '@/lib/seller-product-list';
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireRole } from '@/lib/auth';
@@ -210,8 +211,7 @@ export async function GET(req) {
       return NextResponse.json({ success: true, data: product });
     }
 
-    const result = await pool.query(
-      `SELECT id, supplier_id, vendor_id, name, description, quote_price_range, price, unit,
+    const result = await listSellerProducts(pool, searchParams, `SELECT EXISTS (SELECT 1 FROM shop_product_vendors assigned WHERE assigned.product_id = supplier_materials.id AND assigned.vendor_id = $1) AS is_admin_assigned, id, supplier_id, vendor_id, name, description, quote_price_range, price, unit,
               quantity, image_url, category, subcategory, brand, compare_at_price, is_featured_deal, images, specifications,
               bulk_pricing, available_cities, is_available, quality_tier,
               product_code, sku, barcode, barcode_type, mpn, variant_id, keywords, product_url_slug,
@@ -221,12 +221,10 @@ export async function GET(req) {
        FROM supplier_materials
        WHERE (vendor_id=$1 OR EXISTS (
          SELECT 1 FROM shop_product_vendors spv WHERE spv.product_id = supplier_materials.id AND spv.vendor_id = $1
-       )) AND is_deleted=FALSE
-       ORDER BY created_at DESC, id DESC`,
-      [vendor.id]
-    );
-    return NextResponse.json({ success: true, data: result.rows });
+       )) AND is_deleted=FALSE`, [vendor.id], { hasStatus: true });
+    return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
+    if (error.status === 400) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     console.error('GET vendor shop-products error:', error);
     return NextResponse.json({ success: false, error: 'Could not load products' }, { status: 500 });
   }

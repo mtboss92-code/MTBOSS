@@ -1,3 +1,4 @@
+import { listManagedBlogs } from '@/lib/blog-list';
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
@@ -8,37 +9,13 @@ import { ensureBlogSchema } from '@/lib/blog-schema';
 export async function GET(req) {
   const staff = await requireSeoStaff(req, 'seo.blog.view');
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
-  await ensureBlogSchema();
-  const url = new URL(req.url);
-  const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
-  const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
-  const params = [];
-  const where = [];
-  const status = String(url.searchParams.get('status') || '').toUpperCase();
-  const search = String(url.searchParams.get('search') || '').trim().toLowerCase();
-  const category = String(url.searchParams.get('category') || '').trim().toLowerCase();
-  const author = String(url.searchParams.get('author') || '').trim().toLowerCase();
-  if (status) { params.push(status); where.push(`status = $${params.length}`); }
-  else { where.push(`status <> 'ARCHIVED'`); }
-  if (category) { params.push(category); where.push(`LOWER(COALESCE(category, '')) = $${params.length}`); }
-  if (author) { params.push(`%${author}%`); where.push(`LOWER(COALESCE(author_name, '')) LIKE $${params.length}`); }
-  if (search) {
-    params.push(`%${search}%`);
-    where.push(`(LOWER(title) LIKE $${params.length} OR LOWER(slug) LIKE $${params.length} OR LOWER(COALESCE(category, '')) LIKE $${params.length} OR LOWER(COALESCE(author_name, '')) LIKE $${params.length})`);
+  try {
+    await ensureBlogSchema();
+    const result = await listManagedBlogs(pool, new URL(req.url).searchParams);
+    return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch (error) {
+    return NextResponse.json({ success: false, error: error.status === 400 ? error.message : 'Could not load blogs.' }, { status: error.status === 400 ? 400 : 500 });
   }
-  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const count = await pool.query(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status = 'DRAFT')::int AS drafts, COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL')::int AS pending, COUNT(*) FILTER (WHERE status = 'PUBLISHED')::int AS published, COUNT(*) FILTER (WHERE status = 'VALIDATION_FAILED')::int AS failed FROM blogs WHERE status <> 'ARCHIVED'`);
-  const total = (await pool.query(`SELECT COUNT(*)::int AS total FROM blogs ${whereSql}`, params)).rows[0]?.total || 0;
-  params.push(limit, (page - 1) * limit);
-  const result = await pool.query(
-      `SELECT id, external_id, slug, title, excerpt, category, author_name, status, publish_date, read_time,
-            cover_image, featured_image_alt, focus_keyword, meta_title, updated_at, created_at, rejection_comment
-       FROM blogs ${whereSql}
-      ORDER BY updated_at DESC
-      LIMIT $${params.length - 1} OFFSET $${params.length}`,
-    params
-  );
-  return NextResponse.json({ success: true, data: result.rows, counts: count.rows[0], pagination: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) } });
 }
 
 export async function POST(req) {

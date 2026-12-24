@@ -1,15 +1,16 @@
+import { readListQuery, queryList, ListQueryError, listDate } from '@/lib/list-query';
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
-import { ensureProjectManagementSchema, pageParams, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
+import { ensureProjectManagementSchema, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
 
 export async function GET(req) {
   try {
     await ensureProjectManagementSchema();
     const s = new URL(req.url).searchParams;
-    const { page, pageSize, offset } = pageParams(s);
+    const query = readListQuery(s, { sorts: { used_date: 'u.used_date', material_name: 'm.name', quantity: 'u.quantity', created_at: 'u.created_at' }, defaultSort: 'used_date', defaultLimit: 25 });
     const projectId = Number(s.get('projectId'));
 
-    if (!Number.isInteger(projectId)) {
+    if (!Number.isSafeInteger(projectId) || projectId < 1) {
       return NextResponse.json({ success: false, error: 'projectId is required' }, { status: 400 });
     }
 
@@ -17,9 +18,11 @@ export async function GET(req) {
     if (!auth.allowed) return auth.response;
 
     const materialId = s.get('materialId') ? Number(s.get('materialId')) : null;
-    const startDate = s.get('startDate') || null;
-    const endDate = s.get('endDate') || null;
+    const startDate = listDate(s.get('startDate'), 'start date');
+    const endDate = listDate(s.get('endDate'), 'end date');
+    if (startDate && endDate && startDate > endDate) throw new ListQueryError('Invalid date range');
 
+    if (s.get('materialId') && (!Number.isSafeInteger(materialId) || materialId < 1)) throw new ListQueryError('Invalid material');
     let where = 'u.project_id = $1 AND NOT u.is_deleted';
     const params = [projectId];
 
@@ -36,26 +39,13 @@ export async function GET(req) {
       where += ` AND u.used_date <= $${params.length}`;
     }
 
-    params.push(pageSize, offset);
-
-    const r = await pool.query(
-      `SELECT u.*, m.name AS material_name, COALESCE(u.unit, m.unit, 'units') AS material_unit, COUNT(*) OVER()::int AS total_count
-       FROM pm_material_used u
-       JOIN pm_materials m ON m.id = u.material_id
-       WHERE ${where}
-       ORDER BY u.used_date DESC, u.created_at DESC
-       LIMIT $${params.length - 1} OFFSET $${params.length}`,
-      params
-    );
-
-    const total = Number(r.rows[0]?.total_count || 0);
-    return NextResponse.json({
-      success: true,
-      data: r.rows,
-      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) }
-    });
+    const result = await queryList(pool, { from: 'pm_material_used u JOIN pm_materials m ON m.id = u.material_id',
+      select: "u.*, m.name AS material_name, COALESCE(u.unit, m.unit, 'units') AS material_unit",
+      scope: 'u.project_id = $1 AND NOT u.is_deleted', scopeParams: [projectId],
+      filters: [where], filterParams: params.slice(1), query, tieBreaker: 'u.id' });
+    return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
-    return NextResponse.json({ success: false, error: e.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: e.status === 400 ? e.message : 'Could not load material usage' }, { status: e.status === 400 ? 400 : 500 });
   }
 }
 

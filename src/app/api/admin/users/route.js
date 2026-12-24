@@ -1,3 +1,4 @@
+import { readListQuery, queryList, listText, ListQueryError, listDate } from '@/lib/list-query';
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { queryWithConnectionRetry } from '@/lib/db';
@@ -116,16 +117,17 @@ export async function GET(req) {
     ]);
 
     const { searchParams } = new URL(req.url);
-    const search = String(searchParams.get('search') || '').trim();
+    const listQuery = readListQuery(searchParams, { sorts: { created_at: 'u.created_at', name: 'u.name', last_login_at: 'u.last_login_at', role: 'u.role' }, defaultLimit: 25 });
+    const search = listQuery.search;
     const status = String(searchParams.get('status') || 'all');
     const city = String(searchParams.get('city') || '').trim();
     const role = String(searchParams.get('role') || 'all').trim();
-    const from = searchParams.get('from') || null;
-    const to = searchParams.get('to') || null;
+    const from = listDate(searchParams.get('from'), 'from date');
+    const to = listDate(searchParams.get('to'), 'to date');
     const orderFilter = String(searchParams.get('orders') || 'all');
-    const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10) || 1);
-    const pageSize = Math.min(100, Math.max(5, Number.parseInt(searchParams.get('pageSize') || '25', 10) || 25));
-    const offset = (page - 1) * pageSize;
+    if (!['all', 'blocked', 'active'].includes(status) || !['all', 'zero', 'has_orders'].includes(orderFilter)) throw new ListQueryError('Invalid filter');
+    listText(city, 'city'); listText(role, 'role', 50);
+    if (from && to && from > to) throw new ListQueryError('Invalid date range');
 
     const baseWhere = `
       WHERE ($1 = '' OR u.name ILIKE '%' || $1 || '%' OR u.email ILIKE '%' || $1 || '%' OR COALESCE(u.phone, '') ILIKE '%' || $1 || '%')
@@ -232,35 +234,17 @@ export async function GET(req) {
       cities = cached.cities;
     }
 
-    let result;
-    let total = 0;
-
-    if (orderFilter === 'all') {
-      const countRes = await queryWithConnectionRetry(
-        `
-        ${UNIFIED_USERS_CTE}
-        SELECT COUNT(*)::int AS total
-        FROM unified_users u
-        ${baseWhere}
-        `,
-        baseParams
-      );
-      total = Number(countRes.rows[0]?.total || 0);
-
-      const pageRes = await queryWithConnectionRetry(
-        `
-        ${UNIFIED_USERS_CTE}
-        SELECT u.id, u.user_id, u.name, u.email, u.phone, u.delivery_city, u.created_at, u.last_login_at,
-               u.is_blocked, u.blocked_reason, u.blocked_at, u.role, u.source_table
-        FROM unified_users u
-        ${baseWhere}
-        ORDER BY u.created_at DESC
-        LIMIT $7 OFFSET $8
-        `,
-        [...baseParams, pageSize, offset]
-      );
-
-      const userIds = pageRes.rows.map((r) => r.user_id).filter(Boolean);
+    const filters = [baseWhere.trim().replace(/^WHERE\s+/, '')];
+    if (orderFilter !== 'all') {
+      const hasOrders = `(EXISTS (SELECT 1 FROM service_bookings sb WHERE sb.user_id = u.user_id)
+        OR EXISTS (SELECT 1 FROM material_enquiries me WHERE me.user_id = u.user_id))`;
+      filters.push(orderFilter === 'zero' ? `NOT ${hasOrders}` : hasOrders);
+    }
+    const result = await queryList({ query: queryWithConnectionRetry }, {
+      from: `(${UNIFIED_USERS_CTE} SELECT * FROM unified_users) u`, select: 'u.*',
+      filters, filterParams: baseParams, query: listQuery, tieBreaker: 'u.id',
+    });
+      const userIds = result.data.map((r) => r.user_id).filter(Boolean);
       let statsByUser = new Map();
       if (userIds.length) {
         const pageStats = await queryWithConnectionRetry(
@@ -288,75 +272,20 @@ export async function GET(req) {
         statsByUser = new Map(pageStats.rows.map((r) => [r.user_id, r]));
       }
 
-      result = {
-        rows: pageRes.rows.map((u) => {
-          const s = u.user_id ? statsByUser.get(u.user_id) : null;
-          return {
-            ...u,
-            total_orders: Number(s?.total_orders || 0),
-            total_spent: Number(s?.total_spent || 0),
-          };
-        }),
-      };
-    } else {
-      const filtered = await queryWithConnectionRetry(
-        `
-        ${UNIFIED_USERS_CTE},
-        page_stats AS (
-          SELECT
-            u.id AS user_id,
-            COALESCE(b.order_count, 0) + COALESCE(m.order_count, 0) AS total_orders,
-            COALESCE(b.total_spent, 0) + COALESCE(m.total_spent, 0) AS total_spent
-          FROM unified_users u
-          LEFT JOIN (
-            SELECT user_id, COUNT(*)::int AS order_count,
-                   COALESCE(SUM(COALESCE(final_amount, total_amount, 0)), 0)::numeric AS total_spent
-            FROM service_bookings GROUP BY user_id
-          ) b ON b.user_id = u.user_id
-          LEFT JOIN (
-            SELECT user_id AS uid, COUNT(*)::int AS order_count,
-                   COALESCE(SUM(COALESCE(grand_total, amount_received, product_total, 0)), 0)::numeric AS total_spent
-            FROM material_enquiries WHERE user_id IS NOT NULL GROUP BY user_id
-          ) m ON m.uid = u.user_id
-        ),
-        filtered_users AS (
-          SELECT
-            u.id, u.user_id, u.name, u.email, u.phone, u.delivery_city, u.created_at, u.last_login_at,
-            u.is_blocked, u.blocked_reason, u.blocked_at, u.role, u.source_table,
-            COALESCE(os.total_orders, 0)::int AS total_orders,
-            COALESCE(os.total_spent, 0)::numeric AS total_spent
-          FROM unified_users u
-          LEFT JOIN page_stats os ON os.user_id = u.user_id
-          ${baseWhere}
-            AND (
-              $7 = 'zero' AND COALESCE(os.total_orders, 0) = 0
-              OR $7 = 'has_orders' AND COALESCE(os.total_orders, 0) > 0
-            )
-        )
-        SELECT *, COUNT(*) OVER()::int AS total_count
-        FROM filtered_users
-        ORDER BY created_at DESC
-        LIMIT $8 OFFSET $9
-        `,
-        [...baseParams, orderFilter, pageSize, offset]
-      );
-      total = Number(filtered.rows[0]?.total_count || 0);
-      result = filtered;
-    }
+    result.data = result.data.map((u) => {
+      const row = u.user_id ? statsByUser.get(u.user_id) : null;
+      return { ...u, total_orders: Number(row?.total_orders || 0), total_spent: Number(row?.total_spent || 0) };
+    });
 
     return NextResponse.json({
       success: true,
-      data: result.rows,
+      data: result.data,
       cities,
       stats,
-      pagination: {
-        page,
-        pageSize,
-        total,
-        totalPages: Math.ceil(total / pageSize) || 1,
-      },
+      pagination: result.pagination,
     });
   } catch (error) {
+    if (error.status === 400) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     console.error('Admin users list error:', error);
     return NextResponse.json({ success: false, error: error.message || 'Could not load users' }, { status: 500 });
   }

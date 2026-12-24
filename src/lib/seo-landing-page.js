@@ -1,3 +1,4 @@
+import { readListQuery, listPagination, ListQueryError, containsPattern } from './list-query.js';
 import sanitizeHtmlLibrary from 'sanitize-html';
 import { canViewAllSeoPages } from './seo-policy.js';
 import { seoPageVisibility } from './seo-page-access.js';
@@ -493,21 +494,25 @@ export function rowToSeoPage(row) {
 const SORTABLE = { updated_at: 'updated_at', created_at: 'created_at', title: 'title', slug: 'slug', status: 'status', published_at: 'published_at' };
 
 export async function listSeoPages(pool, staff, { search = '', status = '', createdBy = '', page = 1, limit = 20, sort = 'updated_at', order = 'desc' } = {}) {
-    const pageNo = Math.max(1, Number(page) || 1);
-    const perPage = Math.min(100, Math.max(1, Number(limit) || 20));
+    const options = new URLSearchParams({ search, status, sort, order });
+    if (page != null) options.set('page', page);
+    if (limit != null) options.set('limit', limit);
+    const query = readListQuery(options, { sorts: SORTABLE, defaultSort: 'updated_at' });
+    const perPage = query.limit;
     const canViewAll = canViewAllSeoPages(staff);
     const countParams = [];
     const scope = seoPageVisibility(staff, countParams, createdBy);
     const params = [...countParams];
     const where = [scope];
     const st = String(status || '').toUpperCase();
+    if (st && !PAGE_STATUSES.includes(st)) throw new ListQueryError('Invalid status');
     if (PAGE_STATUSES.includes(st)) {
         params.push(st);
         where.push(`p.status = $${params.length}`);
     }
-    const q = String(search || '').trim().toLowerCase();
+    const q = query.search.toLowerCase();
     if (q) {
-        params.push(`%${q}%`);
+        params.push(containsPattern(q));
         where.push(`(LOWER(p.title) LIKE $${params.length} OR LOWER(p.slug) LIKE $${params.length} OR LOWER(COALESCE(p.focus_keyword, '')) LIKE $${params.length})`);
     }
     const whereSql = `WHERE ${where.join(' AND ')}`;
@@ -538,6 +543,7 @@ export async function listSeoPages(pool, staff, { search = '', status = '', crea
               WHERE deleted_at IS NULL AND created_by_staff IS NULL AND external_id LIKE 'hardcoded:%'`
         )).rows[0];
     }
+    const pagination = listPagination(query.page, perPage, counts.total, total);
     const result = await pool.query(
         `SELECT p.id, p.external_id, p.slug, p.title, p.short_description, p.status, p.focus_keyword, p.meta_title, p.featured_image_url, p.featured_image_alt,
             p.og_image_url, p.hero_json,
@@ -547,7 +553,7 @@ export async function listSeoPages(pool, staff, { search = '', status = '', crea
        LEFT JOIN seo_staff s ON s.id = p.created_by_staff
        ${whereSql}
       ORDER BY p.${sortCol} ${dir} NULLS LAST, p.id DESC
-      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`, [...params, perPage, (pageNo - 1) * perPage]
+      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`, [...params, perPage, (pagination.page - 1) * perPage]
     );
     return {
         rows: result.rows,
@@ -555,7 +561,7 @@ export async function listSeoPages(pool, staff, { search = '', status = '', crea
         canViewAll,
         creators,
         hardcodedSummary,
-        pagination: { page: pageNo, limit: perPage, total, pages: Math.max(1, Math.ceil(total / perPage)) },
+        pagination,
     };
 }
 

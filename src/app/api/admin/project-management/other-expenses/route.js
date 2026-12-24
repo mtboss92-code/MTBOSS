@@ -1,6 +1,7 @@
+import { readListQuery, queryList, containsPattern, ListQueryError, listDate } from '@/lib/list-query';
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
-import { ensureProjectManagementSchema, pageParams, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
+import { ensureProjectManagementSchema, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
 
 const VALID_CATEGORIES = ['transport', 'machine_rent', 'electricity_water', 'permit', 'misc', 'tools', 'rent'];
 
@@ -35,10 +36,10 @@ export async function GET(req) {
   try {
     await ensureProjectManagementSchema();
     const s = new URL(req.url).searchParams;
-    const { page, pageSize, offset } = pageParams(s);
+    const query = readListQuery(s, { sorts: { expense_date: 'expense_date', amount: 'amount', category: 'category', created_at: 'created_at' }, defaultSort: 'expense_date', defaultLimit: 25 });
     const projectId = Number(s.get('projectId'));
 
-    if (!Number.isInteger(projectId)) {
+    if (!Number.isSafeInteger(projectId) || projectId < 1) {
       return NextResponse.json({ success: false, error: 'projectId is required' }, { status: 400 });
     }
 
@@ -46,9 +47,11 @@ export async function GET(req) {
     if (!auth.allowed) return auth.response;
 
     const category = s.get('category') || null;
-    const startDate = s.get('startDate') || null;
-    const endDate = s.get('endDate') || null;
-    const search = (s.get('search') || '').trim();
+    const startDate = listDate(s.get('startDate'), 'start date');
+    const endDate = listDate(s.get('endDate'), 'end date');
+    if (startDate && endDate && startDate > endDate) throw new ListQueryError('Invalid date range');
+    const search = query.search;
+    if (category && !VALID_CATEGORIES.includes(category)) throw new ListQueryError('Invalid category');
 
     let where = 'project_id = $1 AND NOT is_deleted';
     const params = [projectId];
@@ -72,26 +75,17 @@ export async function GET(req) {
       where += ` AND expense_date <= $${params.length}`;
     }
     if (search) {
-      params.push(`%${search}%`);
-      where += ` AND (note ILIKE $${params.length} OR category ILIKE $${params.length})`;
+      params.push(containsPattern(search));
+      where += ` AND (note ILIKE $${params.length} OR category ILIKE $${params.length} OR created_by ILIKE $${params.length})`;
     }
 
-    params.push(pageSize, offset);
+    const result = await queryList(pool, { from: 'pm_other_expenses', select: '*',
+      scope: 'project_id = $1 AND NOT is_deleted', scopeParams: [projectId],
+      filters: [where], filterParams: params.slice(1), query });
+    const summary = await pool.query(`SELECT COALESCE(SUM(amount), 0) AS amount FROM pm_other_expenses WHERE ${where}`, params);
+    const totalAmount = Number(summary.rows[0]?.amount || 0);
 
-    const r = await pool.query(
-      `SELECT *, COUNT(*) OVER()::int AS total_count,
-              SUM(amount) OVER() AS filtered_total_amount
-       FROM pm_other_expenses
-       WHERE ${where}
-       ORDER BY expense_date DESC, created_at DESC
-       LIMIT $${params.length - 1} OFFSET $${params.length}`,
-      params
-    );
-
-    const total = Number(r.rows[0]?.total_count || 0);
-    const totalAmount = Number(r.rows[0]?.filtered_total_amount || 0);
-
-    const rows = r.rows.map((row) => {
+    const rows = result.data.map((row) => {
       const parsed = parseExpenseData(row);
       return {
         ...row,
@@ -105,10 +99,10 @@ export async function GET(req) {
       success: true,
       data: rows,
       summary: { totalAmount },
-      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) }
+      pagination: result.pagination
     });
   } catch (e) {
-    return NextResponse.json({ success: false, error: e.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: e.status === 400 ? e.message : 'Could not load expenses' }, { status: e.status === 400 ? 400 : 500 });
   }
 }
 

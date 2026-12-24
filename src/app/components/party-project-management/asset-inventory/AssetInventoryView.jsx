@@ -95,7 +95,7 @@ export default function AssetInventoryView() {
         api(`/api/admin/project-management/material-lots?projectId=${project.id}&pageSize=100&includeWarehouse=1`),
         api(`/api/admin/project-management/material-movements?projectId=${project.id}&pageSize=100`),
         api(`/api/admin/project-management/material-losses?projectId=${project.id}&pageSize=100`),
-        api('/api/admin/project-management/projects?pageSize=200').catch(() => ({ data: [] })),
+        api('/api/admin/project-management/projects?pageSize=100').catch(() => ({ data: [] })),
       ]);
       setLots(lotRes.data || []);
       setMovements(mvRes.data || []);

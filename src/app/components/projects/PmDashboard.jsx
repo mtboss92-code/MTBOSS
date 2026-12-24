@@ -217,7 +217,7 @@ export default function PmDashboard({ isDarkMode }) {
   }, []);
 
   const loadParties = useCallback(async () => {
-    const d = await apiFetch('/api/admin/project-management/parties?pageSize=200');
+    const d = await apiFetch('/api/admin/project-management/parties?pageSize=100');
     if (d.success) setParties(d.data || []);
   }, []);
 

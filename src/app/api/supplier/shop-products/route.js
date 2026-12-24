@@ -1,3 +1,4 @@
+import { listSellerProducts } from '@/lib/seller-product-list';
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireRole } from '@/lib/auth';
@@ -187,8 +188,7 @@ export async function GET(req) {
     if (!supplier) return unauthorized();
     const emailParam = String(supplier.email || '').trim().toLowerCase();
 
-    const result = await pool.query(
-      `SELECT id, supplier_id, vendor_id, name, description, quote_price_range, price, unit,
+    const result = await listSellerProducts(pool, new URL(req.url).searchParams, `SELECT id, supplier_id, vendor_id, name, description, quote_price_range, price, unit,
               quantity, image_url, category, subcategory, brand, compare_at_price, is_featured_deal, images, specifications,
               bulk_pricing, available_cities, is_available, quality_tier,
               COALESCE(faqs, '[]'::jsonb) AS faqs, returns_policy, COALESCE(highlights, '[]'::jsonb) AS highlights, created_at,
@@ -206,12 +206,10 @@ export async function GET(req) {
             JOIN vendors assigned_vendor ON assigned_vendor.id = assigned.vendor_id
             WHERE assigned.product_id = supplier_materials.id
               AND $2 <> '' AND LOWER(TRIM(assigned_vendor.email)) = $2
-          )
-       ORDER BY created_at DESC, id DESC`,
-      [supplier.id, emailParam]
-    );
-    return NextResponse.json({ success: true, data: result.rows });
+          )`, [supplier.id, emailParam]);
+    return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
+    if (error.status === 400) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     console.error('GET supplier shop-products error:', error);
     return NextResponse.json({ success: false, error: 'Could not load products' }, { status: 500 });
   }

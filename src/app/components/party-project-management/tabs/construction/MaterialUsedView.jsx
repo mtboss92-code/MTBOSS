@@ -1,15 +1,24 @@
 'use client';
 
+import { useState } from 'react';
+import { usePmList } from '../../usePmList';
+import ListPagination from '../../../ListPagination';
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
 import { isSameDayIST, usedBlank, today } from '../../shared';
 
 export default function MaterialUsedView() {
   const {
-    isAgent, setModalReadOnly, setModalError, materialsMaster, stockRows, usedRows, matFilterId,
+    isAgent, setModalReadOnly, setModalError, materialsMaster, stockRows, matFilterId,
     setMatFilterId, matFilterFrom, setMatFilterFrom, matFilterTo, setMatFilterTo, setUsedModal,
-    setUsedForm, setEditingUsedId, openMaterialTimeline, del,
+    setUsedForm, setEditingUsedId, openMaterialTimeline, del, project, commissionRefresh,
   } = usePm();
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [sort, setSort] = useState('used_date');
+  const { result, error, loading, reload } = usePmList('/api/admin/project-management/material-used', { projectId: project?.id, materialId: matFilterId, startDate: matFilterFrom, endDate: matFilterTo, page, limit, sort }, commissionRefresh);
+  const usedRows = result?.data || [];
 
   return (
     <>
@@ -18,7 +27,7 @@ export default function MaterialUsedView() {
         <div className="bar" style={{ marginBottom: 12, gap: 10, flexWrap: 'wrap' }}>
           <select
             value={matFilterId}
-            onChange={(e) => setMatFilterId(e.target.value)}
+            onChange={(e) => { setMatFilterId(e.target.value); setPage(1); }}
             style={{ maxWidth: 200 }}
           >
             <option value="">All Materials</option>
@@ -29,15 +38,19 @@ export default function MaterialUsedView() {
           <input
             type="date"
             value={matFilterFrom}
-            onChange={(e) => setMatFilterFrom(e.target.value)}
+            onChange={(e) => { setMatFilterFrom(e.target.value); setPage(1); }}
           />
           <input
             type="date"
             value={matFilterTo}
-            onChange={(e) => setMatFilterTo(e.target.value)}
+            onChange={(e) => { setMatFilterTo(e.target.value); setPage(1); }}
           />
         </div>
 
+        <select aria-label="Sort material usage" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}><option value="used_date">Date</option><option value="material_name">Material name</option><option value="quantity">Quantity</option></select>
+        <button type="button" onClick={() => { setMatFilterId(''); setMatFilterFrom(''); setMatFilterTo(''); setPage(1); }}>Clear All Filters</button>
+        {error && <p role="alert">{error} <button type="button" onClick={reload}>Retry</button></p>}
+        {loading && <p role="status">Loading material usage...</p>}
         <table>
           <thead>
             <tr>
@@ -52,9 +65,6 @@ export default function MaterialUsedView() {
           </thead>
           <tbody>
             {usedRows
-              .filter((r) => !matFilterId || String(r.material_id) === matFilterId)
-              .filter((r) => !matFilterFrom || r.used_date >= matFilterFrom)
-              .filter((r) => !matFilterTo || r.used_date <= matFilterTo)
               .map((r) => (
                 <tr
                   key={r.id}
@@ -159,6 +169,7 @@ export default function MaterialUsedView() {
             )}
           </tbody>
         </table>
+        <ListPagination pagination={result?.pagination || { page: 1, limit, total: 0 }} onPage={setPage} onLimit={(n) => { setLimit(n); setPage(1); }} loading={loading} />
       </>
     </>
   );

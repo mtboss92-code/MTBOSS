@@ -112,6 +112,8 @@ export default function UserManagementAdmin({ isDarkMode = false, initialRoleVie
 
   // Filter state
   const [search, setSearch] = useState('');
+  const [userSort, setUserSort] = useState('created_at');
+  const [userOrder, setUserOrder] = useState('desc');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'blocked'
   const [roleFilter, setRoleFilter] = useState(
     initialRoleView === 'contractors' ? 'Contractor' :
@@ -269,12 +271,18 @@ export default function UserManagementAdmin({ isDarkMode = false, initialRoleVie
   }, []);
 
   // Fetch Users List
+  const userListRequest = useRef(null);
   const fetchUsers = useCallback(async (targetPage = 1) => {
+    userListRequest.current?.abort();
+    const request = new AbortController();
+    userListRequest.current = request;
     setLoading(true);
     try {
       const params = new URLSearchParams({
         page: String(targetPage),
         pageSize: String(pageSize),
+        sort: userSort,
+        order: userOrder,
       });
 
       if (targetPage > 1) params.set('skip_meta', '1');
@@ -289,8 +297,10 @@ export default function UserManagementAdmin({ isDarkMode = false, initialRoleVie
       const res = await fetch(`/api/admin/users?${params.toString()}`, {
         headers: authHeaders,
         cache: 'no-store',
+        signal: request.signal,
       });
       const data = await res.json();
+      if (request.signal.aborted) return;
 
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to load users');
@@ -304,18 +314,18 @@ export default function UserManagementAdmin({ isDarkMode = false, initialRoleVie
         setPage(data.pagination.page);
       }
     } catch (err) {
-      setNotice({ type: 'error', message: err.message || 'Error loading users list' });
+      if (!request.signal.aborted) setNotice({ type: 'error', message: err.message || 'Error loading users list' });
     } finally {
-      setLoading(false);
+      if (!request.signal.aborted) setLoading(false);
     }
-  }, [authHeaders, search, statusFilter, roleFilter, cityFilter, orderFilter, fromDate, toDate, pageSize]);
+  }, [authHeaders, search, statusFilter, roleFilter, cityFilter, orderFilter, fromDate, toDate, pageSize, userSort, userOrder]);
 
   // Initial and debounced search/filter load
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchUsers(1);
-    }, 250);
-    return () => clearTimeout(timer);
+    }, 350);
+    return () => { clearTimeout(timer); userListRequest.current?.abort(); };
   }, [fetchUsers]);
 
   // Open User Details Modal
@@ -1721,6 +1731,11 @@ export default function UserManagementAdmin({ isDarkMode = false, initialRoleVie
             </select>
           </div>
 
+          <div>
+            <label htmlFor="users-sort">Sort users</label>
+            <select id="users-sort" value={userSort} onChange={(e) => setUserSort(e.target.value)}><option value="created_at">Created date</option><option value="name">Name</option><option value="last_login_at">Last login</option><option value="role">Role</option></select>
+            <select aria-label="User sort direction" value={userOrder} onChange={(e) => setUserOrder(e.target.value)}><option value="desc">Descending</option><option value="asc">Ascending</option></select>
+          </div>
           {/* Account Status Filter */}
           <div>
             <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--muted, #64748b)', display: 'block', marginBottom: '5px' }}>
@@ -2161,6 +2176,7 @@ export default function UserManagementAdmin({ isDarkMode = false, initialRoleVie
                 <option value={10}>10 / page</option>
                 <option value={20}>20 / page</option>
                 <option value={50}>50 / page</option>
+                <option value={100}>100 / page</option>
               </select>
 
               <button

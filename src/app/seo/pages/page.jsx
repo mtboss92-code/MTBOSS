@@ -80,6 +80,7 @@ export default function SeoPagesListing() {
         setAllowed(true);
         const list = json.data || json.rows || [];
         setRows(list);
+        if (json.pagination?.page && json.pagination.page !== page) setPage(json.pagination.page);
         setPagination(json.pagination || { page, limit, total: list.length, pages: 1 });
         setCounts(json.counts || {});
         setCanViewAll(json.canViewAll === true);
@@ -95,7 +96,7 @@ export default function SeoPagesListing() {
 
   useEffect(() => {
     if (!staff?.id) return;
-    const timer = setTimeout(load, 250);
+    const timer = setTimeout(load, 350);
     return () => { clearTimeout(timer); activeRequest.current?.abort(); };
   }, [load, staff?.id]);
 

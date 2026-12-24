@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useServerList } from '@/hooks/useServerList';
+import ListPagination from '@/app/components/ListPagination';
 
 const CATEGORIES = [
   'Construction Guide',
@@ -12,8 +14,7 @@ const CATEGORIES = [
 ];
 
 export default function BlogsManager({ isDarkMode }) {
-  const [blogs, setBlogs] = useState([]);
-  const [loading, setLoading] = useState(true);
+
   const [editingBlog, setEditingBlog] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -36,24 +37,15 @@ export default function BlogsManager({ isDarkMode }) {
     is_published: true,
   });
 
-  const fetchBlogs = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch('/api/blogs?all=1');
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
-        setBlogs(json.data);
-      }
-    } catch (err) {
-      console.error('Failed to load blogs for admin:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchBlogs();
-  }, []);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [status, setStatus] = useState('');
+  const [category, setCategory] = useState('');
+  const [sort, setSort] = useState('created_at');
+  const [order, setOrder] = useState('desc');
+  const { result, loading, error: listError, reload: fetchBlogs } = useServerList('/api/blogs', { all: 1, search, page, limit, status, category, sort, order });
+  const blogs = result?.data || [];
+  const pagination = result?.pagination || { page: 1, limit, total: 0, pages: 1 };
 
   const openCreateModal = () => {
     setEditingBlog(null);
@@ -197,12 +189,7 @@ export default function BlogsManager({ isDarkMode }) {
     }
   };
 
-  const filtered = blogs.filter(
-    (b) =>
-      b.title.toLowerCase().includes(search.toLowerCase()) ||
-      b.category.toLowerCase().includes(search.toLowerCase()) ||
-      b.slug.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = blogs;
 
   const cardBg = isDarkMode ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200';
   const textPrimary = isDarkMode ? 'text-white' : 'text-zinc-900';
@@ -227,7 +214,7 @@ export default function BlogsManager({ isDarkMode }) {
             type="text"
             placeholder="Search articles..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className={`px-3.5 py-2 rounded-xl border text-xs outline-none ${inputBg}`}
           />
           <button
@@ -240,6 +227,14 @@ export default function BlogsManager({ isDarkMode }) {
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-3">
+        <select aria-label="Publication status" className={inputBg} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option><option value="PUBLISHED">Published</option><option value="DRAFT">Draft</option></select>
+        <select aria-label="Category" className={inputBg} value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}><option value="">All categories</option>{(result?.facets?.categories || CATEGORIES).map((name) => <option key={name}>{name}</option>)}</select>
+        <select aria-label="Sort articles" className={inputBg} value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}><option value="created_at">Created date</option><option value="updated_at">Recently updated</option><option value="title">Title</option></select>
+        <select aria-label="Sort direction" className={inputBg} value={order} onChange={(e) => { setOrder(e.target.value); setPage(1); }}><option value="desc">Descending</option><option value="asc">Ascending</option></select>
+        <button type="button" onClick={() => { setSearch(''); setStatus(''); setCategory(''); setPage(1); }}>Clear All Filters</button>
+      </div>
+      {listError && <div role="alert">{listError} <button type="button" onClick={fetchBlogs}>Retry</button></div>}
       {/* Blogs List */}
       {loading ? (
         <div className="p-12 text-center text-xs font-bold text-zinc-400">
@@ -336,6 +331,7 @@ export default function BlogsManager({ isDarkMode }) {
       )}
 
       {/* ── CREATE / EDIT MODAL ── */}
+      <ListPagination pagination={pagination} onPage={setPage} onLimit={(value) => { setLimit(value); setPage(1); }} loading={loading} className={textPrimary} />
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
           <div className={`w-full max-w-3xl rounded-2xl border p-6 sm:p-8 shadow-2xl ${cardBg} my-8 max-h-[90vh] overflow-y-auto`}>

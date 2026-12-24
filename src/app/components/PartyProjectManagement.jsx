@@ -306,7 +306,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
   }, [allowedMainTabs]);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 350);
     return () => clearTimeout(t);
   }, [search]);
 
@@ -529,6 +529,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
   const [commissionRows, setCommissionRows] = useState([]);
   const [commissionSummary, setCommissionSummary] = useState({ totalAmount: 0 });
   const [commissionSearch, setCommissionSearch] = useState('');
+  const [commissionRefresh, setCommissionRefresh] = useState(0);
   const [commissionModal, setCommissionModal] = useState(false);
   const [commissionForm, setCommissionForm] = useState(commissionBlank);
   const [editingCommissionId, setEditingCommissionId] = useState(null);
@@ -674,29 +675,40 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
 
 
   // ── Load Parties ─────────────────────────────────────────────────────────────
+  const partyListRequest = useRef(null);
   const loadParties = useCallback(async () => {
+    partyListRequest.current?.abort();
+    const controller = new AbortController();
+    partyListRequest.current = controller;
     try {
-      const d = await api(`/api/admin/project-management/parties?search=${encodeURIComponent(debouncedSearch)}&page=${pagination.page}&pageSize=20`);
+      const d = await api(`/api/admin/project-management/parties?search=${encodeURIComponent(debouncedSearch)}&page=${pagination.page}&pageSize=20`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       setParties(d.data || []);
       setPagination(d.pagination || { page: 1, totalPages: 1 });
     } catch (e) {
-      setMessage(e.message);
+      if (!controller.signal.aborted) setMessage(e.message);
     }
   }, [debouncedSearch, pagination.page]);
 
+  const projectListRequest = useRef(null);
   const loadAgentProjects = useCallback(async () => {
+    projectListRequest.current?.abort();
+    const controller = new AbortController();
+    projectListRequest.current = controller;
     try {
-      const d = await api(`/api/admin/project-management/projects?search=${encodeURIComponent(debouncedSearch)}&page=${pagination.page}&pageSize=20`);
+      const d = await api(`/api/admin/project-management/projects?search=${encodeURIComponent(debouncedSearch)}&page=${pagination.page}&pageSize=20`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       setAllProjectsList(d.data || []);
       setPagination(d.pagination || { page: 1, totalPages: 1 });
     } catch (e) {
-      setMessage(e.message);
+      if (!controller.signal.aborted) setMessage(e.message);
     }
   }, [debouncedSearch, pagination.page]);
 
   useEffect(() => {
     if (screen === 'parties') loadParties();
     if (screen === 'projects') loadAgentProjects();
+    return () => { partyListRequest.current?.abort(); projectListRequest.current?.abort(); };
   }, [screen, loadParties, loadAgentProjects]);
 
   // Auto-open a project if initialProjectId was passed (e.g. from Lead Management conversion)
@@ -732,6 +744,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
       setExpenseRows(expRes.data || []);
       setExpenseSummary(expRes.summary || { totalAmount: 0 });
       setCommissionRows(comRes.data || []);
+      setCommissionRefresh((value) => value + 1);
       setCommissionSummary(comRes.summary || { totalAmount: 0 });
     } catch (e) {
       console.error('Error loading Phase 3 data:', e);
@@ -959,7 +972,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
 
   useEffect(() => {
     if (screen === 'reports') {
-      api('/api/admin/project-management/projects?pageSize=200')
+      api('/api/admin/project-management/projects?pageSize=100')
         .then((pRes) => {
           if (pRes?.data && Array.isArray(pRes.data)) setAllProjectsList(pRes.data);
         })
@@ -1375,7 +1388,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
     timelineMaterial, setTimelineMaterial, timelineData, timelineStock, expenseRows, expenseSummary,
     expenseCategoryFilter, setExpenseCategoryFilter, expenseSearch, setExpenseSearch, expenseModal,
     setExpenseModal, expenseForm, setExpenseForm, editingExpenseId, setEditingExpenseId, commissionRows,
-    commissionSummary, commissionSearch, setCommissionSearch, commissionModal, setCommissionModal,
+    commissionSummary, commissionSearch, setCommissionSearch, commissionRefresh, commissionModal, setCommissionModal,
     commissionForm, setCommissionForm, editingCommissionId, setEditingCommissionId, projectStaff,
     staffSummary, staffSearch, setStaffSearch, staffRoleFilter, setStaffRoleFilter, staffModal,
     setStaffModal, staffForm, setStaffForm, editingStaffId, setEditingStaffId, staffAttendanceDate,

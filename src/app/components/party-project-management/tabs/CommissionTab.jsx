@@ -1,14 +1,25 @@
 'use client';
 
+import { useState } from 'react';
+import { usePmList } from '../usePmList';
+import ListPagination from '../../ListPagination';
 import { usePm } from '../PmContext';
 import pmStyles from '../pmStyles';
 import { INR, commissionBlank, isSameDayIST } from '../shared';
 
 export default function CommissionTab() {
   const {
-    isAgent, setModalReadOnly, setModalError, commissionRows, commissionSummary, commissionSearch,
-    setCommissionSearch, setCommissionModal, setCommissionForm, setEditingCommissionId, del,
+    isAgent, setModalReadOnly, setModalError, commissionSearch,
+    setCommissionSearch, setCommissionModal, setCommissionForm, setEditingCommissionId, del, project, commissionRefresh,
   } = usePm();
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [sort, setSort] = useState('commission_date');
+  const [order, setOrder] = useState('desc');
+  const { result, loading, error, reload } = usePmList('/api/admin/project-management/commissions', { projectId: project?.id, search: commissionSearch, page, limit, sort, order }, commissionRefresh);
+  const commissionRows = result?.data || [];
+  const commissionSummary = result?.summary || {};
 
   return (
     <>
@@ -20,7 +31,7 @@ export default function CommissionTab() {
               type="text"
               placeholder="Search person name, note..."
               value={commissionSearch}
-              onChange={(e) => setCommissionSearch(e.target.value)}
+              onChange={(e) => { setCommissionSearch(e.target.value); setPage(1); }}
               style={{ maxWidth: 260 }}
             />
             <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
@@ -40,6 +51,13 @@ export default function CommissionTab() {
           </button>
         </div>
 
+        <div className="toolbar">
+          <select aria-label="Sort commissions" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}><option value="commission_date">Date</option><option value="person_name">Person name</option><option value="amount">Amount</option></select>
+          <select aria-label="Sort direction" value={order} onChange={(e) => { setOrder(e.target.value); setPage(1); }}><option value="desc">Descending</option><option value="asc">Ascending</option></select>
+          <button type="button" onClick={() => { setCommissionSearch(''); setPage(1); }}>Clear All Filters</button>
+        </div>
+        {error && <p role="alert">{error} <button type="button" onClick={reload}>Retry</button></p>}
+        {loading && <p role="status">Loading commissions...</p>}
         <table>
           <thead>
             <tr>
@@ -53,16 +71,6 @@ export default function CommissionTab() {
           </thead>
           <tbody>
             {commissionRows
-              .filter((r) => {
-                if (commissionSearch.trim()) {
-                  const q = commissionSearch.trim().toLowerCase();
-                  const pName = String(r.person_name || '').toLowerCase();
-                  const note = String(r.note || '').toLowerCase();
-                  const creator = String(r.created_by || '').toLowerCase();
-                  return pName.includes(q) || note.includes(q) || creator.includes(q);
-                }
-                return true;
-              })
               .map((r) => (
                 <tr key={r.id}>
                   <td>{r.commission_date}</td>
@@ -126,16 +134,7 @@ export default function CommissionTab() {
                   </td>
                 </tr>
               ))}
-            {commissionRows.filter((r) => {
-              if (commissionSearch.trim()) {
-                const q = commissionSearch.trim().toLowerCase();
-                const pName = String(r.person_name || '').toLowerCase();
-                const note = String(r.note || '').toLowerCase();
-                const creator = String(r.created_by || '').toLowerCase();
-                return pName.includes(q) || note.includes(q) || creator.includes(q);
-              }
-              return true;
-            }).length === 0 && (
+            {commissionRows.length === 0 && (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
                   {commissionRows.length === 0 ? 'No commission records found for this project.' : 'No commission records match the search.'}
@@ -144,6 +143,7 @@ export default function CommissionTab() {
             )}
           </tbody>
         </table>
+        <ListPagination pagination={result?.pagination || { page: 1, limit, total: 0 }} loading={loading} onPage={setPage} onLimit={(n) => { setLimit(n); setPage(1); }} />
       </div>
     </>
   );

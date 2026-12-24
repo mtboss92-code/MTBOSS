@@ -75,7 +75,7 @@ const removeAgent = async (agentId) => {
 const openReportsScreen = async () => {
     setScreen('reports');
     try {
-      const pRes = await api('/api/admin/project-management/projects?pageSize=200').catch(() => ({ data: [] }));
+      const pRes = await api('/api/admin/project-management/projects?pageSize=100').catch(() => ({ data: [] }));
       if (pRes?.data && Array.isArray(pRes.data)) setAllProjectsList(pRes.data);
       const mRes = await api('/api/admin/project-management/materials?pageSize=200').catch(() => ({ data: [] }));
       if (mRes?.data && Array.isArray(mRes.data)) setMaterialsMaster(mRes.data);

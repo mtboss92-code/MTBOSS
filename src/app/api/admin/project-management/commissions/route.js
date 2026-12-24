@@ -1,24 +1,26 @@
+import { readListQuery, queryList, containsPattern, ListQueryError, listDate } from '@/lib/list-query';
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
-import { ensureProjectManagementSchema, pageParams, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
+import { ensureProjectManagementSchema, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
 
 export async function GET(req) {
   try {
     await ensureProjectManagementSchema();
     const s = new URL(req.url).searchParams;
-    const { page, pageSize, offset } = pageParams(s);
+    const query = readListQuery(s, { sorts: { commission_date: 'commission_date', person_name: 'person_name', amount: 'amount', created_at: 'created_at' }, defaultSort: 'commission_date', defaultLimit: 25 });
     const projectId = Number(s.get('projectId'));
 
-    if (!Number.isInteger(projectId)) {
+    if (!Number.isSafeInteger(projectId) || projectId < 1) {
       return NextResponse.json({ success: false, error: 'projectId is required' }, { status: 400 });
     }
 
     const auth = await assertAgentAccess(req, projectId, null);
     if (!auth.allowed) return auth.response;
 
-    const startDate = s.get('startDate') || null;
-    const endDate = s.get('endDate') || null;
-    const search = (s.get('search') || '').trim();
+    const startDate = listDate(s.get('startDate'), 'start date');
+    const endDate = listDate(s.get('endDate'), 'end date');
+    if (startDate && endDate && startDate > endDate) throw new ListQueryError('Invalid date range');
+    const search = query.search;
 
     let where = 'project_id = $1 AND NOT is_deleted';
     const params = [projectId];
@@ -32,33 +34,19 @@ export async function GET(req) {
       where += ` AND commission_date <= $${params.length}`;
     }
     if (search) {
-      params.push(`%${search}%`);
-      where += ` AND (person_name ILIKE $${params.length} OR note ILIKE $${params.length})`;
+      params.push(containsPattern(search));
+      where += ` AND (person_name ILIKE $${params.length} OR note ILIKE $${params.length} OR created_by ILIKE $${params.length})`;
     }
 
-    params.push(pageSize, offset);
-
-    const r = await pool.query(
-      `SELECT *, COUNT(*) OVER()::int AS total_count,
-              SUM(amount) OVER() AS filtered_total_amount
-       FROM pm_commissions
-       WHERE ${where}
-       ORDER BY commission_date DESC, created_at DESC
-       LIMIT $${params.length - 1} OFFSET $${params.length}`,
-      params
-    );
-
-    const total = Number(r.rows[0]?.total_count || 0);
-    const totalAmount = Number(r.rows[0]?.filtered_total_amount || 0);
-
-    return NextResponse.json({
-      success: true,
-      data: r.rows,
-      summary: { totalAmount },
-      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) }
+    const result = await queryList(pool, {
+      from: 'pm_commissions', select: 'id, project_id, person_name, amount, commission_date, note, created_by, created_at',
+      scope: 'project_id = $1 AND NOT is_deleted', scopeParams: [projectId],
+      filters: [where], filterParams: params.slice(1), query,
     });
+    const summary = await pool.query(`SELECT COALESCE(SUM(amount), 0) AS total_amount FROM pm_commissions WHERE ${where}`, params);
+    return NextResponse.json({ success: true, ...result, summary: { totalAmount: Number(summary.rows[0]?.total_amount || 0) } }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
-    return NextResponse.json({ success: false, error: e.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: e.status === 400 ? e.message : 'Could not load commissions' }, { status: e.status === 400 ? 400 : 500 });
   }
 }
 

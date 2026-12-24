@@ -1,3 +1,4 @@
+import { listManagedBlogs } from '@/lib/blog-list';
 import pool from '@/lib/db';
 import { NextResponse } from 'next/server';
 import { requireRole, unauthorized } from '@/lib/auth';
@@ -15,12 +16,8 @@ export async function GET(req) {
     const all = searchParams.get('all') === '1';
     if (all) {
       if (!requireRole(req, 'admin')) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
-      const result = await pool.query(
-        `SELECT id, slug, title, excerpt, cover_image, category, tags, author_name, read_time,
-                meta_title, meta_description, meta_keywords, is_published, status, views_count, created_at, updated_at
-           FROM blogs ORDER BY created_at DESC LIMIT 200`
-      );
-      return NextResponse.json({ success: true, data: result.rows, pagination: { page: 1, limit: 200, total: result.rows.length, pages: 1 } });
+      const result = await listManagedBlogs(pool, searchParams, { admin: true });
+      return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
     const result = await listPublishedBlogs({
       page: searchParams.get('page'),
@@ -31,6 +28,7 @@ export async function GET(req) {
     });
     return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });
   } catch (error) {
+    if (error.status === 400) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     console.error('GET /api/blogs error:', error);
     return NextResponse.json({ success: false, error: 'Failed to fetch blogs' }, { status: 500 });
   }

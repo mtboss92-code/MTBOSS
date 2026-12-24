@@ -1,0 +1,330 @@
+{
+  "measuredAt": "2026-12-24T06:47:10.231Z",
+  "note": "Database calls only, not HTTP or browser timings. Sequential warm samples on existing data; payload shapes differ and are labeled. No performance claim inferred from row limits.",
+  "measurements": [
+    {
+      "iteration": 1,
+      "baselineMs": 134.64589999999998,
+      "revisedMs": 142.1180000000004,
+      "baselineRows": 4,
+      "revisedRows": 4,
+      "baselineDataBytes": 4603,
+      "revisedResponseBytes": 6305
+    },
+    {
+      "iteration": 2,
+      "baselineMs": 132.44529999999986,
+      "revisedMs": 132.94999999999982,
+      "baselineRows": 4,
+      "revisedRows": 4,
+      "baselineDataBytes": 4603,
+      "revisedResponseBytes": 6305
+    },
+    {
+      "iteration": 3,
+      "baselineMs": 322.3271999999997,
+      "revisedMs": 133.96259999999984,
+      "baselineRows": 4,
+      "revisedRows": 4,
+      "baselineDataBytes": 4603,
+      "revisedResponseBytes": 6305
+    }
+  ],
+  "indexes": [
+    {
+      "tablename": "blogs",
+      "indexname": "blogs_category_idx",
+      "indexdef": "CREATE INDEX blogs_category_idx ON public.blogs USING btree (category)"
+    },
+    {
+      "tablename": "blogs",
+      "indexname": "blogs_external_id_unique",
+      "indexdef": "CREATE UNIQUE INDEX blogs_external_id_unique ON public.blogs USING btree (external_id) WHERE ((external_id IS NOT NULL) AND ((external_id)::text <> ''::text))"
+    },
+    {
+      "tablename": "blogs",
+      "indexname": "blogs_pkey",
+      "indexdef": "CREATE UNIQUE INDEX blogs_pkey ON public.blogs USING btree (id)"
+    },
+    {
+      "tablename": "blogs",
+      "indexname": "blogs_public_list_idx",
+      "indexdef": "CREATE INDEX blogs_public_list_idx ON public.blogs USING btree (publish_date DESC, created_at DESC) WHERE (((status)::text = 'PUBLISHED'::text) AND (is_published = true))"
+    },
+    {
+      "tablename": "blogs",
+      "indexname": "blogs_slug_key",
+      "indexdef": "CREATE UNIQUE INDEX blogs_slug_key ON public.blogs USING btree (slug)"
+    },
+    {
+      "tablename": "blogs",
+      "indexname": "blogs_status_publish_idx",
+      "indexdef": "CREATE INDEX blogs_status_publish_idx ON public.blogs USING btree (status, publish_date DESC)"
+    },
+    {
+      "tablename": "blogs",
+      "indexname": "idx_blogs_published_created",
+      "indexdef": "CREATE INDEX idx_blogs_published_created ON public.blogs USING btree (is_published, created_at DESC)"
+    },
+    {
+      "tablename": "pm_commissions",
+      "indexname": "pm_commissions_pkey",
+      "indexdef": "CREATE UNIQUE INDEX pm_commissions_pkey ON public.pm_commissions USING btree (id)"
+    },
+    {
+      "tablename": "pm_commissions",
+      "indexname": "pm_commissions_proj_del_idx",
+      "indexdef": "CREATE INDEX pm_commissions_proj_del_idx ON public.pm_commissions USING btree (project_id, is_deleted)"
+    },
+    {
+      "tablename": "pm_commissions",
+      "indexname": "pm_commissions_proj_idx",
+      "indexdef": "CREATE INDEX pm_commissions_proj_idx ON public.pm_commissions USING btree (project_id)"
+    },
+    {
+      "tablename": "pm_parties",
+      "indexname": "pm_parties_created_at_idx",
+      "indexdef": "CREATE INDEX pm_parties_created_at_idx ON public.pm_parties USING btree (created_at DESC)"
+    },
+    {
+      "tablename": "pm_parties",
+      "indexname": "pm_parties_pkey",
+      "indexdef": "CREATE UNIQUE INDEX pm_parties_pkey ON public.pm_parties USING btree (id)"
+    },
+    {
+      "tablename": "seo_landing_pages",
+      "indexname": "idx_seo_landing_pages_active",
+      "indexdef": "CREATE INDEX idx_seo_landing_pages_active ON public.seo_landing_pages USING btree (id) WHERE (deleted_at IS NULL)"
+    },
+    {
+      "tablename": "seo_landing_pages",
+      "indexname": "idx_seo_landing_pages_focus_keyword",
+      "indexdef": "CREATE INDEX idx_seo_landing_pages_focus_keyword ON public.seo_landing_pages USING btree (focus_keyword)"
+    },
+    {
+      "tablename": "seo_landing_pages",
+      "indexname": "idx_seo_landing_pages_slug",
+      "indexdef": "CREATE INDEX idx_seo_landing_pages_slug ON public.seo_landing_pages USING btree (slug)"
+    },
+    {
+      "tablename": "seo_landing_pages",
+      "indexname": "idx_seo_landing_pages_status",
+      "indexdef": "CREATE INDEX idx_seo_landing_pages_status ON public.seo_landing_pages USING btree (status)"
+    },
+    {
+      "tablename": "seo_landing_pages",
+      "indexname": "idx_seo_landing_pages_updated_at",
+      "indexdef": "CREATE INDEX idx_seo_landing_pages_updated_at ON public.seo_landing_pages USING btree (updated_at DESC)"
+    },
+    {
+      "tablename": "seo_landing_pages",
+      "indexname": "seo_landing_pages_pkey",
+      "indexdef": "CREATE UNIQUE INDEX seo_landing_pages_pkey ON public.seo_landing_pages USING btree (id)"
+    },
+    {
+      "tablename": "seo_landing_pages",
+      "indexname": "seo_landing_pages_slug_key",
+      "indexdef": "CREATE UNIQUE INDEX seo_landing_pages_slug_key ON public.seo_landing_pages USING btree (slug)"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_approval_status",
+      "indexdef": "CREATE INDEX idx_supplier_materials_approval_status ON public.supplier_materials USING btree (COALESCE(((specifications -> '__approval__'::text) ->> 'status'::text), 'approved'::text)) WHERE ((is_available = true) AND (COALESCE(is_deleted, false) = false) AND (COALESCE(is_archived, false) = false))"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_barcode",
+      "indexdef": "CREATE INDEX idx_supplier_materials_barcode ON public.supplier_materials USING btree (barcode) WHERE (barcode IS NOT NULL)"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_brand",
+      "indexdef": "CREATE INDEX idx_supplier_materials_brand ON public.supplier_materials USING btree (brand)"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_brand_lower",
+      "indexdef": "CREATE INDEX idx_supplier_materials_brand_lower ON public.supplier_materials USING btree (lower(TRIM(BOTH FROM brand)))"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_category",
+      "indexdef": "CREATE INDEX idx_supplier_materials_category ON public.supplier_materials USING btree (category)"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_category_lower",
+      "indexdef": "CREATE INDEX idx_supplier_materials_category_lower ON public.supplier_materials USING btree (lower(TRIM(BOTH FROM category)))"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_featured_deal",
+      "indexdef": "CREATE INDEX idx_supplier_materials_featured_deal ON public.supplier_materials USING btree (is_featured_deal, created_at DESC) WHERE ((is_available = true) AND (COALESCE(is_deleted, false) = false) AND (COALESCE(is_archived, false) = false) AND (is_featured_deal = true))"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_featured_public",
+      "indexdef": "CREATE INDEX idx_supplier_materials_featured_public ON public.supplier_materials USING btree (is_featured, created_at DESC) WHERE (is_featured = true)"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_mpn",
+      "indexdef": "CREATE INDEX idx_supplier_materials_mpn ON public.supplier_materials USING btree (mpn) WHERE (mpn IS NOT NULL)"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_name_lower",
+      "indexdef": "CREATE INDEX idx_supplier_materials_name_lower ON public.supplier_materials USING btree (lower((name)::text))"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_product_code",
+      "indexdef": "CREATE UNIQUE INDEX idx_supplier_materials_product_code ON public.supplier_materials USING btree (product_code) WHERE (product_code IS NOT NULL)"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_public_created",
+      "indexdef": "CREATE INDEX idx_supplier_materials_public_created ON public.supplier_materials USING btree (created_at DESC, id DESC) WHERE ((is_available = true) AND (COALESCE(is_deleted, false) = false) AND (COALESCE(is_archived, false) = false))"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_public_price",
+      "indexdef": "CREATE INDEX idx_supplier_materials_public_price ON public.supplier_materials USING btree (price, id) WHERE ((is_available = true) AND (COALESCE(is_deleted, false) = false) AND (COALESCE(is_archived, false) = false))"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_sku",
+      "indexdef": "CREATE UNIQUE INDEX idx_supplier_materials_sku ON public.supplier_materials USING btree (sku) WHERE (sku IS NOT NULL)"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_status",
+      "indexdef": "CREATE INDEX idx_supplier_materials_status ON public.supplier_materials USING btree (status)"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "idx_supplier_materials_subcategory_lower",
+      "indexdef": "CREATE INDEX idx_supplier_materials_subcategory_lower ON public.supplier_materials USING btree (lower(TRIM(BOTH FROM subcategory)))"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "supplier_materials_pkey",
+      "indexdef": "CREATE UNIQUE INDEX supplier_materials_pkey ON public.supplier_materials USING btree (id)"
+    },
+    {
+      "tablename": "supplier_materials",
+      "indexname": "supplier_materials_vendor_id_idx",
+      "indexdef": "CREATE INDEX supplier_materials_vendor_id_idx ON public.supplier_materials USING btree (vendor_id)"
+    }
+  ],
+  "plan": [
+    {
+      "QUERY PLAN": [
+        {
+          "Plan": {
+            "Node Type": "Limit",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Startup Cost": 3.08,
+            "Total Cost": 3.09,
+            "Plan Rows": 4,
+            "Plan Width": 44,
+            "Actual Startup Time": 0.028,
+            "Actual Total Time": 0.029,
+            "Actual Rows": 4,
+            "Actual Loops": 1,
+            "Disabled": false,
+            "Shared Hit Blocks": 3,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Sort",
+                "Parent Relationship": "Outer",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 3.08,
+                "Total Cost": 3.09,
+                "Plan Rows": 4,
+                "Plan Width": 44,
+                "Actual Startup Time": 0.027,
+                "Actual Total Time": 0.027,
+                "Actual Rows": 4,
+                "Actual Loops": 1,
+                "Disabled": false,
+                "Sort Key": [
+                  "created_at DESC NULLS LAST",
+                  "id"
+                ],
+                "Sort Method": "quicksort",
+                "Sort Space Used": 25,
+                "Sort Space Type": "Memory",
+                "Shared Hit Blocks": 3,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Seq Scan",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Relation Name": "blogs",
+                    "Alias": "blogs",
+                    "Startup Cost": 0,
+                    "Total Cost": 3.04,
+                    "Plan Rows": 4,
+                    "Plan Width": 44,
+                    "Actual Startup Time": 0.016,
+                    "Actual Total Time": 0.02,
+                    "Actual Rows": 4,
+                    "Actual Loops": 1,
+                    "Disabled": false,
+                    "Shared Hit Blocks": 3,
+                    "Shared Read Blocks": 0,
+                    "Shared Dirtied Blocks": 0,
+                    "Shared Written Blocks": 0,
+                    "Local Hit Blocks": 0,
+                    "Local Read Blocks": 0,
+                    "Local Dirtied Blocks": 0,
+                    "Local Written Blocks": 0,
+                    "Temp Read Blocks": 0,
+                    "Temp Written Blocks": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "Planning": {
+            "Shared Hit Blocks": 0,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          },
+          "Planning Time": 0.081,
+          "Triggers": [],
+          "Execution Time": 0.048
+        }
+      ]
+    }
+  ]
+}

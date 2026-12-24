@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useServerList } from '@/hooks/useServerList';
+import ListPagination from '@/app/components/ListPagination';
 import { Copy, Eye, Pencil, Trash2 } from 'lucide-react';
 import BlogEditor from '../components/BlogEditor';
 import ContentThumbnail from '../components/ContentThumbnail';
@@ -10,16 +12,12 @@ import { emptyBlog } from '@/lib/content-import';
 const PAGE_SIZES = [10, 20, 50, 100];
 
 export default function SeoBlogsPage() {
-  const [allowed, setAllowed] = useState(null);
-  const [rows, setRows] = useState([]);
-  const [counts, setCounts] = useState({});
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
   const [author, setAuthor] = useState('');
   const [limit, setLimit] = useState(10);
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const [editor, setEditor] = useState(null);
   const [blogId, setBlogId] = useState(null);
   const [message, setMessage] = useState('');
@@ -29,29 +27,13 @@ export default function SeoBlogsPage() {
   const [savedAt, setSavedAt] = useState(0);
   const [exportOpen, setExportOpen] = useState(false);
 
-  const load = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (search) params.set('search', search);
-    if (status) params.set('status', status);
-    if (category) params.set('category', category);
-    if (author) params.set('author', author);
-    params.set('limit', String(limit));
-    params.set('page', String(page));
-    const response = await fetch(`/api/seo/blogs?${params}`);
-    const json = await response.json();
-    if (response.status === 403) return setAllowed(false);
-    if (response.ok) {
-      setAllowed(true);
-      setRows(json.data || []);
-      setCounts(json.counts || {});
-      setTotal(json.pagination?.total || json.total || (json.data || []).length);
-    }
-  }, [search, status, category, author, limit, page]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => { load(); }, 200);
-    return () => clearTimeout(timer);
-  }, [load]);
+  const [sort, setSort] = useState('updated_at');
+  const [order, setOrder] = useState('desc');
+  const { result, loading, error: listError, status: responseStatus, reload: load } = useServerList('/api/seo/blogs', { search, status, category, author, limit, page, sort, order });
+  const allowed = responseStatus === 403 ? false : null;
+  const rows = result?.data || [];
+  const counts = result?.counts || {};
+  const total = result?.pagination?.total || 0;
 
   useEffect(() => {
     const editId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('edit') : '';
@@ -136,9 +118,8 @@ export default function SeoBlogsPage() {
     finally { setSaving(false); }
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / limit) || 1);
-  const categories = [...new Set(rows.map((r) => r.category).filter(Boolean))];
-  const authors = [...new Set(rows.map((r) => r.author_name || r.author).filter(Boolean))];
+  const categories = result?.facets?.categories || [];
+  const authors = result?.facets?.authors || [];
   const thumb = (row) => <ContentThumbnail src={row.cover_image || row.featured_image_url} alt={row.featured_image_alt || row.title || ''} />;
   const actions = (row) => <div className="content-actions" aria-label={`Actions for ${row.title}`}>
     <a className="content-action content-action-icon content-view-action" title={row.status === 'PUBLISHED' ? 'View published blog' : 'Preview blog draft'} aria-label={row.status === 'PUBLISHED' ? 'View published blog' : 'Preview blog draft'} href={row.status === 'PUBLISHED' ? `/blog/${row.slug}` : `/seo-blog-preview/${encodeURIComponent(row.id)}`} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" /></a>
@@ -183,8 +164,13 @@ export default function SeoBlogsPage() {
         <button key={label} type="button" className={`cms-count ${status === valueStatus ? 'on' : ''}`} onClick={() => { setStatus(valueStatus); setPage(1); }}>{label}: {value}</button>
       ))}
     </div>
+    {listError && <div role="alert" className="seo-alert">{listError} <button type="button" onClick={load}>Retry</button></div>}
+    {loading && <p role="status">Loading articles...</p>}
     <div className="seo-card">
       <div className="cms-controls cms-controls-blogs">
+        <select aria-label="Sort blogs" className="seo-select" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}><option value="updated_at">Recently updated</option><option value="created_at">Created date</option><option value="title">Title</option></select>
+        <select aria-label="Sort direction" className="seo-select" value={order} onChange={(e) => { setOrder(e.target.value); setPage(1); }}><option value="desc">Descending</option><option value="asc">Ascending</option></select>
+        <button type="button" className="seo-btn outline" onClick={() => { setSearch(''); setStatus(''); setCategory(''); setAuthor(''); setPage(1); }}>Clear All Filters</button>
         <label className="cms-page-size">Show
           <select className="seo-select" value={limit} onChange={(e) => { setLimit(Number(e.target.value)); setPage(1); }}>
             {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
@@ -239,13 +225,7 @@ export default function SeoBlogsPage() {
         </article>)}
         {!rows.length && <p className="seo-muted">No articles match these filters.</p>}
       </div>
-      <div className="cms-pager">
-        <span className="seo-muted">Page {page} of {totalPages}</span>
-        <div className="cms-pager-btns">
-          <button type="button" className="seo-btn secondary sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</button>
-          <button type="button" className="seo-btn secondary sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</button>
-        </div>
-      </div>
+      <ListPagination pagination={result?.pagination || { page: 1, limit, total: 0 }} onPage={setPage} onLimit={(value) => { setLimit(value); setPage(1); }} loading={loading} className="cms-pager" />
     </div>
     {exportOpen && <ExportContentModal type="blog" onClose={() => setExportOpen(false)} />}
   </main>;
