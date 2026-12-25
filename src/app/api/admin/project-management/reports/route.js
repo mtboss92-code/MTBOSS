@@ -728,7 +728,18 @@ export async function GET(req) {
            WHERE ($1::bigint IS NULL OR p.id = $1::bigint)
              AND ($2::text IS NULL OR $2 = 'all' OR p.status = $2)
            GROUP BY pv.vendor_id
-         )
+         ),
+         supplier_pay AS (
+           SELECT LOWER(TRIM(sp.supplier_name)) AS supplier_key, SUM(sp.amount) AS amt
+           FROM pm_supplier_payments sp
+           JOIN pm_projects pr ON pr.id = sp.project_id
+           WHERE NOT sp.is_deleted
+             AND ($1::bigint IS NULL OR pr.id = $1::bigint)
+             AND ($2::text IS NULL OR $2 = 'all' OR pr.status = $2)
+             AND ($3::date IS NULL OR sp.payment_date >= $3::date)
+             AND ($4::date IS NULL OR sp.payment_date <= $4::date)
+           GROUP BY LOWER(TRIM(sp.supplier_name))
+         ),
          unified_vendors AS (
            SELECT
              v.name AS vendor_name, COALESCE(v.phone, '—') AS phone, COALESCE(v.trade, '—') AS trade,
@@ -759,33 +770,18 @@ export async function GET(req) {
              0 AS contract_earned,
              SUM(mr.amount) AS material_earned,
              SUM(mr.amount) AS total_earned,
-             COALESCE((
-               SELECT SUM(sp.amount) FROM pm_supplier_payments sp
-               JOIN pm_projects pr ON pr.id = sp.project_id
-               WHERE NOT sp.is_deleted AND LOWER(TRIM(sp.supplier_name)) = LOWER(TRIM(mr.supplier_name))
-                 AND ($1::bigint IS NULL OR pr.id = $1::bigint)
-                 AND ($2::text IS NULL OR $2 = 'all' OR pr.status = $2)
-                 AND ($3::date IS NULL OR sp.payment_date >= $3::date)
-                 AND ($4::date IS NULL OR sp.payment_date <= $4::date)
-             ), 0) AS total_paid,
-             SUM(mr.amount) - COALESCE((
-               SELECT SUM(sp.amount) FROM pm_supplier_payments sp
-               JOIN pm_projects pr ON pr.id = sp.project_id
-               WHERE NOT sp.is_deleted AND LOWER(TRIM(sp.supplier_name)) = LOWER(TRIM(mr.supplier_name))
-                 AND ($1::bigint IS NULL OR pr.id = $1::bigint)
-                 AND ($2::text IS NULL OR $2 = 'all' OR pr.status = $2)
-                 AND ($3::date IS NULL OR sp.payment_date >= $3::date)
-                 AND ($4::date IS NULL OR sp.payment_date <= $4::date)
-             ), 0) AS balance_due
+             COALESCE(supplier_pay.amt, 0) AS total_paid,
+             SUM(mr.amount) - COALESCE(supplier_pay.amt, 0) AS balance_due
            FROM pm_material_received mr
            JOIN pm_projects p ON p.id = mr.project_id
+           LEFT JOIN supplier_pay ON supplier_pay.supplier_key = LOWER(TRIM(mr.supplier_name))
            WHERE NOT mr.is_deleted AND mr.supplier_name IS NOT NULL AND TRIM(mr.supplier_name) <> ''
              AND ($1::bigint IS NULL OR p.id = $1::bigint)
              AND ($2::text IS NULL OR $2 = 'all' OR p.status = $2)
              AND ($3::date IS NULL OR mr.received_date >= $3::date)
              AND ($4::date IS NULL OR mr.received_date <= $4::date)
              AND ($5::text IS NULL OR $5 = '' OR mr.supplier_name ILIKE '%' || $5 || '%' OR 'Material Supplier' ILIKE '%' || $5 || '%')
-           GROUP BY TRIM(mr.supplier_name)
+           GROUP BY TRIM(mr.supplier_name), supplier_pay.amt
 
            UNION ALL
 

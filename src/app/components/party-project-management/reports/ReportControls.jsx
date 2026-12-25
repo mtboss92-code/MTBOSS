@@ -25,7 +25,7 @@ export default function ReportControls() {
             </p>
           </div>
 
-          <a
+          {reportType !== 'project_overview' && <a
             href={reportCsvUrl}
             download
             className="active-btn"
@@ -42,12 +42,13 @@ export default function ReportControls() {
             }}
           >
             📥 Download CSV
-          </a>
+          </a>}
         </div>
 
         {/* Report Type Selector Tabs */}
         <div className="subtabs" style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {[
+            { id: 'project_overview', label: 'Project Overview' },
             { id: 'cost_summary', label: '1. Project Cost Summary' },
             { id: 'material_consumption', label: '2. Material Consumption' },
             { id: 'stock_running', label: '3. Stock Across Running Projects' },

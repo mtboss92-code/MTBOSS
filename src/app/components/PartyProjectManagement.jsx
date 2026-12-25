@@ -947,6 +947,36 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
   ) => {
     setLoadingReport(true);
     try {
+      if (type === 'project_overview' && !projFilter) {
+        setReportData({ title: 'Project Overview', headers: [], data: [], summary: null, sections: [] });
+        return;
+      }
+      if (type === 'project_overview') {
+        const reportTypes = [
+          ['cost_summary', 'Project Cost Summary'],
+          ['labor_summary', 'Labor & Workers'],
+          ['party_summary', 'Contracts & Payments'],
+          ['vendor_balance', 'Contractors & Vendors'],
+          ['material_consumption', 'Material Consumption'],
+          ['stock_running', 'Project Stock'],
+          ['asset_movement', 'Tools & Machinery'],
+          ['cross_project_entity', 'Project Entities'],
+        ];
+        const sections = await Promise.all(reportTypes.map(async ([reportType, title]) => {
+          const params = new URLSearchParams({ type: reportType, projectId: String(projFilter) });
+          if (matFilter) params.set('materialId', matFilter);
+          if (statusFilter && statusFilter !== 'all') params.set('projectStatus', statusFilter);
+          if (searchFilter?.trim()) params.set('search', searchFilter.trim());
+          if (entityFilter && entityFilter !== 'all') params.set('entityType', entityFilter);
+          if (freqFilter && freqFilter !== 'all') params.set('frequency', freqFilter);
+          if (sDate) params.set('startDate', sDate);
+          if (eDate) params.set('endDate', eDate);
+          const report = await api(`/api/admin/project-management/reports?${params.toString()}`);
+          return { title, ...(report || { headers: [], data: [], summary: null }) };
+        }));
+        setReportData({ title: 'Project Overview', headers: [], data: [], summary: null, sections });
+        return;
+      }
       const params = new URLSearchParams();
       params.set('type', type);
       if (projFilter) params.set('projectId', projFilter);
