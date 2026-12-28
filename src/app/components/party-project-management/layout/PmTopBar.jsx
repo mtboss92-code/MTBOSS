@@ -8,7 +8,7 @@ export default function PmTopBar() {
   const {
     isAgent, effectiveDark, screen, setScreen, role, party, setPartyForm, updateProjectUrl,
     omniSearchQuery, setOmniSearchQuery, omniSearchResults, setOmniSearchResults, omniSearchLoading,
-    omniSearchOpen, setOmniSearchOpen, openReportsScreen,
+    omniSearchOpen, setOmniSearchOpen,
   } = usePm();
 
   return (
@@ -92,13 +92,6 @@ export default function PmTopBar() {
         </div>
 
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button
-            className={screen === 'reports' ? 'active-btn' : 'muted'}
-            onClick={openReportsScreen}
-            style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}
-          >
-            📊 Reports &amp; CSV
-          </button>
           {screen === 'parties' && !isAgent && (
             <button
               onClick={() => {

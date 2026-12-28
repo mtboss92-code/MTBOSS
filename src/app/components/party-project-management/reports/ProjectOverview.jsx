@@ -25,6 +25,7 @@ export default function ProjectOverview() {
               <span key={key}><b>{key.replaceAll('_', ' ')}:</b> {typeof value === 'number' ? (key.includes('amount') || key.includes('value') || key.includes('expense') || key.includes('paid') || key.includes('received') || key.includes('balance') || key.includes('profit') || key.includes('earned') || key.includes('cost') ? INR(value) : value.toLocaleString()) : String(value ?? '—')}</span>
             ))}
           </div>}
+          {section.error && <p style={{ margin: 0, padding: '14px 16px', color: '#b91c1c', fontSize: 13 }}>Could not load this section: {section.error}</p>}
           {section.data?.length ? <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>{section.headers?.map((header) => <th key={header.key} style={{ padding: '10px 12px', textAlign: 'left', whiteSpace: 'nowrap', color: '#475569', background: '#fff', borderBottom: '1px solid #e2e8f0' }}>{header.label}</th>)}</tr></thead>
             <tbody>{section.data.map((row, index) => <tr key={`${row.entity_record_id || row.id || index}`}>

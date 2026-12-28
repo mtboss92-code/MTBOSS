@@ -3,6 +3,7 @@
 import { usePm } from '../PmContext';
 import pmStyles from '../pmStyles';
 import ReportSummary from './ReportSummary';
+import ProjectOverviewDownload from './ProjectOverviewDownload';
 
 export default function ReportControls() {
   const {
@@ -10,7 +11,7 @@ export default function ReportControls() {
     setReportMaterialFilter, reportProjectStatus, setReportProjectStatus, reportEntityType,
     setReportEntityType, reportFrequency, setReportFrequency, reportSearch, setReportSearch,
     reportStartDate, setReportStartDate, reportEndDate, setReportEndDate, reportData,
-    availableReportProjects, availableReportMaterials, reportCsvUrl,
+    availableReportProjects, availableReportMaterials,
   } = usePm();
 
   return (
@@ -25,24 +26,7 @@ export default function ReportControls() {
             </p>
           </div>
 
-          {reportType !== 'project_overview' && <a
-            href={reportCsvUrl}
-            download
-            className="active-btn"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 14px',
-              borderRadius: 6,
-              textDecoration: 'none',
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            📥 Download CSV
-          </a>}
+          <ProjectOverviewDownload />
         </div>
 
         {/* Report Type Selector Tabs */}

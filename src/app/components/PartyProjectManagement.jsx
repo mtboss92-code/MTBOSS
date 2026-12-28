@@ -577,6 +577,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
   const [reportStartDate, setReportStartDate] = useState('');
   const [reportEndDate, setReportEndDate] = useState('');
   const [reportData, setReportData] = useState({ title: '', headers: [], data: [], summary: null });
+  const [projectOverviewData, setProjectOverviewData] = useState({ projectId: '', sections: [] });
   const [loadingReport, setLoadingReport] = useState(false);
   const [allProjectsList, setAllProjectsList] = useState([]);
 
@@ -947,12 +948,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
   ) => {
     setLoadingReport(true);
     try {
-      if (type === 'project_overview' && !projFilter) {
-        setReportData({ title: 'Project Overview', headers: [], data: [], summary: null, sections: [] });
-        return;
-      }
-      if (type === 'project_overview') {
-        const reportTypes = [
+      const reportTypes = [
           ['cost_summary', 'Project Cost Summary'],
           ['labor_summary', 'Labor & Workers'],
           ['party_summary', 'Contracts & Payments'],
@@ -961,8 +957,12 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
           ['stock_running', 'Project Stock'],
           ['asset_movement', 'Tools & Machinery'],
           ['cross_project_entity', 'Project Entities'],
-        ];
-        const sections = await Promise.all(reportTypes.map(async ([reportType, title]) => {
+      ];
+      let overviewSections = [];
+      if (projFilter) {
+        const selectedProjectId = String(projFilter);
+        setProjectOverviewData({ projectId: selectedProjectId, sections: [] });
+        overviewSections = await Promise.all(reportTypes.map(async ([reportType, title]) => {
           const params = new URLSearchParams({ type: reportType, projectId: String(projFilter) });
           if (matFilter) params.set('materialId', matFilter);
           if (statusFilter && statusFilter !== 'all') params.set('projectStatus', statusFilter);
@@ -971,10 +971,19 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
           if (freqFilter && freqFilter !== 'all') params.set('frequency', freqFilter);
           if (sDate) params.set('startDate', sDate);
           if (eDate) params.set('endDate', eDate);
-          const report = await api(`/api/admin/project-management/reports?${params.toString()}`);
-          return { title, ...(report || { headers: [], data: [], summary: null }) };
+          try {
+            const report = await api(`/api/admin/project-management/reports?${params.toString()}`);
+            return { title, ...(report || { headers: [], data: [], summary: null }) };
+          } catch (error) {
+            return { title, headers: [], data: [], summary: null, error: error.message };
+          }
         }));
-        setReportData({ title: 'Project Overview', headers: [], data: [], summary: null, sections });
+        setProjectOverviewData({ projectId: selectedProjectId, sections: overviewSections });
+      } else {
+        setProjectOverviewData({ projectId: '', sections: [] });
+      }
+      if (type === 'project_overview') {
+        setReportData({ title: 'Project Overview', headers: [], data: [], summary: null, sections: overviewSections });
         return;
       }
       const params = new URLSearchParams();
@@ -1429,7 +1438,7 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
     expenseItemSuggestions, reportType, setReportType, reportProjectFilter, setReportProjectFilter,
     reportMaterialFilter, setReportMaterialFilter, reportProjectStatus, setReportProjectStatus,
     reportEntityType, setReportEntityType, reportFrequency, setReportFrequency, reportSearch,
-    setReportSearch, reportStartDate, setReportStartDate, reportEndDate, setReportEndDate, reportData,
+    setReportSearch, reportStartDate, setReportStartDate, reportEndDate, setReportEndDate, reportData, projectOverviewData,
     loadingReport, allProjectsList, omniSearchQuery, setOmniSearchQuery, omniSearchResults,
     setOmniSearchResults, omniSearchLoading, omniSearchOpen, setOmniSearchOpen, omniActiveTab,
     setOmniActiveTab, setQuickAttendanceModal, quickAttendanceForm, setQuickAttendanceForm,
