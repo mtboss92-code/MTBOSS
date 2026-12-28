@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
-import { requirePmAccess, unauthorized } from '@/lib/project-management';
+import { requirePmAccess } from '@/lib/project-management';
+import { unauthorized } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 

@@ -948,7 +948,8 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
   ) => {
     setLoadingReport(true);
     try {
-      const reportTypes = [
+      if (type === 'project_overview') {
+        const reportTypes = [
           ['cost_summary', 'Project Cost Summary'],
           ['labor_summary', 'Labor & Workers'],
           ['party_summary', 'Contracts & Payments'],
@@ -957,32 +958,28 @@ export default function PartyProjectManagement({ initialScreen = 'parties', init
           ['stock_running', 'Project Stock'],
           ['asset_movement', 'Tools & Machinery'],
           ['cross_project_entity', 'Project Entities'],
-      ];
-      let overviewSections = [];
-      if (projFilter) {
-        const selectedProjectId = String(projFilter);
+        ];
+        const selectedProjectId = projFilter ? String(projFilter) : '';
         setProjectOverviewData({ projectId: selectedProjectId, sections: [] });
-        overviewSections = await Promise.all(reportTypes.map(async ([reportType, title]) => {
-          const params = new URLSearchParams({ type: reportType, projectId: String(projFilter) });
-          if (matFilter) params.set('materialId', matFilter);
-          if (statusFilter && statusFilter !== 'all') params.set('projectStatus', statusFilter);
-          if (searchFilter?.trim()) params.set('search', searchFilter.trim());
-          if (entityFilter && entityFilter !== 'all') params.set('entityType', entityFilter);
-          if (freqFilter && freqFilter !== 'all') params.set('frequency', freqFilter);
-          if (sDate) params.set('startDate', sDate);
-          if (eDate) params.set('endDate', eDate);
-          try {
-            const report = await api(`/api/admin/project-management/reports?${params.toString()}`);
-            return { title, ...(report || { headers: [], data: [], summary: null }) };
-          } catch (error) {
-            return { title, headers: [], data: [], summary: null, error: error.message };
-          }
-        }));
+        const overviewSections = projFilter
+          ? await Promise.all(reportTypes.map(async ([reportType, title]) => {
+            const params = new URLSearchParams({ type: reportType, projectId: selectedProjectId });
+            if (matFilter) params.set('materialId', matFilter);
+            if (statusFilter && statusFilter !== 'all') params.set('projectStatus', statusFilter);
+            if (searchFilter?.trim()) params.set('search', searchFilter.trim());
+            if (entityFilter && entityFilter !== 'all') params.set('entityType', entityFilter);
+            if (freqFilter && freqFilter !== 'all') params.set('frequency', freqFilter);
+            if (sDate) params.set('startDate', sDate);
+            if (eDate) params.set('endDate', eDate);
+            try {
+              const report = await api(`/api/admin/project-management/reports?${params.toString()}`);
+              return { title, ...(report || { headers: [], data: [], summary: null }) };
+            } catch (error) {
+              return { title, headers: [], data: [], summary: null, error: error.message };
+            }
+          }))
+          : [];
         setProjectOverviewData({ projectId: selectedProjectId, sections: overviewSections });
-      } else {
-        setProjectOverviewData({ projectId: '', sections: [] });
-      }
-      if (type === 'project_overview') {
         setReportData({ title: 'Project Overview', headers: [], data: [], summary: null, sections: overviewSections });
         return;
       }
