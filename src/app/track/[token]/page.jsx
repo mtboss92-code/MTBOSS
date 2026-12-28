@@ -33,16 +33,10 @@ export default function TrackPage(){
   },[token]);
   if(result?.token!==token || result.error) return <main className="orderTrack"><section role="status">{result?.token===token?result.error:'Loading order details?'}</section></main>;
   const {shipment:s,details:d}=result;
-  const invoice=d && '/api/orders/'+d.id+'/invoice/pdf?type=shop_order';
-  const pdf=d?.admin && '/api/admin/orders/'+d.id+'/shipments/'+s.shipment_id+'/pdf';
   return <main className="orderTrack"><header><Image src="/logo.png" width={60} height={60} alt="MTBOSS"/><div><h1>Order Details</h1><p>{s.reference} ? Placed {date(s.placed_at)}</p></div><strong>{label(s.order_status)}</strong></header>
-    <div className="trackColumns"><div>
+    <div className={d ? "trackColumns" : undefined}><div>
     {d?<Products items={d.items}/>:<section><h2>Your order</h2><p>Sign in with the account used to place this order to see items, payment and delivery details.</p><Link className="verifyOrder" href={'/login?redirect='+encodeURIComponent('/track/'+token)}>Verify to view order details</Link></section>}
-    <section id="shipment-progress"><h2>Track shipment</h2><p>MT-{s.shipment_id} ? Package {s.package_number} of {s.total_packages}</p><p>{s.courier_name}{d?.awb && ' ? AWB '+d.awb}</p><strong>{label(s.status)}</strong>
-    <ol>{s.timeline.map((e,i)=><li key={i}><b>{e.title}</b><time>{date(e.at)}</time></li>)}</ol></section></div>
-    <aside>{d && <><Summary s={d.summary}/><section><h2>Delivery details</h2><b>{d.address.name}</b><p>{[d.address.address,d.address.line2,d.address.city,d.address.state,d.address.pin].filter(Boolean).join(', ')}</p><p>{d.address.phone}</p></section></>}
-    <section className="trackActions"><h2>Order actions</h2><a href="#shipment-progress">Track shipment</a>
-    {d && <><a href={invoice} target="_blank" rel="noreferrer">View invoice</a><a href={invoice+'&disposition=attachment'}>Download invoice</a><Link href="/material-orders">Back to My Orders</Link></>}
-    {pdf && <><Link href={'/dashboard?tab=orders-history&order='+encodeURIComponent(s.reference)}>View admin order</Link><a href={pdf} target="_blank" rel="noreferrer">Print shipping label</a><a href={pdf+'?download=1'}>Download shipping label</a></>}
-    <Link href="/contact">Contact support</Link></section></aside></div></main>;
+    </div>
+    {d && <aside><Summary s={d.summary}/><section><h2>Delivery details</h2><b>{d.address.name}</b><p>{[d.address.address,d.address.line2,d.address.city,d.address.state,d.address.pin].filter(Boolean).join(', ')}</p><p>{d.address.phone}</p></section></aside>}
+    </div></main>;
 }
