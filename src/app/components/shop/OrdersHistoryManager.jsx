@@ -190,6 +190,10 @@ function parseCustomerSearch(query) {
   return { name: trimmed, phone: '', isPhone: false };
 }
 
+const getAuthToken = () => {
+    return localStorage.getItem('token') || localStorage.getItem('admin-token') || '';
+  };
+
 export default function OrdersHistoryManager({ isDarkMode = false }) {
   const [orders, setOrders] = useState([]);
   const [summary, setSummary] = useState({
@@ -284,9 +288,7 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
   const [loadingCustomerOrders, setLoadingCustomerOrders] = useState(false);
   const [customerOrdersError, setCustomerOrdersError] = useState(null);
 
-  const getAuthToken = () => {
-    return localStorage.getItem('token') || localStorage.getItem('admin-token') || '';
-  };
+
 
   // Fetch orders from API
   const fetchOrders = useCallback(async () => {
@@ -398,7 +400,7 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
   };
 
   // Open Bill Modal
-  const handleViewBill = async (orderId) => {
+  const handleViewBill = useCallback(async (orderId) => {
     setLoadingBill(true);
     setStatusSuccessMsg('');
     try {
@@ -418,7 +420,12 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
     } finally {
       setLoadingBill(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const ref = new URLSearchParams(window.location.search).get('order');
+    if (ref && /^[\w-]{1,80}$/.test(ref)) handleViewBill(ref);
+  }, [handleViewBill]);
 
   // Update Status from Dropdown inside Bill Modal
   const handleUpdateStatus = async (newStatus) => {

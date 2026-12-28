@@ -164,13 +164,13 @@ export default function ClientLayout({ children }) {
       className={`transition-colors duration-500 ${isShopPage ? "shop-route" : "overflow-x-clip"} ${isDarkMode ? "bg-black text-white" : "bg-white text-black"}`}
     >
       <PrivacyConsentGuard />
-      {!isSoftwarePanel && <FreeWhatsAppNotifier />}
+      {!pathname?.startsWith("/track/") && !isSoftwarePanel && <FreeWhatsAppNotifier />}
       {!isAdminDashboard && !isSeoWorkspace && <Navbar isDarkMode={isDarkMode} toggleTheme={toggleTheme} />}
       {children}
       {!isAdminDashboard && !isSeoWorkspace && <Footer />}
 
       {/* Floating Chatbot Assistant Widget - ONLY on public website, NEVER on software panels */}
-      {!isSoftwarePanel && deferredWidgetsReady && <ChatbotWidget isDarkMode={isDarkMode} />}
+      {!pathname?.startsWith("/track/") && !isSoftwarePanel && deferredWidgetsReady && <ChatbotWidget isDarkMode={isDarkMode} />}
 
       {/* On-arrival consultation popup is exclusive to the home page. */}
       {deferredWidgetsReady && isHomePage && !homePopupDismissed && (
@@ -178,7 +178,7 @@ export default function ClientLayout({ children }) {
       )}
 
       {/* Floating call support button - ONLY on public website, NEVER on software panels */}
-      {!isSoftwarePanel && COMPANY_CONTACT.telHref && <a
+      {!pathname?.startsWith("/track/") && !isSoftwarePanel && COMPANY_CONTACT.telHref && <a
         href={COMPANY_CONTACT.telHref}
         aria-label={`Call MTBOSS at ${COMPANY_CONTACT.phone}`}
         title={`Call ${COMPANY_CONTACT.phone}`}
@@ -188,7 +188,7 @@ export default function ClientLayout({ children }) {
           <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 3.09 5.18 2 2 0 0 1 5.08 3h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.68 2.79a2 2 0 0 1-.45 2.11L9.04 10.9a16 16 0 0 0 4.06 4.06l1.28-1.27a2 2 0 0 1 2.11-.45c.89.33 1.83.56 2.79.68A2 2 0 0 1 22 16.92z" />
         </svg>
       </a>}
-      {!isSoftwarePanel && <a
+      {!pathname?.startsWith("/track/") && !isSoftwarePanel && <a
         href={COMPANY_CONTACT.whatsappHref}
         target="_blank"
         rel="noopener noreferrer"

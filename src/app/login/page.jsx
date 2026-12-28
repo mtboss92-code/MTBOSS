@@ -104,7 +104,7 @@ export default function LoginPage() {
         window.dispatchEvent(new Event('userLoggedIn'));
         const destination =
           data.user?.role === 'admin'
-            ? (data.redirectTo || '/dashboard')
+            ? (redirectParam.startsWith('/track/') ? redirectParam : data.redirectTo || '/dashboard')
             : (redirectParam || data.redirectTo || '/userdashboard');
         router.replace(destination);
       } else {
