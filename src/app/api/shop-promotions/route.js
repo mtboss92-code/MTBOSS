@@ -117,7 +117,7 @@ export async function GET(req) {
       );
     }
     const result = await pool.query(
-      `SELECT * FROM shop_promotions ${isAdmin ? '' : 'WHERE is_active=TRUE'} ORDER BY min_cart_value ASC, id DESC`
+      `SELECT *, to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(end_date, 'YYYY-MM-DD') AS end_date FROM shop_promotions ${isAdmin ? '' : 'WHERE is_active=TRUE'} ORDER BY min_cart_value ASC, id DESC`
     );
     const data = result.rows.map(serialize).filter((promo) => isAdmin || promotionIsCurrentlyActive(promo));
     if (!isAdmin) {

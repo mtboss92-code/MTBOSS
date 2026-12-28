@@ -467,7 +467,7 @@ export default function ShopCouponsManager() {
                         </label>
                       ))}
                     </div>
-                    <small>Leave all unchecked to apply across all products & materials.</small>
+                    <small>Select categories to feature this promotion on the mobile home screen. Leave all unchecked for a storewide promotion.</small>
                   </fieldset>
                 </div>
 
