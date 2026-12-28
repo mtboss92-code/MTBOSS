@@ -15,13 +15,15 @@ const ensureTable = createInitializationGuard(async () => {
       professional_name  VARCHAR(200),
       professional_email VARCHAR(200),
       enquirer_name      VARCHAR(200) NOT NULL,
-      enquirer_email     VARCHAR(200) NOT NULL,
+      enquirer_email     VARCHAR(200),
       enquirer_phone     VARCHAR(20),
       message            TEXT NOT NULL,
       is_read            BOOLEAN DEFAULT FALSE,
       created_at         TIMESTAMP DEFAULT NOW()
     )
   `);
+  // Existing installations may have created this column as NOT NULL.
+  await pool.query(`ALTER TABLE professional_enquiries ALTER COLUMN enquirer_email DROP NOT NULL`);
 });
 
 // POST — anyone can send an enquiry to a professional
@@ -36,20 +38,21 @@ export async function POST(req) {
       message,
     } = await req.json();
     const cleanName = cleanText(enquirer_name);
-    const cleanEmail = cleanText(enquirer_email).toLowerCase();
-    const cleanPhone = enquirer_phone ? normalizePhone(enquirer_phone) : null;
+    const cleanEmail = cleanText(enquirer_email).toLowerCase() || null;
+    const cleanPhone = normalizePhone(enquirer_phone);
 
-    if (!professional_id || !cleanName || !cleanEmail || !message) {
+    if (!professional_id || !cleanName || !cleanPhone || !message) {
       return NextResponse.json(
-        { error: 'professional_id, enquirer_name, enquirer_email and message are required' },
+        { error: 'professional_id, enquirer_name, enquirer_phone and message are required' },
         { status: 400 }
       );
     }
     const contactError = validateContactFields({
       name: cleanName,
       email: cleanEmail,
-      phone: cleanPhone || undefined,
-      phoneRequired: false,
+      phone: cleanPhone,
+      phoneRequired: true,
+      emailRequired: false,
       nameLabel: 'Enquirer name',
     });
     if (contactError) return NextResponse.json({ error: contactError }, { status: 400 });

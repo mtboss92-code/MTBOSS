@@ -176,7 +176,7 @@ function EnquiryModal({ professional, isDark, onClose }) {
 
   async function handleSend(e) {
     e.preventDefault();
-    if (!form.name || !form.email || !form.message) { setErr('Name, email and message are required.'); return; }
+    if (!form.name || !form.phone || !form.message) { setErr('Name, phone number and message are required.'); return; }
     setSending(true); setErr('');
     try {
       const res = await fetch('/api/professional-enquiries', {
@@ -209,8 +209,8 @@ function EnquiryModal({ professional, isDark, onClose }) {
             <h3 style={{ color:t.text,margin:'0 0 20px',fontSize:'20px',fontWeight:800 }}>{professional.name}</h3>
             {err && <div style={{ background:isDark?'#2d1515':'#fee2e2',color:'#ef4444',padding:'8px 12px',borderRadius:'4px',fontSize:'12px',marginBottom:'12px' }}>{err}</div>}
             <form onSubmit={handleSend} style={{ display:'flex',flexDirection:'column',gap:'12px' }}>
-              {[['name','Your Name','text'],['email','Your Email','email'],['phone','Phone (optional)','tel']].map(([k,ph,type])=>(
-                <input key={k} type={type} placeholder={ph} value={form[k]} onChange={set(k)} style={inp} />
+              {[['name','Your Name *','text'],['email','Your Email (optional)','email'],['phone','Phone *','tel']].map(([k,ph,type])=>(
+                <input key={k} type={type} required={k === 'name' || k === 'phone'} placeholder={ph} value={form[k]} onChange={set(k)} style={inp} />
               ))}
               <textarea placeholder="Your message…" value={form.message} onChange={set('message')} rows={4} style={{...inp,resize:'vertical'}} />
               <button type="submit" disabled={sending}

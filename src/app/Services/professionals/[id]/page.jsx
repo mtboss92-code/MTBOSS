@@ -79,7 +79,7 @@ export default function ProfessionalProfilePage() {
 
   async function handleEnquiry(e) {
     e.preventDefault();
-    if (!form.name || !form.email || !form.message) { setErr('Name, email and message are required.'); return; }
+    if (!form.name || !form.phone || !form.message) { setErr('Name, phone number and message are required.'); return; }
     setSending(true); setErr('');
     try {
       const res = await fetch('/api/professional-enquiries', {
@@ -363,7 +363,7 @@ export default function ProfessionalProfilePage() {
                 <div style={{ width: '72px', height: '72px', background: t.accent, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '30px', color: t.accentFg }}>✓</div>
                 <h3 style={{ color: t.text, margin: '0 0 10px', fontSize: '22px', fontWeight: 800, textTransform: 'uppercase' }}>Enquiry Received!</h3>
                 <p style={{ color: t.sub, fontSize: '14px', margin: '0 0 28px', maxWidth: '400px', marginLeft: 'auto', marginRight: 'auto', lineHeight: '1.7' }}>
-                  Our team has received your enquiry for <strong style={{ color: t.text }}>{pro.name}</strong>. We will review your request and get in touch with you on <strong style={{ color: t.text }}>{form.email}</strong> to facilitate the connection.
+                  Our team has received your enquiry for <strong style={{ color: t.text }}>{pro.name}</strong>. We will review your request and get in touch with you on <strong style={{ color: t.text }}>{form.phone}</strong> to facilitate the connection.
                 </p>
                 <button onClick={() => { setSent(false); setForm({ name: '', email: '', phone: '', message: '' }); }}
                   style={{ background: t.accent, color: t.accentFg, border: 'none', padding: '12px 32px', cursor: 'pointer', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
@@ -387,12 +387,12 @@ export default function ProfessionalProfilePage() {
                       <input className="enq-inp" style={inp} placeholder="Full name" value={form.name} onChange={set('name')} />
                     </div>
                     <div>
-                      <label style={{ fontSize: '10px', fontWeight: 700, color: t.muted, textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: '6px' }}>Email Address <RequiredAsterisk /></label>
+                      <label style={{ fontSize: '10px', fontWeight: 700, color: t.muted, textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: '6px' }}>Email Address (optional)</label>
                       <input className="enq-inp" style={inp} type="email" placeholder="you@example.com" value={form.email} onChange={set('email')} />
                     </div>
                     <div>
-                      <label style={{ fontSize: '10px', fontWeight: 700, color: t.muted, textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: '6px' }}>Phone (optional)</label>
-                      <input className="enq-inp" style={inp} type="tel" placeholder="+91 98765 43210" value={form.phone} onChange={set('phone')} />
+                      <label style={{ fontSize: '10px', fontWeight: 700, color: t.muted, textTransform: 'uppercase', letterSpacing: '0.07em', display: 'block', marginBottom: '6px' }}>Phone <RequiredAsterisk /></label>
+                      <input className="enq-inp" style={inp} type="tel" required placeholder="+91 98765 43210" value={form.phone} onChange={set('phone')} />
                     </div>
                   </div>
                   <div style={{ marginBottom: '20px' }}>
