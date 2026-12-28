@@ -1,7 +1,7 @@
 'use client';
 
 import { api } from '../api';
-import { getDefaultUnitForMaterial, isEditableWithin48Hours, today } from '../shared';
+import { getDefaultUnitForMaterial, isAttendanceEditable, today } from '../shared';
 
 export function registerAttendancePay(ctx, h) {
   const { attendanceDate, attendanceDetailModal, attendanceRows, editingLaborId, editingLaborPaymentId, editingVendorPaymentId, laborAttendanceDate, laborAttendanceRows, laborForm, laborPaymentFilterFrom, laborPaymentFilterLabor, laborPaymentFilterTo, laborPaymentForm, loadDailyAttendance, loadLaborAttendance, loadLaborPayments, loadProjectLaborAttendanceHistory, loadProjectLabors, loadProjectVendorAttendanceHistory, loadVendorPayments, project, selectedLabor, selectedLaborIds, selectedVendor, setAddLaborModal, setAttendanceDetailModal, setEditingLaborId, setEditingLaborPaymentId, setEditingVendorPaymentId, setLaborAttendanceRows, setLaborForm, setLaborPaymentForm, setLaborPaymentModal, setLockedContractorId, setMessage, setModalError, setSavingAttendance, setSavingAttendanceDetail, setSavingLaborAttendance, setSelectedLaborIds, setSupplyForm, setSupplyModal, setVendorPaymentForm, setVendorPaymentModal, supplyForm, vendorPaymentForm } = ctx;
@@ -158,8 +158,8 @@ const saveLabor = async (e) => {
 
 /* Bulk checkbox controls intentionally removed; attendance is per worker. */
   const applyBulkStatus = (status) => {
-    if (!isEditableWithin48Hours(laborAttendanceDate)) {
-      setMessage(`❌ 48 hours se purani date par attendance edit nahi kar sakte.`);
+    if (!isAttendanceEditable(laborAttendanceDate)) {
+      setMessage(`❌ 5 din se purani date par attendance edit nahi kar sakte.`);
       return;
     }
     const selectedSet = new Set(selectedLaborIds);
@@ -188,8 +188,8 @@ const saveLabor = async (e) => {
 
 const saveAllLaborAttendance = async (customRows, includeUntouched = false) => {
     if (!project?.id) return;
-    if (!isEditableWithin48Hours(laborAttendanceDate)) {
-      setMessage(`❌ Sirf pichle 48 hours (aaj aur pichle 2 din) ki attendance save ki ja sakti hai.`);
+    if (!isAttendanceEditable(laborAttendanceDate)) {
+      setMessage(`❌ Sirf aaj aur pichle 5 din ki attendance save ki ja sakti hai.`);
       return;
     }
     const rowsToSave = (customRows || laborAttendanceRows).filter((row) =>

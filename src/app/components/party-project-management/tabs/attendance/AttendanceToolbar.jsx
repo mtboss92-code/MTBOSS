@@ -2,7 +2,7 @@
 
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
-import { isEditableWithin48Hours, today } from '../../shared';
+import { isAttendanceEditable, today } from '../../shared';
 
 export default function AttendanceToolbar() {
   const {
@@ -56,7 +56,7 @@ export default function AttendanceToolbar() {
               }}
               style={{ maxWidth: 170 }}
             />
-            <button onClick={saveAllAttendance} disabled={savingAttendance || !isEditableWithin48Hours(attendanceDate) || !attendanceRows.some((row) => row.dirty)}>
+            <button onClick={saveAllAttendance} disabled={savingAttendance || !isAttendanceEditable(attendanceDate) || !attendanceRows.some((row) => row.dirty)}>
               {savingAttendance ? 'Saving...' : `💾 Save Attendance (${attendanceRows.filter((row) => row.dirty).length} marked)`}
             </button>
             {attendanceRows.some((r) => r.is_marked) ? (
@@ -100,8 +100,8 @@ export default function AttendanceToolbar() {
             )}
             <button
               onClick={() => saveAllLaborAttendance()}
-              disabled={savingLaborAttendance || !isEditableWithin48Hours(laborAttendanceDate)}
-              style={{ opacity: !isEditableWithin48Hours(laborAttendanceDate) ? 0.6 : 1 }}
+              disabled={savingLaborAttendance || !isAttendanceEditable(laborAttendanceDate)}
+              style={{ opacity: !isAttendanceEditable(laborAttendanceDate) ? 0.6 : 1 }}
             >
               {savingLaborAttendance ? 'Saving...' : '💾 Save Attendance'}
             </button>
@@ -146,8 +146,8 @@ export default function AttendanceToolbar() {
             )}
             <button
               onClick={saveAllStaffAttendance}
-              disabled={savingStaffAttendance || !isEditableWithin48Hours(staffAttendanceDate) || !staffDailyAttendance.some((row) => row.dirty)}
-              style={{ opacity: !isEditableWithin48Hours(staffAttendanceDate) ? 0.6 : 1 }}
+              disabled={savingStaffAttendance || !isAttendanceEditable(staffAttendanceDate) || !staffDailyAttendance.some((row) => row.dirty)}
+              style={{ opacity: !isAttendanceEditable(staffAttendanceDate) ? 0.6 : 1 }}
             >
               {savingStaffAttendance
                 ? 'Saving...'

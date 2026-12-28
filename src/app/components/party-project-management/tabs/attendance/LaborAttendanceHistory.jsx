@@ -2,7 +2,7 @@
 
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
-import { formatDateIST, isSameDayIST, INR } from '../../shared';
+import { formatDateIST, isAttendanceEditable, INR } from '../../shared';
 
 export default function LaborAttendanceHistory() {
   const {
@@ -37,7 +37,7 @@ export default function LaborAttendanceHistory() {
             <tbody>
               {projectLaborAttendanceHistory.map((h, i) => {
                 const dateStr = formatDateIST(h.attendance_date);
-                const isTodayEntry = isSameDayIST(h.attendance_date || h.created_at);
+                const isTodayEntry = isAttendanceEditable(h.attendance_date || h.created_at);
                 return (
                   <tr
                     key={h.id || i}

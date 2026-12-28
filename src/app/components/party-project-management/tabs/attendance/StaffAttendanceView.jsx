@@ -2,7 +2,7 @@
 
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
-import { calculateTimedAttendance, isEditableWithin48Hours, INR } from '../../shared';
+import { calculateTimedAttendance, isAttendanceEditable, INR } from '../../shared';
 
 export default function StaffAttendanceView() {
   const {
@@ -14,7 +14,7 @@ export default function StaffAttendanceView() {
     <>
       <style jsx>{pmStyles}</style>
       {(() => {
-        const isStaffDateToday = isEditableWithin48Hours(staffAttendanceDate);
+        const isStaffDateToday = isAttendanceEditable(staffAttendanceDate);
         return (
           <div>
           <div className="card">
@@ -320,7 +320,7 @@ export default function StaffAttendanceView() {
                         <td style={{ fontSize: 12, color: '#94a3b8' }}>{h.created_by || '—'}</td>
                         <td style={{ fontSize: 12, color: '#94a3b8' }}>{h.note || '—'}</td>
                         <td style={{ textAlign: 'right' }}>
-                          {isEditableWithin48Hours(String(h.attendance_date).slice(0, 10)) ? (
+                          {isAttendanceEditable(String(h.attendance_date).slice(0, 10)) ? (
                             <button
                               type="button"
                               className="active-btn"

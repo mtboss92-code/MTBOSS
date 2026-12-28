@@ -102,7 +102,7 @@ export default function AttendanceDetailModal() {
             >
               <span style={{ fontSize: 16 }}>🔒</span>
               <div>
-                <strong>Read Only (Locked):</strong> Attendance records older than 48 hours cannot be modified. They can only be edited within 48 hours of creation.
+                <strong>Read Only (Locked):</strong> Attendance can only be filled or edited for today and the previous 5 days. Older attendance dates are read only.
               </div>
             </div>
           )}

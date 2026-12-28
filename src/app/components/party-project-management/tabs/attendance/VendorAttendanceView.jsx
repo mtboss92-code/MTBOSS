@@ -2,7 +2,7 @@
 
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
-import { calculateTimedAttendance, computeVendorWage, INR, formatDateIST, isSameDayIST } from '../../shared';
+import { calculateTimedAttendance, computeVendorWage, INR, formatDateIST, isAttendanceEditable } from '../../shared';
 
 export default function VendorAttendanceView() {
   const {
@@ -256,7 +256,7 @@ export default function VendorAttendanceView() {
       <tbody>
         {projectVendorAttendanceHistory.map((h, i) => {
           const dateStr = formatDateIST(h.attendance_date);
-          const isToday = isSameDayIST(h.attendance_date || h.created_at);
+          const isToday = isAttendanceEditable(h.attendance_date || h.created_at);
           return (
             <tr
               key={h.id || i}

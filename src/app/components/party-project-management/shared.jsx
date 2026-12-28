@@ -2,6 +2,7 @@
 
 import React, { useId, useState } from 'react';
 import RequiredAsterisk from '../shared/RequiredAsterisk';
+export { isAttendanceEditable } from '@/lib/attendance-edit-window';
 
 export function today() {
   try {

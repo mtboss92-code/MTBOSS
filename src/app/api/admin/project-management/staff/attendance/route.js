@@ -1,6 +1,7 @@
+import { isAttendanceEditable } from '@/lib/attendance-edit-window';
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
-import { ensureStaffSchema, actorFromAdmin, writePmPhase2Audit, assertAgentAccess, isWithin48HoursIST } from '@/lib/project-management';
+import { ensureStaffSchema, actorFromAdmin, writePmPhase2Audit, assertAgentAccess } from '@/lib/project-management';
 
 const validDate = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) && !Number.isNaN(Date.parse(x));
 const validTime = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x || ''));
@@ -126,11 +127,11 @@ export async function POST(req) {
           return NextResponse.json({ success: false, error: 'In Time aur Out Time valid format (HH:MM) mein honi chahiye.' }, { status: 400 });
         }
 
-        if (!isWithin48HoursIST(attendanceDate)) {
+        if (!isAttendanceEditable(attendanceDate)) {
           await c.query('ROLLBACK');
           return NextResponse.json({
             success: false,
-            error: 'Attendance sirf pichle 48 hours (aaj aur pichle 2 din) ki mark ya edit ki ja sakti hai.'
+            error: 'Attendance sirf aaj aur pichle 5 din ki mark ya edit ki ja sakti hai.'
           }, { status: 400 });
         }
 

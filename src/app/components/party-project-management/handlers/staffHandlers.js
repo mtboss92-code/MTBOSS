@@ -1,6 +1,6 @@
 'use client';
 
-import { calculateTimedAttendance, isEditableWithin48Hours, staffBlank, today } from '../shared';
+import { calculateTimedAttendance, isAttendanceEditable, staffBlank, today } from '../shared';
 import { api } from '../api';
 
 export function registerStaffHandlers(ctx, h) {
@@ -33,8 +33,8 @@ const computeStaffWage = (salaryRate, payType, status, shiftType = 'day', overti
 
 const saveAllStaffAttendance = async () => {
     if (!project?.id) return;
-    if (!isEditableWithin48Hours(staffAttendanceDate)) {
-      setMessage('❌ Sirf pichle 48 hours (aaj aur pichle 2 din) ki attendance save ki ja sakti hai.');
+    if (!isAttendanceEditable(staffAttendanceDate)) {
+      setMessage('❌ Sirf aaj aur pichle 5 din ki attendance save ki ja sakti hai.');
       return;
     }
     setSavingStaffAttendance(true);

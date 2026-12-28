@@ -2,7 +2,7 @@
 
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
-import { calculateTimedAttendance, isEditableWithin48Hours, INR, computeLaborWage, today } from '../../shared';
+import { calculateTimedAttendance, isAttendanceEditable, INR, computeLaborWage, today } from '../../shared';
 
 export default function LaborAttendanceTable() {
   const {
@@ -23,7 +23,7 @@ export default function LaborAttendanceTable() {
     <>
       <style jsx>{pmStyles}</style>
       {(() => {
-        const isLaborDateToday = isEditableWithin48Hours(laborAttendanceDate);
+        const isLaborDateToday = isAttendanceEditable(laborAttendanceDate);
         const visibleLaborAttendanceRows = laborAttendanceRows.filter((r) => {
           const isContractor = Boolean(r.project_vendor_id || r.vendor_name);
           if (laborAttendanceSection === 'direct' && isContractor) return false;
