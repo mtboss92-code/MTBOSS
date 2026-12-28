@@ -354,7 +354,6 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
     setCustomerQuery('');
     setDebouncedCustomerQuery('');
     setStatusFilter('all');
-    setTypeFilter('all');
     setCityFilter('');
     setDeliveryFrom('');
     setDeliveryTo('');
@@ -553,7 +552,6 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
     Boolean(search.trim()),
     Boolean(customerQuery.trim()),
     Boolean(statusFilter && statusFilter !== 'all'),
-    Boolean(typeFilter && typeFilter !== 'all'),
     Boolean(cityFilter && cityFilter.trim() && cityFilter !== 'all'),
     Boolean(deliveryFrom),
     Boolean(deliveryTo),
@@ -1093,45 +1091,6 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
             </select>
           </div>
 
-          {/* Row 1, Col 4: Order Type (Dropdown matching Status) */}
-          <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: textMuted,
-                marginBottom: '5px',
-              }}
-            >
-              Order Type
-            </label>
-            <select
-              value={typeFilter}
-              onChange={(e) => {
-                setTypeFilter(e.target.value);
-                setActivePage(1);
-              }}
-              className="orders-filter-input"
-              style={{
-                width: '100%',
-                height: '38px',
-                padding: '8px 10px',
-                borderRadius: '6px',
-                border: `1px solid ${cardBorder}`,
-                backgroundColor: isDarkMode ? '#0f172a' : '#ffffff',
-                color: textPrimary,
-                fontSize: '0.85rem',
-                boxSizing: 'border-box',
-                cursor: 'pointer',
-              }}
-            >
-              <option value="all">All Orders</option>
-              <option value="shop_order">Shop Orders</option>
-              <option value="service_booking">Service Bookings</option>
-            </select>
-          </div>
-
           {/* Row 1, Col 5: Delivery City (Dropdown matching Status) */}
           <div>
             <label
@@ -1300,6 +1259,25 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
         </div>
       )}
 
+      <div role="group" aria-label="Order history view" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+        {[
+          { value: 'all', label: 'All' },
+          { value: 'shop_order', label: 'Orders' },
+          { value: 'service_booking', label: 'Services' },
+        ].map((view) => {
+          const selected = typeFilter === view.value;
+          return (
+            <button key={view.value} type="button" aria-pressed={selected}
+              onClick={() => { setTypeFilter(view.value); setActivePage(1); }}
+              style={{ padding: '9px 18px', borderRadius: '8px', border: `1px solid ${selected ? '#299df4' : cardBorder}`,
+                backgroundColor: selected ? '#299df4' : cardBg, color: selected ? '#ffffff' : textPrimary,
+                fontWeight: 700, cursor: 'pointer' }}>
+              {view.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* ── Orders Table Panel ── */}
       <div
         style={{
@@ -1341,7 +1319,7 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
                 <tr>
                   <td colSpan={11} style={{ padding: '48px', textAlign: 'center', color: textMuted }}>
                     <div style={{ fontSize: '2rem', marginBottom: '8px' }}>🔍</div>
-                    <div style={{ fontWeight: 700, fontSize: '1.1rem', color: textPrimary }}>No Orders Found</div>
+                    <div style={{ fontWeight: 700, fontSize: '1.1rem', color: textPrimary }}>{typeFilter === 'service_booking' ? 'No Services Found' : typeFilter === 'shop_order' ? 'No Orders Found' : 'No History Found'}</div>
                     <div style={{ fontSize: '0.85rem', marginTop: '4px' }}>
                       Try adjusting your search criteria or resetting filters.
                     </div>
