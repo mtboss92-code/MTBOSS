@@ -1,5 +1,6 @@
 'use client';
 
+import ShipmentLabelPanel from './ShipmentLabelPanel';
 import React, { useState, useEffect, useCallback, useTransition } from 'react';
 import { formatIndianPhone, toIndianPhoneTel } from '@/lib/phone-utils';
 import { ActionIconButton } from '@/app/components/ui/icons';
@@ -2053,6 +2054,8 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
                   </div>
                 </div>
               </div>
+
+              <ShipmentLabelPanel key={selectedOrder.id} order={selectedOrder} dark={isDarkMode} />
 
               {/* Items Table */}
               <div>

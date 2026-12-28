@@ -354,6 +354,7 @@ export async function getAdminOrderById(orderId, { type } = {}) {
       'shop_order' AS type,
       'Shop Material' AS type_label,
       me.user_id AS customer_id,
+      me.product_id,
       COALESCE(me.user_name, u.name, 'Customer') AS customer_name,
       COALESCE(me.user_phone, u.phone, 'N/A') AS customer_phone,
       COALESCE(me.user_email, u.email, 'N/A') AS customer_email,
