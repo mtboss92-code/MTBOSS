@@ -30,6 +30,8 @@ const RETURN_STATUS_LABELS = {
   REQUESTED: 'Return requested',
   APPROVED: 'Return approved',
   PICKED_UP: 'Picked up',
+  INSPECTED: 'Inspected',
+  PROCESSING: 'Refund / replacement processing',
   COMPLETED: 'Return completed',
   REJECTED: 'Return rejected',
 };
@@ -65,6 +67,13 @@ const RETURN_NEXT_ACTIONS = {
     { status: 'REJECTED', label: 'Reject return' },
   ],
   PICKED_UP: [
+    { status: 'INSPECTED', label: 'Mark inspected' },
+  ],
+  INSPECTED: [
+    { status: 'PROCESSING', label: 'Start processing' },
+    { status: 'REJECTED', label: 'Reject return' },
+  ],
+  PROCESSING: [
     { status: 'COMPLETED', label: 'Mark completed' },
   ],
 };
@@ -73,6 +82,8 @@ const RETURN_FLOW_STEPS = [
   { key: 'REQUESTED', label: 'Requested' },
   { key: 'APPROVED', label: 'Approved' },
   { key: 'PICKED_UP', label: 'Picked up' },
+  { key: 'INSPECTED', label: 'Inspected' },
+  { key: 'PROCESSING', label: 'Processing' },
   { key: 'COMPLETED', label: 'Completed' },
 ];
 
@@ -112,7 +123,7 @@ function returnTone(status) {
 function canCustomerRequestReturn(order) {
   if (!['delivered', 'fulfilled'].includes(order.status)) return false;
   const rs = order.return_status || 'NONE';
-  if (['REQUESTED', 'APPROVED', 'PICKED_UP', 'COMPLETED'].includes(rs)) return false;
+  if (['REQUESTED', 'APPROVED', 'PICKED_UP', 'INSPECTED', 'PROCESSING', 'COMPLETED'].includes(rs)) return false;
   const deliveredAt = order.fulfilled_at || order.updated_at || order.created_at;
   if (!deliveredAt) return true;
   const ageMs = Date.now() - new Date(deliveredAt).getTime();

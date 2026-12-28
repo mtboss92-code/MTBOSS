@@ -38,8 +38,15 @@ function isWithinReturnWindow(order) {
   return ms <= MATERIAL_RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 }
 
-const ACTIVE_RETURN_STATUSES = ['REQUESTED', 'APPROVED', 'PICKED_UP', 'COMPLETED'];
-const PATCH_STATUSES = ['APPROVED', 'PICKED_UP', 'COMPLETED', 'REJECTED'];
+const ACTIVE_RETURN_STATUSES = ['REQUESTED', 'APPROVED', 'PICKED_UP', 'INSPECTED', 'PROCESSING', 'COMPLETED'];
+const PATCH_STATUSES = ['APPROVED', 'PICKED_UP', 'INSPECTED', 'PROCESSING', 'COMPLETED', 'REJECTED'];
+const RETURN_TRANSITIONS = {
+  REQUESTED: ['APPROVED', 'REJECTED'],
+  APPROVED: ['PICKED_UP', 'REJECTED'],
+  PICKED_UP: ['INSPECTED'],
+  INSPECTED: ['PROCESSING', 'REJECTED'],
+  PROCESSING: ['COMPLETED'],
+};
 
 async function creditWalletRefund(client, { userId, orderId, orderReference, amount }) {
   if (!userId || !(amount > 0)) return false;
@@ -272,7 +279,7 @@ export async function PATCH(req, { params }) {
     }
 
     const body = await req.json();
-    const { status, admin_notes, pickup_date, action } = body;
+    const { status, admin_notes, pickup_date, action, refund_reference } = body;
 
     await client.query('BEGIN');
 
@@ -317,6 +324,11 @@ export async function PATCH(req, { params }) {
         await client.query('ROLLBACK');
         return NextResponse.json({ success: false, error: 'No pending manual refund on this return' }, { status: 400 });
       }
+      if (!String(refund_reference || '').trim()) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ success: false, error: 'Refund transaction reference is required' }, { status: 400 });
+      }
+      const refundNote = [admin_notes, `Refund reference: ${String(refund_reference).trim()}`].filter(Boolean).join(' | ');
       const updatedReturn = await client.query(
         `UPDATE product_returns
             SET refund_status = 'PROCESSED',
@@ -324,7 +336,7 @@ export async function PATCH(req, { params }) {
                 updated_at = NOW()
           WHERE id = $2
           RETURNING *`,
-        [admin_notes || null, returnRecord.id]
+        [refundNote, returnRecord.id]
       );
       await client.query(
         `UPDATE material_enquiries
@@ -337,7 +349,7 @@ export async function PATCH(req, { params }) {
         orderId: order.id,
         status: order.status,
         title: 'Manual Refund Marked Processed',
-        note: admin_notes || `UPI/manual refund marked processed for ${order.order_reference || order.id}.`,
+        note: refundNote,
         actorRole: actor.role,
         actorId: actor.id,
         actorName: actor.name || 'Admin',
@@ -357,6 +369,20 @@ export async function PATCH(req, { params }) {
         { success: false, error: `Return is already ${returnRecord.status} and cannot be changed` },
         { status: 409 }
       );
+    }
+
+    if (!RETURN_TRANSITIONS[returnRecord.status]?.includes(status)) {
+      await client.query('ROLLBACK');
+      return NextResponse.json({ success: false, error: `Cannot change return from ${returnRecord.status} to ${status}` }, { status: 409 });
+    }
+    if ((status === 'REJECTED' || status === 'INSPECTED' || status === 'PROCESSING') && !String(admin_notes || '').trim()) {
+      await client.query('ROLLBACK');
+      return NextResponse.json({ success: false, error: 'Add a review note for this decision' }, { status: 400 });
+    }
+    if (status === 'COMPLETED' && returnRecord.action_type === 'REFUND' &&
+      Number(order.grand_total || 0) > 0 && order.payment_status !== 'PAID' && Number(order.amount_received || 0) <= 0) {
+      await client.query('ROLLBACK');
+      return NextResponse.json({ success: false, error: 'Verify the collected payment before completing the refund' }, { status: 409 });
     }
 
     const updatedReturnRes = await client.query(
@@ -441,6 +467,8 @@ export async function PATCH(req, { params }) {
     const eventTitles = {
       APPROVED: 'Return Request Approved',
       PICKED_UP: 'Material Picked Up from Site',
+      INSPECTED: 'Returned Material Inspected',
+      PROCESSING: 'Refund or Replacement Processing',
       COMPLETED:
         returnRecord.action_type === 'REFUND'
           ? (refundProcessed ? 'Return Refund Completed' : 'Return Completed — Manual Refund Pending')

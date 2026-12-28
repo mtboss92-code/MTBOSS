@@ -34,6 +34,8 @@ export const MATERIAL_RETURN_STATUSES = [
     'REQUESTED',
     'APPROVED',
     'PICKED_UP',
+    'INSPECTED',
+    'PROCESSING',
     'COMPLETED',
     'REJECTED',
 ];
@@ -64,6 +66,8 @@ export const RETURN_FLOW_STEPS = [
     { key: 'REQUESTED', label: 'Requested' },
     { key: 'APPROVED', label: 'Approved' },
     { key: 'PICKED_UP', label: 'Picked up' },
+    { key: 'INSPECTED', label: 'Inspected' },
+    { key: 'PROCESSING', label: 'Processing' },
     { key: 'COMPLETED', label: 'Completed' },
 ];
 

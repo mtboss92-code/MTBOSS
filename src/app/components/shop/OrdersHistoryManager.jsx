@@ -1,6 +1,7 @@
 'use client';
 
 import ShipmentLabelPanel from './ShipmentLabelPanel';
+import ReturnsManager from './ReturnsManager';
 import React, { useState, useEffect, useCallback, useTransition } from 'react';
 import { formatIndianPhone, toIndianPhoneTel } from '@/lib/phone-utils';
 import { ActionIconButton } from '@/app/components/ui/icons';
@@ -221,6 +222,7 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
   const [debouncedCustomerQuery, setDebouncedCustomerQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [showReturns, setShowReturns] = useState(false);
   const [cityFilter, setCityFilter] = useState('');
   const [deliveryFrom, setDeliveryFrom] = useState('');
   const [deliveryTo, setDeliveryTo] = useState('');
@@ -1264,11 +1266,12 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
           { value: 'all', label: 'All' },
           { value: 'shop_order', label: 'Orders' },
           { value: 'service_booking', label: 'Services' },
+          { value: 'returns', label: 'Returns' },
         ].map((view) => {
-          const selected = typeFilter === view.value;
+          const selected = view.value === 'returns' ? showReturns : !showReturns && typeFilter === view.value;
           return (
             <button key={view.value} type="button" aria-pressed={selected}
-              onClick={() => { setTypeFilter(view.value); setActivePage(1); }}
+              onClick={() => { setShowReturns(view.value === 'returns'); if (view.value !== 'returns') { setTypeFilter(view.value); setActivePage(1); } }}
               style={{ padding: '9px 18px', borderRadius: '8px', border: `1px solid ${selected ? '#299df4' : cardBorder}`,
                 backgroundColor: selected ? '#299df4' : cardBg, color: selected ? '#ffffff' : textPrimary,
                 fontWeight: 700, cursor: 'pointer' }}>
@@ -1278,6 +1281,7 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
         })}
       </div>
 
+      {showReturns ? <ReturnsManager isDarkMode={isDarkMode} /> : <>
       {/* ── Orders Table Panel ── */}
       <div
         style={{
@@ -1607,6 +1611,7 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
         </div>
       </div>
 
+      </>}
       {/* ── Bill Loading Indicator Overlay ── */}
       {loadingBill && (
         <div
