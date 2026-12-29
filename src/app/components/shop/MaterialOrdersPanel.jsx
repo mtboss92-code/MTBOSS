@@ -591,6 +591,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                           {order.payment_method === 'ONLINE' ? 'Online (UPI/Cards)' : (order.payment_method === 'WALLET' ? 'Wallet' : 'Cash on Delivery')} · {order.payment_status || 'PENDING'}
                         </span>
                       </div>
+                      {order.billing_gstin && <div className="sm:col-span-2 break-words"><span className="block text-[9px] font-black uppercase text-zinc-400">GSTIN</span>{order.billing_gstin}</div>}
                       <div className="sm:col-span-2"><span className="block text-[9px] font-black uppercase text-zinc-400">Delivery Address</span>{order.delivery_address || '—'}</div>
                       <div><span className="block text-[9px] font-black uppercase text-zinc-400">Contact</span>{order.user_phone || '—'}</div>
                       {order.message && <div className="sm:col-span-2 lg:col-span-3"><span className="block text-[9px] font-black uppercase text-zinc-400">Order Requirements</span>{order.message}</div>}

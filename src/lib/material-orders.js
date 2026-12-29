@@ -110,6 +110,7 @@ export const ensureMaterialOrderSchema = createInitializationGuard(async() => {
    
     await pool.query(`
     ALTER TABLE material_enquiries
+      ADD COLUMN IF NOT EXISTS billing_gstin VARCHAR(15),
       ADD COLUMN IF NOT EXISTS user_id INTEGER,
       ADD COLUMN IF NOT EXISTS order_reference VARCHAR(40),
       ADD COLUMN IF NOT EXISTS assigned_role VARCHAR(30),

@@ -171,6 +171,7 @@ export async function getAdminOrders({
       COALESCE(me.user_name, u.name, 'Customer') AS customer_name,
       COALESCE(me.user_phone, u.phone, 'N/A') AS customer_phone,
       COALESCE(me.user_email, u.email, 'N/A') AS customer_email,
+      to_jsonb(me) ->> 'billing_gstin' AS billing_gstin,
       COALESCE(me.material_type, me.category_name, 'Material Item') AS product_name,
       COALESCE(me.category_name, 'Material') AS category_name,
       me.subcategory_name,
@@ -225,6 +226,7 @@ export async function getAdminOrders({
       COALESCE(sb.user_name, u.name, 'Customer') AS customer_name,
       COALESCE(sb.user_phone, u.phone, 'N/A') AS customer_phone,
       COALESCE(sb.user_email, u.email, 'N/A') AS customer_email,
+      NULL::VARCHAR AS billing_gstin,
       COALESCE(qs.label, sb.service_description, 'Service Booking') AS product_name,
       COALESCE(qs.main_category, 'Service') AS category_name,
       COALESCE(qs.sub_category, sb.service_subcategory) AS subcategory_name,
@@ -358,6 +360,7 @@ export async function getAdminOrderById(orderId, { type } = {}) {
       COALESCE(me.user_name, u.name, 'Customer') AS customer_name,
       COALESCE(me.user_phone, u.phone, 'N/A') AS customer_phone,
       COALESCE(me.user_email, u.email, 'N/A') AS customer_email,
+      to_jsonb(me) ->> 'billing_gstin' AS billing_gstin,
       COALESCE(me.material_type, me.category_name, 'Material Item') AS product_name,
       COALESCE(me.category_name, 'Material') AS category_name,
       me.subcategory_name,
@@ -447,6 +450,7 @@ export async function getAdminOrderById(orderId, { type } = {}) {
       COALESCE(sb.user_name, u.name, 'Customer') AS customer_name,
       COALESCE(sb.user_phone, u.phone, 'N/A') AS customer_phone,
       COALESCE(sb.user_email, u.email, 'N/A') AS customer_email,
+      NULL::VARCHAR AS billing_gstin,
       COALESCE(qs.label, sb.service_description, 'Service Booking') AS product_name,
       COALESCE(qs.main_category, 'Service') AS category_name,
       COALESCE(qs.sub_category, sb.service_subcategory) AS subcategory_name,
@@ -1217,13 +1221,13 @@ export async function generateOrderInvoicePdf(order) {
       const addrW = (INVOICE_CONTENT_W - 16) / 3;
       const addrH = 82;
       const customerAddress = order.delivery_address || '-';
-      const customerGst = hasGst ? 'Unregistered / Consumer' : '-';
+      const customerGst = String(order.billing_gstin || '').trim();
       drawInvoiceAddressBlock(doc, INVOICE_MARGIN, addrY, addrW, addrH, 'BILL TO', [
         order.customer_name || 'Customer',
         customerAddress,
         `Phone: ${formatIndianPhone(order.customer_phone)}`,
         `Email: ${order.customer_email && order.customer_email !== 'N/A' ? order.customer_email : '-'}`,
-        `GSTIN: ${customerGst}`,
+        ...(customerGst ? [`GSTIN: ${customerGst}`] : []),
       ]);
       drawInvoiceAddressBlock(doc, INVOICE_MARGIN + addrW + 8, addrY, addrW, addrH, 'SHIP TO', [
         order.customer_name || 'Customer',

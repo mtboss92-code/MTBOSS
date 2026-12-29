@@ -135,7 +135,7 @@ function ensureLogo(files, documentXml) {
     return documentXml.replace('<w:body>', `<w:body>${drawing}`);
 }
 
-export function buildTaxInvoiceDocx(row) {
+export function buildTaxInvoiceDocx(row, { hideEmptyBillingGstin = false } = {}) {
     const templateFile = assetPath('MTBOSS_Tax_Invoice_Template.docx');
     if (!existsSync(templateFile)) throw new Error('Invoice template MTBOSS_Tax_Invoice_Template.docx is missing');
     const prepared = invoicePlaceholderValues(row);
@@ -148,6 +148,10 @@ export function buildTaxInvoiceDocx(row) {
     }
     documentXml = expandItemRows(documentXml, prepared.lineCount);
     documentXml = replacePlaceholders(documentXml, prepared.values);
+    if (hideEmptyBillingGstin && !row.invoice_details?.billing_gstin) {
+        // Remove only the template's customer GSTIN run, including its line break.
+        documentXml = documentXml.replace(/<w:r>(?:(?!<\/w:r>)[\s\S])*?<w:t>GSTIN \(if applicable\): N\.A\.<\/w:t><\/w:r>/, '');
+    }
     files['word/document.xml'] = strToU8(documentXml);
     return {
         buffer: Buffer.from(zipSync(files, { level: 6 })),
@@ -190,7 +194,7 @@ export function buildMaterialOrderTaxInvoiceDocx(order, { paymentMethod } = {}) 
         billing_name: order?.customer_name || 'Customer',
         billing_address: deliveryAddress,
         billing_state: city,
-        billing_gstin: 'N.A.',
+        billing_gstin: order?.billing_gstin || '',
         billing_contact: contact,
         shipping_name: order?.customer_name || 'Customer',
         shipping_address: deliveryAddress,
@@ -214,5 +218,5 @@ export function buildMaterialOrderTaxInvoiceDocx(order, { paymentMethod } = {}) 
         party_name: invoiceDetails.billing_name,
         payment_date: order?.created_at,
         mode: paymentMethod || order?.payment_mode || 'Pay on Delivery / Standard',
-    });
+    }, { hideEmptyBillingGstin: true });
 }

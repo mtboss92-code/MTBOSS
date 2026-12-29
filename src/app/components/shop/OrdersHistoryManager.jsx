@@ -1971,6 +1971,7 @@ export default function OrdersHistoryManager({ isDarkMode = false }) {
                     <strong>Email:</strong> {selectedOrder.customer_email || 'N/A'}
                   </div>
                   <div style={{ fontSize: '0.85rem', color: textMuted, marginTop: '4px' }}>
+                    {selectedOrder.billing_gstin && <div className="break-words"><strong>GSTIN:</strong> {selectedOrder.billing_gstin}</div>}
                     <strong>Delivery Address:</strong> {selectedOrder.delivery_address || 'N/A'}
                   </div>
                 </div>

@@ -1,4 +1,5 @@
 "use client";
+import { GSTIN_ERROR, normalizeGstin, isValidOptionalGstin } from "@/lib/gstin.mjs";
 import RequiredAsterisk from '../components/shared/RequiredAsterisk';
 
 import { useState, useEffect, useMemo, useCallback, useSyncExternalStore } from "react";
@@ -108,7 +109,7 @@ function CheckoutForm({ productId: initialProductId }) {
 
   // Form fields
   const [selectedCity, setSelectedCity] = useState("");
-  const [formData, setFormData] = useState({ name: "", email: "", phone: "", address: "", message: "" });
+  const [formData, setFormData] = useState({ name: "", email: "", phone: "", address: "", message: "", billing_gstin: "" });
   const [deliveryState, setDeliveryState] = useState("");
   const [alternatePhone, setAlternatePhone] = useState("");
   const [accountPhone, setAccountPhone] = useState("");
@@ -500,6 +501,10 @@ function CheckoutForm({ productId: initialProductId }) {
     // ── Open Payment Modal on clicking Complete Payment ─────────────────────────
   const handleOpenPaymentModal = (e) => {
     if (e) e.preventDefault();
+    if (!isValidOptionalGstin(formData.billing_gstin)) {
+      setSubmitError(GSTIN_ERROR);
+      return;
+    }
     if (!selectedCity) {
       setSubmitError("Please select your delivery city.");
       return;
@@ -534,11 +539,13 @@ function CheckoutForm({ productId: initialProductId }) {
       const token = localStorage.getItem("token") || localStorage.getItem("admin-token");
       if (!token) throw new Error("Please login to place an order so you can track it.");
 
+      if (!isValidOptionalGstin(formData.billing_gstin)) throw new Error(GSTIN_ERROR);
       const payload = {
         order_intent: product ? "buy" : "cart",
         user_name: formData.name,
         user_phone: alternatePhone || formData.phone,
         user_email: formData.email,
+        billing_gstin: normalizeGstin(formData.billing_gstin),
         delivery_date: deliveryDate || getNextDayDate(),
         delivery_address: formData.address.trim(),
         delivery_state: deliveryState.trim(),
@@ -877,6 +884,19 @@ function CheckoutForm({ productId: initialProductId }) {
                       placeholder="name@email.com"
                       className={inpClass}
                     />
+                  </div>
+                  <div className="sm:col-span-2 min-w-0">
+                    <label htmlFor="checkout-gstin" className={`block text-sm font-semibold mb-1.5 ${muted}`}>GST Number (GSTIN) – Optional</label>
+                    <input id="checkout-gstin" type="text" value={formData.billing_gstin}
+                      onChange={(e) => setFormData((p) => ({ ...p, billing_gstin: e.target.value.toUpperCase() }))}
+                      onBlur={() => setFormData((p) => ({ ...p, billing_gstin: normalizeGstin(p.billing_gstin) }))}
+                      placeholder="Enter 15-digit GSTIN" autoCapitalize="characters" spellCheck={false}
+                      aria-describedby="checkout-gstin-help checkout-gstin-error"
+                      aria-invalid={!isValidOptionalGstin(formData.billing_gstin)} className={inpClass} />
+                    <p id="checkout-gstin-help" className={`mt-1 text-xs ${muted}`}>Enter your GSTIN if you need a business tax invoice.</p>
+                    <p id="checkout-gstin-error" className="mt-1 text-xs text-red-600" role="alert">
+                      {!isValidOptionalGstin(formData.billing_gstin) ? GSTIN_ERROR : ''}
+                    </p>
                   </div>
                 </div>
               </div>

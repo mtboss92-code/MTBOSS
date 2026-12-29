@@ -890,6 +890,7 @@ CREATE TABLE public.material_enquiries (
     user_name character varying(255) NOT NULL,
     user_phone character varying(20) NOT NULL,
     user_email character varying(255),
+    billing_gstin character varying(15),
     category_name character varying(255) NOT NULL,
     category_emoji text DEFAULT ''::character varying,
     quantity_text character varying(255),

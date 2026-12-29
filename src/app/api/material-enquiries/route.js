@@ -1,5 +1,6 @@
 import { after, NextResponse } from 'next/server';
 import pool from '@/lib/db';
+import { GSTIN_ERROR, normalizeGstin, isValidOptionalGstin } from '@/lib/gstin.mjs';
 import { cleanText, normalizePhone, validateContactFields } from '@/lib/validation';
 import { createInitializationGuard } from '@/lib/api-utils';
 import { resolveManagedCity } from '@/lib/cities';
@@ -139,6 +140,10 @@ export async function POST(req) {
     }
 
     const body = await req.json();
+    if (!isValidOptionalGstin(body.billing_gstin)) {
+      return NextResponse.json({ success: false, error: GSTIN_ERROR }, { status: 400 });
+    }
+    const billingGstin = normalizeGstin(body.billing_gstin) || null;
     const {
       user_name, user_phone, user_email,
       category_name, category_emoji,
@@ -531,9 +536,9 @@ export async function POST(req) {
             material_type, subcategory_name, brand_company,
             quantity_text, order_unit, delivery_date,
             delivery_address, latitude, longitude, message, selected_city, product_total, shipping_cost, grand_total, shipping_breakdown, coupon_code, coupon_discount,
-            wallet_used, wallet_redeem_status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29::jsonb,$30,$31,$32,$33)
-         RETURNING id, order_reference, order_intent, status, created_at, wallet_used, wallet_redeem_status`,
+            wallet_used, wallet_redeem_status, billing_gstin)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29::jsonb,$30,$31,$32,$33,$34)
+         RETURNING id, order_reference, order_intent, status, created_at, wallet_used, wallet_redeem_status, billing_gstin`,
         [
           user.id, orderReference, orderIntent, cleanName, cleanPhone, cleanEmail || user.email || null,
           cleanText(item.category_name), item.category_emoji || '', item.product_id || null,
@@ -543,7 +548,7 @@ export async function POST(req) {
           indicativeUnitPrice, cleanText(item.material_type) || null, cleanText(item.subcategory_name) || null, cleanText(item.brand_company) || null,
           itemQuantity || null, cleanText(item.order_unit) || null, delivery_date || null, deliveryAddress || null, lat, lng,
           message || null, canonicalCity, productTotal, shippingCost ?? 0, grandTotal,
-          JSON.stringify(shippingRow ? [shippingRow] : []), couponCode, appliedCouponDiscount, itemWalletUsed, itemWalletStatus,
+          JSON.stringify(shippingRow ? [shippingRow] : []), couponCode, appliedCouponDiscount, itemWalletUsed, itemWalletStatus, billingGstin,
         ]
       );
         // These columns are guaranteed by ensureMaterialOrderSchema(). Do not
