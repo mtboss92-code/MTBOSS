@@ -1,9 +1,11 @@
 "use client";
 import { GSTIN_ERROR, normalizeGstin, isValidOptionalGstin } from "@/lib/gstin.mjs";
+import CheckoutOtpModal from "./CheckoutOtpModal";
+import { CHECKOUT_STEPS, checkoutDetailsError, checkoutStepError } from "@/lib/checkout-details.mjs";
 import RequiredAsterisk from '../components/shared/RequiredAsterisk';
 
 import { useState, useEffect, useMemo, useCallback, useSyncExternalStore } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Home,
@@ -56,11 +58,6 @@ function useDarkMode() {
   return dark;
 }
 
-function loginForCheckout(router) {
-  const destination = window.location.pathname + window.location.search;
-  router.replace(`/login?redirect=${encodeURIComponent(destination)}`);
-}
-
 function subscribeToSession(listener) {
   window.addEventListener("storage", listener);
   window.addEventListener("userLoggedIn", listener);
@@ -70,21 +67,26 @@ function subscribeToSession(listener) {
   };
 }
 
-function hasCheckoutSession() {
-  return Boolean(localStorage.getItem("token") || localStorage.getItem("admin-token"));
+function checkoutSessionToken() {
+  return localStorage.getItem("token") || localStorage.getItem("admin-token") || "";
 }
 
 export default function CheckoutView(props) {
-  const router = useRouter();
-  const ready = useSyncExternalStore(subscribeToSession, hasCheckoutSession, () => null);
-  useEffect(() => {
-    if (ready === false) loginForCheckout(router);
-  }, [ready, router]);
-  return ready ? <CheckoutForm {...props} /> : <p role="status" className="p-6">Opening checkout?</p>;
+  const sessionToken = useSyncExternalStore(subscribeToSession, checkoutSessionToken, () => "");
+  return <CheckoutForm {...props} sessionToken={sessionToken} />;
 }
 
-function CheckoutForm({ productId: initialProductId }) {
-  const router = useRouter();
+function CheckoutForm({ productId: initialProductId, sessionToken }) {
+  const [checkoutStep, setCheckoutStep] = useState(1);
+  const [showOtpModal, setShowOtpModal] = useState(true);
+  const [verifiedToken, setVerifiedToken] = useState("");
+  const [profileLoadedToken, setProfileLoadedToken] = useState(null);
+  const [continueAfterOtp, setContinueAfterOtp] = useState(false);
+  const requireCheckoutLogin = () => {
+    setShowPaymentModal(false);
+    setShowOtpModal(true);
+    setSubmitError("");
+  };
   const searchParams = useSearchParams();
   const isDark = useDarkMode();
   const { cities: supportedCities } = useCities();
@@ -199,6 +201,7 @@ function CheckoutForm({ productId: initialProductId }) {
 
   // ── Prefill user ────────────────────────────────────────────────────────────
   useEffect(() => {
+    if (!sessionToken) return;
     try {
       const raw = localStorage.getItem("user") || localStorage.getItem("admin");
       if (raw) {
@@ -207,47 +210,56 @@ function CheckoutForm({ productId: initialProductId }) {
         setAccountPhone(mobile);
         setFormData((p) => ({
           ...p,
-          name: p.name || (/^User \d{4}$/.test(u.name) ? "" : u.name) || "",
-          email: p.email || (u.email?.endsWith("@otp.mtboss.local") ? "" : u.email) || "",
-          phone: p.phone || mobile,
+          name: (/^User \d{4}$/.test(u.name) ? "" : u.name) || "",
+          email: (u.email?.endsWith("@otp.mtboss.local") ? "" : u.email) || "",
+          phone: mobile,
         }));
       }
     } catch {}
-  }, []);
+  }, [sessionToken]);
 
   // ── Wallet balance ──────────────────────────────────────────────────────────
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    let cancelled = false;
+    const token = sessionToken;
+    setWalletBalance(0);
+    setWalletPreview(null);
+    setUseWallet(false);
     if (!token) return;
     fetch("/api/wallet", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.success && d?.data) setWalletBalance(Number(d.data.balance) || 0);
+        if (!cancelled && d?.success && d?.data) setWalletBalance(Number(d.data.balance) || 0);
       })
       .catch(() => {});
-  }, []);
+    return () => { cancelled = true; };
+  }, [sessionToken]);
 
   // ── Saved addresses ─────────────────────────────────────────────────────────
   useEffect(() => {
-    const token = localStorage.getItem("token") || localStorage.getItem("admin-token");
+    const token = sessionToken;
+    let cancelled = false;
     let list = [];
     const doLoad = async () => {
       if (token) {
         try {
           const r = await fetch("/api/user/addresses", { headers: { Authorization: `Bearer ${token}` } });
-          if (r.status === 401) { loginForCheckout(router); return; }
+          if (r.status === 401) { if (!cancelled) { setVerifiedToken(""); setProfileLoadedToken(token); } return; }
           const d = await r.json();
           if (d.success && Array.isArray(d.data)) list = d.data;
         } catch {}
       }
+      if (cancelled) return;
       setSavedAddresses(list);
+      setProfileLoadedToken(token);
       if (list.length > 0) {
         const def = list.find((a) => a.is_default) || list[0];
         applyAddress(def);
       }
     };
     doLoad();
-  }, [router]);
+    return () => { cancelled = true; };
+  }, [sessionToken]);
 
   const applyAddress = (addr) => {
     if (!addr) return;
@@ -498,40 +510,66 @@ function CheckoutForm({ productId: initialProductId }) {
     );
   };
 
-    // ── Open Payment Modal on clicking Complete Payment ─────────────────────────
-  const handleOpenPaymentModal = (e) => {
-    if (e) e.preventDefault();
-    if (!isValidOptionalGstin(formData.billing_gstin)) {
-      setSubmitError(GSTIN_ERROR);
-      return;
-    }
-    if (!selectedCity) {
-      setSubmitError("Please select your delivery city.");
-      return;
-    }
-    if (!deliveryState.trim() || !/^[1-9]\d{5}$/.test(newAddressPincode)) {
-      setSubmitError("Enter the delivery state and six-digit PIN code.");
-      return;
-    }
-    if (formData.address.trim().length < 5) {
-      setSubmitError("Please enter your complete delivery address.");
-      return;
-    }
-    if (!/^[6-9]\d{9}$/.test(formData.phone)) {
-      setSubmitError("Please enter your 10-digit phone number.");
-      return;
-    }
-    const token = localStorage.getItem("token") || localStorage.getItem("admin-token");
-    if (!token) {
-      setSubmitError("Please login to place an order so you can track it.");
-      return;
-    }
+  const checkoutDetails = { formData, selectedCity, deliveryState, newAddressPincode };
+  const detailsError = checkoutDetailsError(checkoutDetails);
+  const firstInvalidStep = CHECKOUT_STEPS.findIndex((_, index) => checkoutStepError(index + 1, checkoutDetails)) + 1;
+
+  const goToStep = (step) => {
+    setCheckoutStep(step);
     setSubmitError("");
-    setShowPaymentModal(true);
+    document.getElementById("checkout-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  // Wait for the verified account's saved address before offering payment.
+  useEffect(() => {
+    if (!continueAfterOtp || profileLoadedToken !== sessionToken) return;
+    setContinueAfterOtp(false);
+    if (!sessionToken || verifiedToken !== sessionToken) {
+      setSubmitError("Please verify your mobile number again.");
+      return;
+    }
+    if (checkoutStep < 4) return;
+    setSubmitError(detailsError);
+    setShowPaymentModal(!detailsError);
+    if (firstInvalidStep) setCheckoutStep(firstInvalidStep);
+    if (detailsError) document.getElementById("checkout-form")?.scrollIntoView({ behavior: "smooth" });
+  }, [continueAfterOtp, profileLoadedToken, sessionToken, verifiedToken, detailsError, checkoutStep, firstInvalidStep]);
+
+  const handleOtpSuccess = (data) => {
+    const token = data.accessToken || data.token;
+    const user = data.user || {};
+    const mobile = String(user.phone || user.mobile || "").replace(/\D/g, "").slice(-10);
+    setAccountPhone(mobile);
+    setFormData(current => ({
+      ...current,
+      name: (/^User \d{4}$/.test(user.name) ? "" : user.name) || current.name,
+      phone: mobile,
+      email: user.email?.endsWith("@otp.mtboss.local") ? "" : (user.email || ""),
+    }));
+    setVerifiedToken(token);
+    setShowOtpModal(false);
+    setContinueAfterOtp(true);
+    setSubmitError("");
+  };
+
+  const handleOpenPaymentModal = (event) => {
+    event?.preventDefault();
+    if (checkoutStep < 4) {
+      const error = checkoutStepError(checkoutStep, checkoutDetails);
+      if (error) { setSubmitError(error); return; }
+      goToStep(checkoutStep + 1);
+      return;
+    }
+    if (!sessionToken || verifiedToken !== sessionToken) { requireCheckoutLogin(); return; }
+    if (continueAfterOtp) return;
+    if (firstInvalidStep) setCheckoutStep(firstInvalidStep);
+    setSubmitError(detailsError);
+    setShowPaymentModal(!detailsError);
   };
 
   // ── Execute Order with chosen payment method (COD or ONLINE) ───────────────
   const handleExecuteOrder = async (chosenMethod) => {
+    if (!sessionToken || verifiedToken !== sessionToken) { requireCheckoutLogin(); return; }
     setActivePaymentMethod(chosenMethod);
     setSubmitting(true);
     setSubmitError("");
@@ -594,7 +632,7 @@ function CheckoutForm({ productId: initialProductId }) {
       });
 
       const d = await r.json();
-      if (r.status === 401) { loginForCheckout(router); return; }
+      if (r.status === 401) { requireCheckoutLogin(); return; }
       if (!r.ok || !d.success) throw new Error(d.error || "Failed to place order");
 
       // Address-book failures must not cause an already placed order to be retried.
@@ -773,6 +811,18 @@ function CheckoutForm({ productId: initialProductId }) {
           <div className="lg:col-span-7">
             <form id="checkout-form" onSubmit={handleOpenPaymentModal} noValidate data-no-auto-validate className="space-y-6">
 
+              <div className={`rounded-2xl border p-4 ${card}`}>
+                <p className="mb-3 text-sm font-bold" aria-live="polite">Step {checkoutStep} of 4: {CHECKOUT_STEPS[checkoutStep - 1]}</p>
+                <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Checkout progress">
+                  {CHECKOUT_STEPS.map((label, index) => (
+                    <li key={label} aria-current={checkoutStep === index + 1 ? "step" : undefined}
+                      className={`rounded-lg border px-2 py-2 text-xs ${checkoutStep === index + 1 ? "border-blue-500 bg-blue-500/10 font-bold" : "border-transparent opacity-60"}`}>
+                      {index + 1}. {label}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <section hidden={checkoutStep !== 1} aria-label="Delivery city">
               {/* 1. DELIVERY CITY */}
               <div className={`p-6 rounded-3xl border ${card}`}>
                 <div className="flex items-center justify-between mb-3">
@@ -837,6 +887,8 @@ function CheckoutForm({ productId: initialProductId }) {
                 {shippingError && !shippingLoading && <p className="text-xs mt-2 text-amber-500">{shippingError}</p>}
               </div>
 
+              </section>
+              <section hidden={checkoutStep !== 2} className="space-y-6" aria-label={CHECKOUT_STEPS[1]}>
               {/* 2. CUSTOMER CONTACT */}
               <div className={`p-6 rounded-3xl border ${card}`}>
                 <h2 className="text-base font-black mb-4 flex items-center gap-2">
@@ -901,6 +953,8 @@ function CheckoutForm({ productId: initialProductId }) {
                 </div>
               </div>
 
+              </section>
+              <section hidden={checkoutStep !== 3} className="space-y-6" aria-label={CHECKOUT_STEPS[2]}>
               {/* 3. SITE DELIVERY ADDRESS */}
               <div className={`p-6 rounded-3xl border ${card}`}>
                 <div className="flex items-center justify-between mb-4">
@@ -1036,6 +1090,8 @@ function CheckoutForm({ productId: initialProductId }) {
                 )}
               </div>
 
+              </section>
+              <section hidden={checkoutStep !== 4} className="space-y-6" aria-label={CHECKOUT_STEPS[3]}>
               {/* 4. PREFERRED DATE & NOTES */}
               <div className={`p-6 rounded-3xl border ${card}`}>
                 <h2 className="text-base font-black mb-4 flex items-center gap-2">
@@ -1121,22 +1177,28 @@ function CheckoutForm({ productId: initialProductId }) {
                 </div>
               )}
 
-                            {/* SUBMIT ERROR */}
+              </section>
+              {/* SUBMIT ERROR */}
               {submitError && (
-                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold">
+                <div role="alert" className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold">
                   ⚠️ {submitError}
                 </div>
               )}
 
+              <div className="flex items-center gap-3">
+              {checkoutStep > 1 && <button type="button" disabled={submitting || continueAfterOtp}
+                onClick={() => goToStep(checkoutStep - 1)}
+                className="rounded-xl border border-slate-400 px-5 py-4 text-sm font-bold disabled:opacity-50">Back</button>}
               {/* COMPLETE PAYMENT BUTTON */}
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || continueAfterOtp}
                 className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-[var(--brand-blue)] to-sky-400 hover:from-sky-400 hover:to-[var(--brand-blue)] text-slate-950 font-black text-sm uppercase tracking-wider shadow-xl shadow-sky-500/20 active:scale-[0.98] disabled:opacity-60 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Zap size={18} className="fill-slate-950" />
-                {submitting ? "Processing…" : "Complete Payment →"}
+                {submitting ? "Processing..." : continueAfterOtp ? "Loading details..." : checkoutStep < 4 ? "Next step" : "Choose Cash / Pay Online"}
               </button>
+              </div>
               <p className={`text-xs text-center ${muted}`}>
                 Orders are verified by official MTBOSS suppliers. Official GST invoice provided upon site delivery.
               </p>
@@ -1277,6 +1339,10 @@ function CheckoutForm({ productId: initialProductId }) {
       {/* ──────────────────────────────────────────────────────────
           PAYMENT METHOD POPUP MODAL (Images 2 & 3 matching)
          ────────────────────────────────────────────────────────── */}
+      {showOtpModal && (
+        <CheckoutOtpModal isDark={isDark} onSuccess={handleOtpSuccess}
+          onClose={() => setShowOtpModal(false)} />
+      )}
       {showPaymentModal && (
         <div 
           className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"

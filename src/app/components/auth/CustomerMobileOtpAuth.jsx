@@ -22,6 +22,7 @@ export default function CustomerMobileOtpAuth({
   title = 'Sign in with mobile',
   subtitle = 'We will send a 6-digit OTP valid for 5 minutes.',
   onSuccess,
+  onBusyChange,
   compact = false,
 }) {
   const [step, setStep] = useState('mobile');
@@ -64,6 +65,7 @@ export default function CustomerMobileOtpAuth({
       return;
     }
     setLoading(true);
+    onBusyChange?.(true);
     try {
       const res = await fetch('/api/auth/send-otp', {
         method: 'POST',
@@ -83,6 +85,7 @@ export default function CustomerMobileOtpAuth({
       setError(err.message || 'Failed to send OTP.');
     } finally {
       setLoading(false);
+      onBusyChange?.(false);
     }
   };
 
@@ -98,6 +101,7 @@ export default function CustomerMobileOtpAuth({
       return;
     }
     setLoading(true);
+    onBusyChange?.(true);
     try {
       const res = await fetch('/api/auth/verify-otp', {
         method: 'POST',
@@ -117,6 +121,7 @@ export default function CustomerMobileOtpAuth({
       setOtp(['', '', '', '', '', '']);
     } finally {
       setLoading(false);
+      onBusyChange?.(false);
     }
   };
 
@@ -159,11 +164,11 @@ export default function CustomerMobileOtpAuth({
         .dark-mode .cmoa-mobile-row { border-color: #3f3f46; background: #18181b; }
         .cmoa-prefix { padding: 0.65rem 0.85rem; font-weight: 700; border-right: 1px solid #e2e8f0; background: #f8fafc; }
         .dark-mode .cmoa-prefix { border-color: #3f3f46; background: #27272a; }
-        .cmoa-mobile-input { flex: 1; border: none; padding: 0.65rem 0.85rem; font-size: 0.9375rem; background: transparent; color: inherit; outline: none; }
+        .cmoa-mobile-input { min-width: 0; width: 100%; flex: 1; border: none; padding: 0.65rem 0.85rem; font-size: 0.9375rem; background: transparent; color: inherit; outline: none; }
         .cmoa-btn { width: 100%; margin-top: 1rem; padding: 0.75rem 1rem; border: none; border-radius: 10px; background: var(--brand-blue, #2563eb); color: #0f172a; font-weight: 800; font-size: 0.875rem; cursor: pointer; }
         .cmoa-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-        .cmoa-otp-row { display: flex; gap: 0.5rem; justify-content: center; margin: 0.75rem 0; }
-        .cmoa-otp-box { width: 2.5rem; height: 2.75rem; text-align: center; font-size: 1.125rem; font-weight: 800; border: 2px solid #e2e8f0; border-radius: 10px; background: #fff; color: inherit; }
+        .cmoa-otp-row { display: flex; gap: clamp(0.2rem, 1vw, 0.5rem); justify-content: center; margin: 0.75rem 0; }
+        .cmoa-otp-box { min-width: 0; width: min(2.5rem, 14%); height: 2.75rem; text-align: center; font-size: 1.125rem; font-weight: 800; border: 2px solid #e2e8f0; border-radius: 10px; background: #fff; color: inherit; }
         .dark-mode .cmoa-otp-box { border-color: #52525b; background: #18181b; }
         .cmoa-link { background: transparent !important; background-color: transparent !important; background-image: none !important; box-shadow: none !important; border: none !important; transform: none !important; color: var(--brand-blue, #2563eb) !important; font-weight: 700; font-size: 0.8125rem; cursor: pointer; margin-top: 0.75rem; }
         .cmoa-link:hover { background: transparent !important; background-color: transparent !important; box-shadow: none !important; transform: none !important; text-decoration: underline !important; }
