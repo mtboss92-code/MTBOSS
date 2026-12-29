@@ -30,6 +30,21 @@ export async function POST(req) {
       return Response.json({ success: false, error: 'Image too large. Max 10MB.' }, { status: 400 });
     }
 
+    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || process.env.CLOUDINARY_CLOUD_NAME;
+    const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || process.env.CLOUDINARY_UPLOAD_PRESET;
+    if (cloudName && uploadPreset) {
+      const body = new FormData();
+      body.append('file', file);
+      body.append('upload_preset', uploadPreset);
+      body.append('folder', 'MTBOSS/returns');
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, { method: 'POST', body });
+      const result = await response.json();
+      if (!response.ok || !result.secure_url) {
+        return Response.json({ success: false, error: 'Proof photo could not be saved. Please try again.' }, { status: 502 });
+      }
+      return Response.json({ success: true, url: result.secure_url });
+    }
+
     const timestamp = Date.now();
     const random = Math.random().toString(36).substring(7);
     const ext = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';

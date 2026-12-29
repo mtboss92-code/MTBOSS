@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import '@/app/material-orders/material-orders.css';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Package, ShoppingBag, Truck, CheckCircle2, RotateCcw, Download, Search } from 'lucide-react';
+import ReturnProofGallery from './ReturnProofGallery';
 import OrderTimeline from './OrderTimeline';
 import { OrderPopup, OrderInvoicePreview } from './OrderPopup';
 
@@ -738,14 +739,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                           {proofImages.length > 0 && (
                             <div className="sm:col-span-2 lg:col-span-3">
                               <span className="block text-[9px] font-black uppercase text-zinc-400 mb-2">Proof images</span>
-                              <div className="flex flex-wrap gap-2">
-                                {proofImages.map((url) => (
-                                  <a key={url} href={url} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded border border-zinc-200">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={url} alt="Return proof" className="h-full w-full object-cover" />
-                                  </a>
-                                ))}
-                              </div>
+                              <ReturnProofGallery images={proofImages} />
                             </div>
                           )}
                         </div>
