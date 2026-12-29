@@ -1,3 +1,4 @@
+import { ownsMaterialOrder } from '@/lib/material-order-owner.mjs';
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { requireRole } from '@/lib/auth';
@@ -139,11 +140,7 @@ export async function POST(req, { params }) {
       return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
     }
 
-    if (
-      order.user_id &&
-      order.user_id !== actor.id &&
-      String(order.user_email || '').toLowerCase() !== String(actor.email || '').toLowerCase()
-    ) {
+    if (!ownsMaterialOrder(order, actor)) {
       await client.query('ROLLBACK');
       return NextResponse.json({ success: false, error: 'You are not authorized to return this order' }, { status: 403 });
     }

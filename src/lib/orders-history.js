@@ -522,7 +522,7 @@ export function canActorAccessOrderInvoice(order, actor) {
     if (actor.role !== 'user') return false;
 
     const actorId = Number(actor.id);
-    if (order.customer_id != null && Number(order.customer_id) === actorId) return true;
+    if (order.customer_id != null) return Number(order.customer_id) === actorId;
 
     const actorEmail = String(actor.email || '').trim().toLowerCase();
     const orderEmail = String(order.customer_email || '').trim().toLowerCase();
@@ -1045,6 +1045,14 @@ function buildInvoiceTableRows(order, config, hasGst) {
   }
 
   return rows;
+}
+
+export function materialInvoiceGst(order) {
+  const config = companyInvoiceConfig();
+  if (!hasInvoiceGstStructure(config)) return null;
+  const total = buildInvoiceTableRows(order, config, true)
+    .reduce((sum, row) => sum + splitInclusiveGst(row.gstBase).totalTax, 0);
+  return Math.round(total * 100) / 100;
 }
 
 function buildHsnSummaryRows(tableRows, hasGst) {

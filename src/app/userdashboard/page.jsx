@@ -1,4 +1,5 @@
 'use client';
+import './dashboard.css';
 import { syncWebLogout } from '@/lib/client-session';
 import RequiredAsterisk from '../components/shared/RequiredAsterisk';
 
@@ -7,7 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { redirectToPayU } from '@/lib/payu-client';
 import QuickServiceIcon from '../components/home/QuickServiceIcon';
-import MaterialOrdersPanel from '@/app/components/shop/MaterialOrdersPanel';
+import MaterialOrdersPanel, { OrderSummary } from '@/app/components/shop/MaterialOrdersPanel';
 import JobApplicationsPanel from '@/app/components/agents/JobApplicationsPanel';
 import PanelLayout from '@/app/components/layout/PanelLayout';
 import {
@@ -703,7 +704,7 @@ function ProfileTabView({ user, isDark, onProfileUpdated }) {
   const muted   = isDark ? 'text-zinc-400' : 'text-slate-500';
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 w-full">
       <div className={`rounded-xl border p-6 ${card}`}>
         <div className="flex items-center gap-4 pb-6 border-b border-slate-100 dark:border-zinc-800">
           <div className="w-16 h-16 rounded-2xl bg-[#0284c7] flex items-center justify-center font-black text-2xl text-white shadow-md">
@@ -848,6 +849,29 @@ function UserDashboardContent() {
       : 'overview';
   });
 
+  useEffect(() => {
+    const tab = searchParams.get('tab') || 'overview';
+    if (['overview', 'active', 'history', 'primary', 'property', 'purchases', 'applications', 'profile'].includes(tab)) setActiveTab(tab);
+  }, [searchParams]);
+
+  const [orderSummary, setOrderSummary] = useState(null);
+  const [dashboardError, setDashboardError] = useState(false);
+  const [summaryError, setSummaryError] = useState(false);
+  useEffect(() => {
+    if (activeTab !== 'overview' || loading || refreshing) return;
+    const token = localStorage.getItem('token');
+    if (!token) return;
+    const controller = new AbortController();
+    fetch('/api/material-orders?action=summary', {
+      headers: { Authorization: `Bearer ${token}` }, signal: controller.signal, cache: 'no-store',
+    }).then(response => response.json()).then(data => {
+      if (!data.success) throw new Error();
+      setOrderSummary(data.summary);
+      setSummaryError(false);
+    }).catch(() => { if (!controller.signal.aborted) setSummaryError(true); });
+    return () => controller.abort();
+  }, [activeTab, loading, refreshing]);
+
   // Dark mode tracking
   useEffect(() => {
     const check = () => setIsDark(document.documentElement.classList.contains('dark-mode'));
@@ -884,10 +908,12 @@ function UserDashboardContent() {
         primaryRes.json().catch(() => ({})),
         propertyRes.json().catch(() => ({})),
       ]);
+      setDashboardError(!bookingData.success || !primaryData.success || !propertyData.success);
       if (bookingData.success) setBookings(bookingData.data || []);
       if (primaryData.success) setPrimaryServices(primaryData.data || []);
       if (propertyData.success) setPropertyEnquiries(propertyData.data || []);
     } catch (err) {
+      setDashboardError(true);
       console.error('Error fetching dashboard data:', err);
     } finally {
       setLoading(false);
@@ -930,10 +956,10 @@ function UserDashboardContent() {
     });
 
     const interval = setInterval(async () => {
-      if (await validateSession()) {
+      if (document.visibilityState === 'visible' && await validateSession()) {
         fetchBookings(token);
       }
-    }, 12000);
+    }, 60000);
 
     return () => {
       active = false;
@@ -951,7 +977,9 @@ function UserDashboardContent() {
 
   const handleTabChange = (tabKey) => {
     setActiveTab(tabKey);
-    router.push(`/userdashboard?tab=${tabKey}`);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', tabKey);
+    router.push(`/userdashboard?${params}`, { scroll: false });
   };
 
   const menuItems = useMemo(() => [
@@ -1005,7 +1033,8 @@ function UserDashboardContent() {
 
   return (
     <PanelLayout
-      title="User Dashboard"
+      className="customer-dashboard"
+      title={menuItems.find(item => item.key === activeTab)?.label || 'My Account'}
       subtitle={`Welcome back, ${user?.name || 'Customer'}`}
       user={{
         name: user?.name || 'Customer',
@@ -1020,6 +1049,7 @@ function UserDashboardContent() {
       onLogout={handleLogout}
       actions={
         <div className="flex items-center gap-2 flex-wrap">
+          {!['purchases', 'applications'].includes(activeTab) && (
           <button
             type="button"
             onClick={() => {
@@ -1037,17 +1067,21 @@ function UserDashboardContent() {
             <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
             <span className="hidden sm:inline">Refresh</span>
           </button>
+          )}
           <Link
-            href="/quick"
+            href={activeTab === 'purchases' ? '/ShopNow' : '/quick'}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#0284c7] text-white text-xs font-bold rounded-lg hover:bg-[#0369a1] shadow-xs transition-colors"
           >
             <Plus size={15} />
-            <span>Book Service</span>
+            <span>{activeTab === 'purchases' ? 'Shop Materials' : 'Book Service'}</span>
           </Link>
         </div>
       }
     >
-      <div className="space-y-6">
+      <div className="customer-content space-y-6">
+        {dashboardError && ['overview', 'active', 'history', 'primary', 'property'].includes(activeTab) &&
+          <p role="alert" className="rounded-xl bg-amber-50 p-4 text-amber-900">Some dashboard records could not be loaded. Select Refresh to try again.</p>}
+        <nav aria-label="Breadcrumb"  className="customer-breadcrumb"><Link href="/">Home</Link><ChevronRight size={14} /><Link href="/userdashboard">My account</Link><ChevronRight size={14} /><span aria-current="page">{menuItems.find(item => item.key === activeTab)?.label || 'Overview'}</span></nav>
 
         {/* ── OVERVIEW TAB ── */}
         {activeTab === 'overview' && (
@@ -1087,6 +1121,11 @@ function UserDashboardContent() {
               </div>
             </div>
 
+            <section className="material-orders-panel" aria-label="Material order summary">
+              <h2 className="text-xl font-bold">Material orders</h2>
+              {summaryError ? <p role="alert">Order totals could not be loaded. Use Refresh to try again.</p> :
+                <OrderSummary summary={orderSummary} loading={!orderSummary} onFilter={filter => router.push(`/userdashboard?tab=purchases&filter=${filter}`)} />}
+            </section>
             {/* Stat Cards Grid */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div
@@ -1480,19 +1519,6 @@ function UserDashboardContent() {
         {/* ── MATERIAL ORDERS TAB ── */}
         {activeTab === 'purchases' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Material Purchases</h2>
-                <p className={`text-xs ${muted}`}>Orders placed for raw materials, cement, steel, bricks, and supplies.</p>
-              </div>
-              <Link
-                href="/ShopNow"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#0284c7] text-white text-xs font-bold rounded-lg hover:bg-[#0369a1] transition-colors shadow-xs"
-              >
-                <Plus size={15} />
-                <span>Shop Materials</span>
-              </Link>
-            </div>
             <MaterialOrdersPanel role="user" embedded />
           </div>
         )}

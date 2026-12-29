@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
@@ -88,4 +88,24 @@ test('checkout SQL contract includes the normalized GSTIN snapshot', async () =>
   assert.match(source, /itemWalletUsed, itemWalletStatus, billingGstin,/);
   assert.match(source, /const billingGstin = normalizeGstin\(body.billing_gstin\) \|\| null/);
   assert.match(read('src/lib/orders-history.js'), /to_jsonb\(me\) ->> 'billing_gstin' AS billing_gstin/);
+});
+
+test('an invoice with a customer ID is private even if its contact email matches another customer', () => {
+  const actor = { role: 'user', id: 1, email: order.customer_email };
+  assert.equal(history.canActorAccessOrderInvoice({ ...order, customer_id: 2 }, actor), false);
+  assert.equal(history.canActorAccessOrderInvoice({ ...order, customer_id: 1 }, actor), true);
+  assert.equal(history.canActorAccessOrderInvoice(order, actor), true);
+});
+
+test('order card uses the invoice GST calculation for discounted items and shipping', () => {
+  const previous = process.env.COMPANY_GSTIN;
+  try {
+    process.env.COMPANY_GSTIN = '09AASCM2480K1ZT';
+    assert.equal(history.materialInvoiceGst({ product_total: 128, coupon_discount: 10, shipping_cost: 59 }), 27);
+    delete process.env.COMPANY_GSTIN;
+    assert.equal(history.materialInvoiceGst({ product_total: 118 }), null);
+  } finally {
+    if (previous === undefined) delete process.env.COMPANY_GSTIN;
+    else process.env.COMPANY_GSTIN = previous;
+  }
 });

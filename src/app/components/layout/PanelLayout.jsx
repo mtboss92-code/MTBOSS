@@ -19,6 +19,7 @@ import {
  * - Top header with title, subtitle, role badge, and actions
  */
 export default function PanelLayout({
+  className = '',
   title = 'Dashboard',
   subtitle = '',
   user = {},
@@ -84,7 +85,7 @@ export default function PanelLayout({
   }, [activeTab]);
 
   return (
-    <div className={`panel-layout-root admin-dashboard-root flex h-[calc(100dvh-4rem)] overflow-hidden ${pageBgClass} font-sans`}>
+    <div className={`${className} panel-layout-root admin-dashboard-root flex h-[calc(100dvh-4rem)] overflow-hidden ${pageBgClass} font-sans`}>
       {/* Mobile Backdrop Overlay */}
       {sidebarOpen && (
         <div
@@ -159,6 +160,7 @@ export default function PanelLayout({
                     closeSidebarOnMobile();
                   }}
                   title={item.label}
+                  aria-current={isActive ? "page" : undefined}
                   aria-expanded={hasChildren ? isExpanded : undefined}
                   className={`w-full relative flex items-center gap-3 px-2.5 py-2 rounded-lg transition-all text-left ${
                     isActive

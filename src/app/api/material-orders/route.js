@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import pool from '@/lib/db';
+import { materialInvoiceGst } from '@/lib/orders-history';
+import { ownsMaterialOrder } from '@/lib/material-order-owner.mjs';
+import { materialOrderQuery, ORDER_FILTERS } from '@/lib/material-order-query.mjs';
 import { requireRole } from '@/lib/auth';
 import {
   BUYER_CANCELABLE_STATUSES,
@@ -10,12 +13,6 @@ import {
 } from '@/lib/material-orders';
 import { creditDeliveredCashback, ensureCashbackSchema, ensureWallet, reverseOrderCashback } from '@/lib/cashback/service';
 import { releaseWalletRedeem } from '@/lib/wallet/redeem';
-
-function ownsOrder(order, actor) {
-  if (!actor || actor.role !== 'user') return false;
-  if (order.user_id && Number(order.user_id) === Number(actor.id)) return true;
-  return String(order.user_email || '').toLowerCase() === String(actor.email || '').toLowerCase();
-}
 
 async function creditCancelRefundToWallet(client, order) {
   const userId = order.user_id;
@@ -57,7 +54,7 @@ function orderScope(actor, startAt = 1) {
   if (actor.role === 'user') {
     return {
       sql: `(me.user_id = $${startAt} OR (me.user_id IS NULL AND LOWER(me.user_email) = LOWER($${startAt + 1})))`,
-      params: [actor.id, actor.email || ''],
+      params: [actor.id, actor.email?.trim() || null],
     };
   }
   if (actor.role === 'supplier') {
@@ -81,6 +78,7 @@ function orderScope(actor, startAt = 1) {
 
 const ORDER_SELECT = `
   SELECT me.*,
+         COALESCE(to_jsonb(me)->'variant_snapshot'->>'image', to_jsonb(sm)->>'image_url') AS product_image,
          s.shop_name AS accepted_by_shop,
          COALESCE(ps.shop_name, '') AS free_vendor_shop_name,
          COALESCE(ps.phone, '') AS free_vendor_phone,
@@ -118,12 +116,14 @@ const ORDER_SELECT = `
 
 export async function GET(req) {
   try {
-    await ensureMaterialOrderSchema();
-    const actor = resolveActor(req);
+    const { searchParams } = new URL(req.url);
+    const paginated = searchParams.get('paged') === '1';
+    const customerView = paginated || searchParams.get('action') === 'summary';
+    const actor = customerView ? requireRole(req, 'user') : resolveActor(req);
     if (!actor) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
-    const { searchParams } = new URL(req.url);
+    await ensureMaterialOrderSchema();
     if (searchParams.get('action') === 'assignees') {
       if (actor.role !== 'admin') {
         return NextResponse.json({ success: false, error: 'Admin access required' }, { status: 403 });
@@ -162,10 +162,35 @@ export async function GET(req) {
     }
 
     const scope = orderScope(actor);
-    const result = await pool.query(
-      `${ORDER_SELECT} WHERE ${scope.sql} ORDER BY me.created_at DESC`,
-      scope.params
-    );
+    const getSummary = () => pool.query(`SELECT COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE ${ORDER_FILTERS.active})::int AS active,
+          COUNT(*) FILTER (WHERE ${ORDER_FILTERS.delivered})::int AS delivered,
+          COUNT(*) FILTER (WHERE ${ORDER_FILTERS.returns})::int AS returns
+          FROM material_enquiries me WHERE ${scope.sql}`, scope.params);
+    if (searchParams.get('action') === 'summary') {
+      const result = await getSummary();
+      return NextResponse.json({ success: true, summary: result.rows[0] });
+    }
+    let result;
+    let pagination;
+    let summary;
+    if (paginated) {
+      const query = materialOrderQuery(searchParams, scope);
+      const [countResult, summaryResult] = await Promise.all([
+        pool.query(`SELECT COUNT(*)::int AS total FROM material_enquiries me WHERE ${query.where}`, query.params),
+        getSummary(),
+      ]);
+      const total = countResult.rows[0].total;
+      const pages = Math.max(1, Math.ceil(total / query.limit));
+      const page = Math.min(query.page, pages);
+      const bind = query.params.length;
+      result = await pool.query(`${ORDER_SELECT} WHERE ${query.where} ORDER BY ${query.sortSql} LIMIT $${bind + 1} OFFSET $${bind + 2}`,
+        [...query.params, query.limit, (page - 1) * query.limit]);
+      pagination = { total, page, pages, limit: query.limit };
+      summary = summaryResult.rows[0];
+    } else {
+      result = await pool.query(`${ORDER_SELECT} WHERE ${scope.sql} ORDER BY me.created_at DESC`, scope.params);
+    }
     const sanitizedRows = actor.role === 'admin'
       ? result.rows
       : result.rows.map((row) => {
@@ -177,11 +202,13 @@ export async function GET(req) {
             free_tier_vendor_id,
             ...safeRow
           } = row;
-          return safeRow;
+          return { ...safeRow, invoice_gst: materialInvoiceGst(row) };
         });
     return NextResponse.json({
       success: true,
       data: sanitizedRows,
+      pagination,
+      summary,
       actor: { role: actor.role, id: actor.id },
       statuses: MATERIAL_ORDER_STATUSES,
     });
@@ -219,7 +246,7 @@ export async function PATCH(req) {
 
     // Buyer cancel before dispatch (Shop Now policy Section 3)
     if (body.action === 'cancel') {
-      if (!ownsOrder(order, actor)) {
+      if (!ownsMaterialOrder(order, actor)) {
         await client.query('ROLLBACK');
         return NextResponse.json({ success: false, error: 'You can only cancel your own orders' }, { status: 403 });
       }

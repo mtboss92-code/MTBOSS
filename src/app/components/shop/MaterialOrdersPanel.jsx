@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import '@/app/material-orders/material-orders.css';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { Package, ShoppingBag, Truck, CheckCircle2, RotateCcw, Download, Search } from 'lucide-react';
+import OrderTimeline from './OrderTimeline';
 
 const TOKEN_KEYS = {
   admin: 'token',
@@ -106,8 +109,8 @@ function formatDate(value, withTime = false) {
 
 function statusTone(status) {
   if (['delivered', 'fulfilled'].includes(status)) return '#15803d';
-  if (status === 'cancelled') return '#b91c1c';
-  if (status === 'returned') return '#c2410c';
+  if (['cancelled', 'rejected', 'payment_failed'].includes(status)) return '#b91c1c';
+  if (['open', 'processing', 'returned'].includes(status)) return '#c2410c';
   if (['dispatched', 'out_for_delivery'].includes(status)) return '#6d28d9';
   return '#1d4ed8';
 }
@@ -147,7 +150,7 @@ function parseReturnDetails(order) {
 
 function parseProofImages(order) {
   const images = parseReturnDetails(order)?.proof_images;
-  return Array.isArray(images) ? images : [];
+  return Array.isArray(images) ? images.filter(url => typeof url === 'string' && /^(?:https?:\/\/|\/(?!\/))/i.test(url)) : [];
 }
 
 function returnStepIndex(status) {
@@ -156,11 +159,64 @@ function returnStepIndex(status) {
   return idx;
 }
 
+export function OrderSummary({ summary, loading, filter, onFilter }) {
+  return (
+        <div className="mo-summary">
+          {[["all", "Total Orders", "total", ShoppingBag], ["active", "Active Orders", "active", Truck], ["delivered", "Delivered Orders", "delivered", CheckCircle2], ["returns", "Return Requests", "returns", RotateCcw]].map(([key, label, field, Icon]) => (
+            <button key={key} type="button" onClick={() => onFilter(key)} aria-pressed={filter === key} className={`mo-summary-card mo-summary-${key}`}>
+              <Icon size={24} /><span>{label}<strong>{summary ? summary[field] : loading ? '...' : 'Unavailable'}</strong></span>
+            </button>
+          ))}
+        </div>
+  );
+}
+
 export default function MaterialOrdersPanel({ role = 'user', embedded = false }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [expanded, setExpanded] = useState(null);
+  const [expanded, setExpanded] = useState(() => new Set());
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const filter = searchParams.get('filter') || 'all';
+  const queryText = searchParams.get('q') || '';
+  const sort = searchParams.get('sort') || 'newest';
+  const page = searchParams.get('page') || '1';
+  const reference = searchParams.get('order') || '';
+  const [searchDraft, setSearchDraft] = useState(queryText);
+  const [summary, setSummary] = useState(null);
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const [downloading, setDownloading] = useState(null);
+  const requestRef = useRef(null);
+  useEffect(() => { setSearchDraft(queryText); }, [queryText]);
+  const changeQuery = (values) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('order');
+    params.set('page', '1');
+    for (const [key, value] of Object.entries(values)) {
+      if (value) params.set(key, String(value)); else params.delete(key);
+    }
+    router.replace(`${pathname}?${params}`, { scroll: false });
+  };
+  const toggleOrder = (id) => setExpanded(current => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const downloadInvoice = async (order) => {
+    setDownloading(order.id);
+    try {
+      const response = await fetch(`/api/orders/${order.id}/invoice/pdf?type=shop_order&disposition=attachment`, { headers: { Authorization: `Bearer ${getToken()}` } });
+      if (!response.ok) throw new Error('Invoice could not be downloaded. Please try again.');
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url; link.download = `invoice-${order.order_reference || order.id}.pdf`;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) { setError(err.message); }
+    finally { setDownloading(null); }
+  };
   const [focusReference, setFocusReference] = useState('');
   const focusedOrder = useRef(false);
   const [drafts, setDrafts] = useState({});
@@ -186,45 +242,55 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
   ), [role]);
 
   const loadOrders = useCallback(async (quiet = false) => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     if (!quiet) setLoading(true);
     try {
       const token = getToken();
       if (!token) throw new Error('Please sign in to view material orders.');
-      const response = await fetch('/api/material-orders', {
+      if (!quiet) setError('');
+      const query = new URLSearchParams({ paged: '1', filter, q: queryText, sort, page, order: reference });
+      const response = await fetch(role === 'user' ? `/api/material-orders?${query}` : '/api/material-orders', {
+        signal: controller.signal,
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Orders could not be loaded');
+      if (controller.signal.aborted) return;
       setOrders(data.data || []);
+      setSummary(data.summary || null);
+      if (data.pagination) setPagination(data.pagination);
       setError('');
     } catch (err) {
-      setError(err.message);
+      if (!controller.signal.aborted) { setError(err.message); setOrders([]); setSummary(null); }
     } finally {
-      if (!quiet) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [getToken]);
+  }, [getToken, role, filter, queryText, sort, page, reference]);
 
   useEffect(() => {
     loadOrders();
-    const interval = setInterval(() => loadOrders(true), 20000);
-    return () => clearInterval(interval);
+    const refresh = () => { if (document.visibilityState === 'visible') loadOrders(true); };
+    window.addEventListener('focus', refresh);
+    return () => { requestRef.current?.abort(); window.removeEventListener('focus', refresh); };
   }, [loadOrders]);
 
   useEffect(() => {
-    if (focusedOrder.current || !orders.length || typeof window === 'undefined') return;
-    const ref = new URLSearchParams(window.location.search).get('order');
+    if (focusedOrder.current === reference || !orders.length || typeof window === 'undefined') return;
+    const ref = reference;
     if (!ref) return;
     const match = orders.find((order) => order.order_reference === ref);
     if (!match) return;
-    focusedOrder.current = true;
+    focusedOrder.current = ref;
     setFocusReference(ref);
-    setExpanded(match.id);
+    setExpanded(current => new Set(current).add(match.id));
     const timer = setTimeout(() => {
       document.getElementById(`material-order-${match.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
     return () => clearTimeout(timer);
-  }, [orders]);
+  }, [orders, reference]);
 
   const handleOpenReturnModal = (order) => {
     setReturnModalOrder(order);
@@ -419,7 +485,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
       if (!response.ok || !data.success) throw new Error(data.error || 'Order could not be updated');
       setOrders((current) => current.map((item) => item.id === order.id ? data.data : item));
       setDrafts((current) => ({ ...current, [order.id]: {} }));
-      setExpanded(order.id);
+      setExpanded(current => new Set(current).add(order.id));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -427,19 +493,15 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
     }
   };
 
-  if (loading) {
-    return <div className="material-orders-panel material-orders-surface rounded-xl border p-10 text-center text-sm">Loading material orders…</div>;
-  }
-
   return (
-    <section className={`material-orders-panel ${embedded ? '' : 'mx-auto max-w-5xl'}`}>
+    <section className={`material-orders-panel ${embedded ? '' : 'w-full'}`}>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="material-orders-eyebrow text-[10px] font-black uppercase tracking-[0.3em]">
             {role === 'user' ? 'Purchase History' : 'Assigned Material Orders'}
           </p>
           <h1 className="material-orders-title mt-1 text-2xl font-black uppercase">
-            {role === 'user' ? 'My Material Purchases' : 'Manage Material Orders'}
+            {role === 'user' ? 'Your orders' : 'Manage Material Orders'}
           </h1>
           <p className="material-orders-subtitle mt-1 text-sm">
             {role === 'user'
@@ -452,21 +514,36 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
         </button>
       </div>
 
-      {error && <div className="material-orders-error mb-4 rounded-lg border p-3 text-sm">{error}</div>}
+      {error && <div role="alert" className="material-orders-error mb-4 rounded-lg border p-3 text-sm">{error}</div>}
 
-      {orders.length === 0 ? (
+      {role === 'user' && <>
+        <OrderSummary summary={summary} loading={loading} filter={filter} onFilter={key => changeQuery({ filter: key, q: '' })} />
+        <div className="mo-toolbar">
+          <form onSubmit={event => { event.preventDefault(); changeQuery({ q: searchDraft }); }} className="mo-search">
+            <Search size={19} aria-hidden="true" /><input aria-label="Search orders by order ID or product" placeholder="Search by order ID or product name" value={searchDraft} onChange={event => setSearchDraft(event.target.value)} />
+            <button type="submit">Search</button>
+          </form>
+          <select aria-label="Sort orders" value={sort} onChange={event => changeQuery({ sort: event.target.value })}>
+            <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="amount_high">Amount: high to low</option><option value="amount_low">Amount: low to high</option>
+          </select>
+          <div className="mo-filters" role="group" aria-label="Filter orders">
+            {['all', 'active', 'delivered', 'cancelled', 'returns'].map(value => <button key={value} type="button" aria-pressed={filter === value} onClick={() => changeQuery({ filter: value })}>{value === 'all' ? 'All Orders' : value}</button>)}
+          </div>
+        </div>
+      </>}
+      {error && !orders.length ? null : loading ? <div aria-label="Loading orders" role="status" className="mo-skeletons">{[1,2,3].map(key => <div key={key} className="mo-skeleton" />)}</div> : orders.length === 0 ? (
         <div className="material-orders-surface rounded-xl border p-12 text-center">
           <div className="text-3xl">📦</div>
           <p className="mt-3 font-bold text-zinc-800">No material orders found</p>
           <p className="mt-1 text-sm text-zinc-500">
-            {role === 'user' ? 'Orders placed while signed in will appear here.' : 'Assigned orders will appear here.'}
+            {role === 'user' ? 'Try another filter or search, or browse Shop Now to place an order.' : 'Assigned orders will appear here.'}
           </p>
         </div>
       ) : (
         <div className="space-y-4">
           {orders.map((order) => {
             const draft = drafts[order.id] || {};
-            const isExpanded = expanded === order.id;
+            const isExpanded = expanded.has(order.id);
             const availableStatuses = role === 'supplier'
               ? UPDATE_STATUSES.filter((status) => !['delivered'].includes(status))
               : UPDATE_STATUSES;
@@ -474,7 +551,8 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
             const returnActions = RETURN_NEXT_ACTIONS[returnStatus] || [];
             const returnDetails = parseReturnDetails(order);
             const proofImages = parseProofImages(order);
-            const activeStep = returnStepIndex(returnStatus);
+            const refund = (order.return_action || returnDetails.action_type) === 'REFUND';
+            const activeStep = returnStepIndex(refund && returnStatus === 'COMPLETED' && returnDetails.refund_status !== 'PROCESSED' ? 'PROCESSING' : returnStatus);
             const refundStatus = returnDetails.refund_status || null;
             return (
               <article
@@ -483,17 +561,22 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                 className={`material-order-card overflow-hidden rounded-xl border shadow-sm ${order.order_reference === focusReference ? 'ring-2 ring-emerald-500' : ''}`}
               >
                 <div className="p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
+                  <div className="mo-product-row">
+                    <div className="mo-product-image">
+                      <Package size={36} aria-label="Product image unavailable" />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {order.product_image && <img src={order.product_image} alt={order.material_type || 'Ordered material'} loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}
+                    </div>
+                    <div className="mo-product-info">
                       <div className="material-order-reference text-[10px] font-black uppercase tracking-widest">
                         {order.order_intent && <span className="material-order-intent mr-2 rounded px-2 py-1">{order.order_intent === 'quote' ? 'Quote request' : 'Direct order'}</span>}
                         {order.order_reference || `Material Order #${order.id}`}
                       </div>
                       <h2 className="material-order-title mt-2 text-lg font-black">
-                        {order.category_emoji} {order.category_name}
+                        {order.material_type || order.category_name}
                       </h2>
                       <p className="material-order-description mt-1 text-sm">
-                        {[order.material_type, order.subcategory_name, order.brand_company].filter(Boolean).join(' · ') || 'Material request'}
+                        {[order.category_name, order.subcategory_name, order.brand_company].filter(Boolean).join(' · ') || 'Material request'}
                       </p>
                       {role === 'admin' && order.is_free_tier_order && (
                         <div className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 px-3 py-1.5 text-xs text-amber-900 dark:text-amber-200">
@@ -512,7 +595,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                       >
                         {STATUS_LABELS[order.status] || order.status}
                       </span>
-                      {returnStatus !== 'NONE' && (
+                    {returnStatus !== 'NONE' && (
                         <span
                           className="rounded-full px-3 py-1 text-[10px] font-black uppercase text-white"
                           style={{ backgroundColor: returnTone(returnStatus) }}
@@ -526,7 +609,8 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                   <div className="material-order-meta-grid mt-5 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                     <div><span className="material-order-meta-label block text-[10px] font-bold uppercase">Quantity</span>{order.quantity_text || '—'}</div>
                     <div><span className="material-order-meta-label block text-[10px] font-bold uppercase">Delivery City</span>{order.selected_city || '—'}</div>
-                    <div><span className="material-order-meta-label block text-[10px] font-bold uppercase">Assigned To</span>{order.assigned_name || order.accepted_by_shop || 'Awaiting assignment'}</div>
+                    <div><span className="material-order-meta-label block text-[10px] font-bold uppercase">Order date</span>{formatDate(order.created_at)}</div>
+                    <div><span className="material-order-meta-label block text-[10px] font-bold uppercase">Total amount</span>{Number(order.grand_total ?? order.product_total ?? 0).toLocaleString("en-IN", { style: "currency", currency: "INR" })}</div>
                     <div><span className="material-order-meta-label block text-[10px] font-bold uppercase">Estimated Delivery</span>{formatDate(order.estimated_delivery_date)}</div>
                   </div>
 
@@ -535,15 +619,20 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                       type="button"
                       onClick={(event) => {
                         event.stopPropagation();
-                        setExpanded(isExpanded ? null : order.id);
+                        toggleOrder(order.id);
                       }}
-                      className="material-orders-toggle text-xs font-black uppercase tracking-wider"
+                      className="material-orders-toggle mo-action"
                       aria-expanded={isExpanded}
                       aria-controls={`material-order-details-${order.id}`}
                     >
-                      {isExpanded ? 'Hide details' : 'View tracking history'}
+                      {isExpanded ? 'Show Summary' : 'View Details'}
                     </button>
 
+                    <button type="button" className="mo-action" disabled={downloading === order.id} onClick={() => downloadInvoice(order)}><Download size={16} />{downloading === order.id ? 'Downloading...' : 'Download Invoice'}</button>
+                    <button type="button" className="mo-action" onClick={() => {
+                      setExpanded(current => new Set(current).add(order.id));
+                      requestAnimationFrame(() => document.getElementById(`material-order-details-${order.id}`)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+                    }}><Truck size={16} />Track Order</button>
                     {role === 'user' && canCustomerCancel(order) && (
                       <button
                         type="button"
@@ -561,14 +650,15 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                         onClick={() => handleOpenReturnModal(order)}
                         className="material-orders-return-btn rounded-lg border px-3 py-1.5 text-xs font-black uppercase tracking-wide"
                       >
-                        Request return / replacement
+                        Return / Replace
                       </button>
                     )}
                   </div>
                 </div>
 
-                {isExpanded && (
+                <div className={`mo-expand ${isExpanded ? "is-open" : ""}`} inert={!isExpanded} aria-hidden={!isExpanded}><div className="mo-expand-inner">
                   <div id={`material-order-details-${order.id}`} className="material-order-details border-t p-5">
+                    <OrderTimeline order={order} />
                     <div className="material-order-overview mb-6 grid gap-4 rounded-lg border p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
                       <div><span className="block text-[9px] font-black uppercase text-zinc-400">Purchased On</span>{formatDate(order.created_at, true)}</div>
                       <div><span className="block text-[9px] font-black uppercase text-zinc-400">Requested Delivery</span>{formatDate(order.delivery_date)}</div>
@@ -592,11 +682,15 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                         </span>
                       </div>
                       {order.billing_gstin && <div className="sm:col-span-2 break-words"><span className="block text-[9px] font-black uppercase text-zinc-400">GSTIN</span>{order.billing_gstin}</div>}
-                      <div className="sm:col-span-2"><span className="block text-[9px] font-black uppercase text-zinc-400">Delivery Address</span>{order.delivery_address || '—'}</div>
+                      <div className="sm:col-span-2"><span className="block text-[9px] font-black uppercase text-zinc-400">Shipping and billing address</span>{order.delivery_address || '—'}</div>
                       <div><span className="block text-[9px] font-black uppercase text-zinc-400">Contact</span>{order.user_phone || '—'}</div>
                       {order.message && <div className="sm:col-span-2 lg:col-span-3"><span className="block text-[9px] font-black uppercase text-zinc-400">Order Requirements</span>{order.message}</div>}
                     </div>
 
+                      <div className="mo-detail-grid">
+                      <div><h3>Customer & invoice</h3><p>{order.user_name}</p><p>{order.user_email?.endsWith('@otp.mtboss.local') ? '' : order.user_email}</p><p>Invoice: {order.order_reference || `MO-${order.id}`}</p></div>
+                      <div><h3>Product breakdown</h3><p>{order.material_type || order.category_name} &middot; {order.quantity_text}</p><p>Unit price: {order.indicative_unit_price == null ? 'Not recorded' : Number(order.indicative_unit_price).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}</p><p>Discount: {Number(order.coupon_discount || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}{order.coupon_code ? ` (${order.coupon_code})` : ''}</p><p>GST included: {order.invoice_gst == null ? 'Not applicable' : Number(order.invoice_gst).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}</p></div>
+                    </div>
                     {returnStatus !== 'NONE' && (
                       <div className="material-return-panel mb-6 rounded-lg border p-4">
                         <p className="mb-2 text-xs font-black uppercase tracking-wider text-zinc-700">Return / replacement</p>
@@ -612,7 +706,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                                   className={`material-return-step ${done ? 'is-done' : ''} ${current ? 'is-current' : ''}`}
                                 >
                                   <span className="material-return-step-dot">{index + 1}</span>
-                                  <span className="material-return-step-label">{step.label}</span>
+                                  <span className="material-return-step-label">{step.key === 'REQUESTED' ? 'Return Requested' : step.key === 'PROCESSING' ? (refund ? 'Refund Processing' : 'Replacement Processing') : step.key === 'COMPLETED' ? (refund ? 'Refund Completed' : 'Replacement Completed') : step.label}</span>
                                 </li>
                               );
                             })}
@@ -623,6 +717,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
 
                         <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                           <div><span className="block text-[9px] font-black uppercase text-zinc-400">Status</span>{RETURN_STATUS_LABELS[returnStatus] || returnStatus}</div>
+                          {returnDetails.admin_notes && <div><span className="material-order-meta-label">{returnStatus === 'REJECTED' ? 'Rejection reason' : 'Return update'}</span>{returnDetails.admin_notes}</div>}
                           <div><span className="block text-[9px] font-black uppercase text-zinc-400">Reason</span>{order.return_reason || '—'}</div>
                           <div><span className="block text-[9px] font-black uppercase text-zinc-400">Action</span>{order.return_action || returnDetails.action_type || '—'}</div>
                           <div><span className="block text-[9px] font-black uppercase text-zinc-400">Requested</span>{formatDate(order.return_requested_at, true)}</div>
@@ -734,17 +829,6 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                       ))}
                     </div>
 
-                    <div className="mt-6 flex flex-wrap gap-2">
-                      <a
-                        href={`/api/orders/${order.id}/invoice/pdf?type=shop_order`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center rounded-lg bg-zinc-900 px-3 py-2 text-xs font-bold uppercase tracking-wide text-white"
-                      >
-                        Download invoice PDF
-                      </a>
-                    </div>
-
                     {role !== 'user' && !['delivered', 'fulfilled', 'cancelled', 'returned'].includes(order.status) && (
                       <div className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
                         <p className="mb-3 text-xs font-black uppercase tracking-wider text-zinc-700">Post order update</p>
@@ -808,13 +892,18 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                       </div>
                     )}
                   </div>
-                )}
+                </div></div>
               </article>
             );
           })}
         </div>
       )}
 
+      {role === 'user' && !loading && !error && <nav className="mo-pagination" aria-label="Order pages">
+        <span>{pagination.total} orders &middot; Page {pagination.page} of {pagination.pages}</span>
+        <button type="button" disabled={pagination.page <= 1} onClick={() => changeQuery({ page: pagination.page - 1 })}>Previous</button>
+        <button type="button" disabled={pagination.page >= pagination.pages} onClick={() => changeQuery({ page: pagination.page + 1 })}>Next</button>
+      </nav>}
       {returnModalOrder && (
         <div className="material-return-modal-backdrop" role="presentation" onClick={() => !returnSubmitting && setReturnModalOrder(null)}>
           <div
