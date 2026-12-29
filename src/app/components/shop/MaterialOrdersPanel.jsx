@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import '@/app/material-orders/material-orders.css';
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Package, ShoppingBag, Truck, CheckCircle2, RotateCcw, Download, Search } from 'lucide-react';
 import OrderTimeline from './OrderTimeline';
 import { OrderPopup, OrderInvoicePreview } from './OrderPopup';
@@ -177,27 +177,48 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [popup, setPopup] = useState(null);
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const filter = searchParams.get('filter') || 'all';
-  const queryText = searchParams.get('q') || '';
-  const sort = searchParams.get('sort') || 'newest';
-  const page = searchParams.get('page') || '1';
-  const reference = searchParams.get('order') || '';
+  const [queryState, setQueryState] = useState(() => searchParams.toString());
+  const queryStateRef = useRef(queryState);
+  const routeQuery = searchParams.toString();
+  useEffect(() => {
+    queryStateRef.current = routeQuery;
+    setQueryState(routeQuery);
+  }, [routeQuery]);
+  useEffect(() => {
+    const sync = () => {
+      const next = window.location.search.slice(1);
+      queryStateRef.current = next;
+      setQueryState(next);
+    };
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+  const currentQuery = new URLSearchParams(queryState);
+  const filter = currentQuery.get('filter') || 'all';
+  const queryText = currentQuery.get('q') || '';
+  const sort = currentQuery.get('sort') || 'newest';
+  const page = currentQuery.get('page') || '1';
+  const reference = currentQuery.get('order') || '';
   const [searchDraft, setSearchDraft] = useState(queryText);
   const [summary, setSummary] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
   const requestRef = useRef(null);
   useEffect(() => { setSearchDraft(queryText); }, [queryText]);
   const changeQuery = (values) => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(queryStateRef.current);
     params.delete('order');
     params.set('page', '1');
     for (const [key, value] of Object.entries(values)) {
       if (value) params.set(key, String(value)); else params.delete(key);
     }
-    router.replace(`${pathname}?${params}`, { scroll: false });
+    const next = params.toString();
+    if (next === queryStateRef.current) return;
+    queryStateRef.current = next;
+    setQueryState(next);
+    setPopup(null);
+    window.history.replaceState(window.history.state, '', `${pathname}?${next}`);
   };
   const [focusReference, setFocusReference] = useState('');
   const focusedOrder = useRef(false);
