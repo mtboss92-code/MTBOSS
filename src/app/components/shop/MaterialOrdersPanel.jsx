@@ -5,6 +5,7 @@ import '@/app/material-orders/material-orders.css';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Package, ShoppingBag, Truck, CheckCircle2, RotateCcw, Download, Search } from 'lucide-react';
 import OrderTimeline from './OrderTimeline';
+import { OrderPopup, OrderInvoicePreview } from './OrderPopup';
 
 const TOKEN_KEYS = {
   admin: 'token',
@@ -175,7 +176,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [expanded, setExpanded] = useState(() => new Set());
+  const [popup, setPopup] = useState(null);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -187,7 +188,6 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
   const [searchDraft, setSearchDraft] = useState(queryText);
   const [summary, setSummary] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
-  const [downloading, setDownloading] = useState(null);
   const requestRef = useRef(null);
   useEffect(() => { setSearchDraft(queryText); }, [queryText]);
   const changeQuery = (values) => {
@@ -198,24 +198,6 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
       if (value) params.set(key, String(value)); else params.delete(key);
     }
     router.replace(`${pathname}?${params}`, { scroll: false });
-  };
-  const toggleOrder = (id) => setExpanded(current => {
-    const next = new Set(current);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
-  const downloadInvoice = async (order) => {
-    setDownloading(order.id);
-    try {
-      const response = await fetch(`/api/orders/${order.id}/invoice/pdf?type=shop_order&disposition=attachment`, { headers: { Authorization: `Bearer ${getToken()}` } });
-      if (!response.ok) throw new Error('Invoice could not be downloaded. Please try again.');
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement('a');
-      link.href = url; link.download = `invoice-${order.order_reference || order.id}.pdf`;
-      document.body.appendChild(link); link.click(); link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (err) { setError(err.message); }
-    finally { setDownloading(null); }
   };
   const [focusReference, setFocusReference] = useState('');
   const focusedOrder = useRef(false);
@@ -285,7 +267,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
     if (!match) return;
     focusedOrder.current = ref;
     setFocusReference(ref);
-    setExpanded(current => new Set(current).add(match.id));
+    setPopup({ id: match.id, mode: 'details' });
     const timer = setTimeout(() => {
       document.getElementById(`material-order-${match.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
@@ -485,7 +467,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
       if (!response.ok || !data.success) throw new Error(data.error || 'Order could not be updated');
       setOrders((current) => current.map((item) => item.id === order.id ? data.data : item));
       setDrafts((current) => ({ ...current, [order.id]: {} }));
-      setExpanded(current => new Set(current).add(order.id));
+      setPopup({ id: order.id, mode: 'details' });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -543,7 +525,7 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
         <div className="space-y-4">
           {orders.map((order) => {
             const draft = drafts[order.id] || {};
-            const isExpanded = expanded.has(order.id);
+            const isExpanded = popup?.id === order.id;
             const availableStatuses = role === 'supplier'
               ? UPDATE_STATUSES.filter((status) => !['delivered'].includes(status))
               : UPDATE_STATUSES;
@@ -619,20 +601,18 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                       type="button"
                       onClick={(event) => {
                         event.stopPropagation();
-                        toggleOrder(order.id);
+                        setPopup({ id: order.id, mode: 'details' });
                       }}
                       className="material-orders-toggle mo-action"
+                      aria-haspopup="dialog"
                       aria-expanded={isExpanded}
                       aria-controls={`material-order-details-${order.id}`}
                     >
-                      {isExpanded ? 'Show Summary' : 'View Details'}
+                      View Details
                     </button>
 
-                    <button type="button" className="mo-action" disabled={downloading === order.id} onClick={() => downloadInvoice(order)}><Download size={16} />{downloading === order.id ? 'Downloading...' : 'Download Invoice'}</button>
-                    <button type="button" className="mo-action" onClick={() => {
-                      setExpanded(current => new Set(current).add(order.id));
-                      requestAnimationFrame(() => document.getElementById(`material-order-details-${order.id}`)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
-                    }}><Truck size={16} />Track Order</button>
+                    <button type="button" className="mo-action" aria-haspopup="dialog" onClick={() => setPopup({ id: order.id, mode: 'invoice' })}><Download size={16} />Download Invoice</button>
+                    <button type="button" className="mo-action" aria-haspopup="dialog" onClick={() => setPopup({ id: order.id, mode: 'tracking' })}><Truck size={16} />Track Order</button>
                     {role === 'user' && canCustomerCancel(order) && (
                       <button
                         type="button"
@@ -656,7 +636,8 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                   </div>
                 </div>
 
-                <div className={`mo-expand ${isExpanded ? "is-open" : ""}`} inert={!isExpanded} aria-hidden={!isExpanded}><div className="mo-expand-inner">
+                {isExpanded && <OrderPopup mode={popup.mode} title={`${popup.mode === 'invoice' ? 'Invoice' : popup.mode === 'tracking' ? 'Track Order' : 'Order Details'} - ${order.order_reference || order.id}`} onClose={() => setPopup(null)}>
+                  {popup.mode === 'invoice' ? <OrderInvoicePreview order={order} token={getToken()} /> : <>
                   <div id={`material-order-details-${order.id}`} className="material-order-details border-t p-5">
                     <OrderTimeline order={order} />
                     <div className="material-order-overview mb-6 grid gap-4 rounded-lg border p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
@@ -892,7 +873,8 @@ export default function MaterialOrdersPanel({ role = 'user', embedded = false })
                       </div>
                     )}
                   </div>
-                </div></div>
+                </>}
+                </OrderPopup>}
               </article>
             );
           })}

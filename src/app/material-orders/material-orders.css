@@ -392,3 +392,12 @@
 .material-orders-panel .material-return-step-label { font-size:12px;line-height:1.4; }
 .material-orders-panel .mo-action:hover,.material-orders-panel .mo-filters button:hover { border-color:#0284c7!important; }
 @media(max-width:640px) { .material-orders-panel .material-return-steps { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.mo-order-popup { position:fixed;inset:0;margin:auto;width:calc(100% - 32px);max-width:1000px;max-height:90dvh;padding:0;border:1px solid var(--mo-border);border-radius:16px;background:var(--mo-surface);color:var(--mo-text);box-shadow:0 24px 80px #0004;overflow:auto; }
+.mo-order-popup::backdrop { background:rgba(15,23,42,.65); }
+.mo-popup-header { position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 24px;background:var(--mo-surface);border-bottom:1px solid var(--mo-border); }
+.mo-popup-header h2 { margin:0;font-size:18px;font-weight:700;overflow-wrap:anywhere; }
+.mo-popup-header button { flex-shrink:0; }
+.mo-popup-body { min-width:0; }
+.mo-popup-tracking .material-order-overview,.mo-popup-tracking .mo-detail-grid { display:none; }
+.mo-invoice-preview { width:100%;height:65dvh;border:1px solid var(--mo-border);border-radius:8px; }
+@media(max-width:640px) { .mo-order-popup { width:calc(100% - 16px);max-height:94dvh; }.mo-popup-header { padding:14px; }.mo-popup-header h2 { font-size:16px; }.mo-popup-body .material-order-details { padding:14px; } }
