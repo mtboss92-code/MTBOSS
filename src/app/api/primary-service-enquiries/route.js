@@ -1,5 +1,5 @@
 import pool from '@/lib/db';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { requireRole, unauthorized, verifyBearer } from '@/lib/auth';
 import { ensureAgentSchema } from '@/lib/agent-auth';
 import { cleanText, normalizePhone, validateContactFields } from '@/lib/validation';
@@ -75,9 +75,10 @@ const ensureTable = createInitializationGuard(async () => {
     `ALTER TABLE primary_service_enquiries ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP`,
     `ALTER TABLE primary_service_enquiries ALTER COLUMN status SET DEFAULT 'Site Visit'`,
   ];
-  for (const sql of safeMigrations) {
-    try { await pool.query(sql); } catch { /* column already exists */ }
-  }
+  // One round trip on cold starts; IF NOT EXISTS makes these migrations repeatable.
+  await pool.query(`ALTER TABLE primary_service_enquiries ${safeMigrations
+    .map(sql => sql.replace('ALTER TABLE primary_service_enquiries ', ''))
+    .join(', ')}`);
 });
 
 async function syncEnquiryToLead(enquiry) {
@@ -303,12 +304,14 @@ export async function POST(req) {
       }
     }
 
-    await ensureTable();
+    const uploadStarted = performance.now();
     const propertyImageData = await savePropertyImages(propertyImages);
+    const uploadMs = performance.now() - uploadStarted;
     const user = verifyBearer(req, 'user');
     const userId = user?.role === 'user' && user.id && user.id !== 0 ? user.id : null;
 
-    const result = await pool.query(
+    const saveStarted = performance.now();
+    const insertEnquiry = () => pool.query(
       `INSERT INTO primary_service_enquiries
         (service_slug, service_title, user_id, name, phone, alternate_phone, email, message,
          budget, carpet_area, time_slot, meeting_date, gps_location, address, state, city,
@@ -340,10 +343,26 @@ export async function POST(req) {
       ]
     );
 
+    const result = await insertEnquiry().catch(async error => {
+      // Only retry when PostgreSQL rejected the statement before it could insert.
+      if (error.code !== '42P01' && error.code !== '42703') throw error;
+      await ensureTable();
+      return insertEnquiry();
+    });
+    const saveMs = performance.now() - saveStarted;
     const enquiry = result.rows[0];
-    await syncEnquiryToLead(enquiry);
-    await sendAdminNotification(enquiry);
-    await notifyAdminSubmission({ type: 'primary service enquiry', name: enquiry.name, phone: enquiry.phone, email: enquiry.email, reference: `PRIMARY-${enquiry.id}`, details: { Service: enquiry.service_title, City: enquiry.city, Budget: enquiry.budget, 'Meeting date': enquiry.meeting_date } });
+    // The enquiry is saved. Keep follow-up work alive after the response, including
+    // on serverless hosts, without making the customer wait for email providers.
+    after(async () => {
+      const results = await Promise.allSettled([
+        syncEnquiryToLead(enquiry),
+        sendAdminNotification(enquiry),
+        notifyAdminSubmission({ type: 'primary service enquiry', name: enquiry.name, phone: enquiry.phone, email: enquiry.email, reference: `PRIMARY-${enquiry.id}`, details: { Service: enquiry.service_title, City: enquiry.city, Budget: enquiry.budget, 'Meeting date': enquiry.meeting_date } }),
+      ]);
+      results.filter(result => result.status === 'rejected').forEach(result => {
+        console.error('Primary service follow-up failed:', result.reason);
+      });
+    });
 
     return NextResponse.json(
       {
@@ -351,7 +370,7 @@ export async function POST(req) {
         message: 'Your enquiry has been sent successfully!',
         data: enquiry,
       },
-      { status: 201 }
+      { status: 201, headers: { 'Server-Timing': `upload;dur=${uploadMs.toFixed(1)}, db;dur=${saveMs.toFixed(1)}` } }
     );
   } catch (error) {
     console.error('Primary services enquiry error:', error);

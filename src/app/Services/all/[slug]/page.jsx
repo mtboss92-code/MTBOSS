@@ -1,5 +1,6 @@
 "use client";
 import RequiredAsterisk from '../../../components/shared/RequiredAsterisk';
+import EnquirySuccessPopup from '@/app/components/shared/EnquirySuccessPopup';
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
@@ -60,17 +61,6 @@ const TIME_SLOTS = [
   "Evening (4PM – 7PM)",
 ];
 
-const PROJECT_TYPES = [
-  "Commercial Construction",
-  "Corporate Office / Complex",
-  "Retail Showroom / Mall",
-  "Hotel & Hospitality",
-  "Warehouse & Industrial Shed",
-  "Hospital & Healthcare",
-  "Institutional & Educational",
-  "Other Commercial Space",
-];
-
 const BUDGET_RANGES = [
   "Under ₹25L",
   "₹25L – ₹50L",
@@ -92,7 +82,7 @@ export default function ServiceDetailPage() {
 
   const [form, setForm] = useState({
     name: "", phone: "", alternatePhone: "", email: "", message: "",
-    projectType: "", budget: "", carpetArea: "", timeSlot: "9 AM – 12 PM", meetingDate: "", state: "", city: "", address: "",
+    budget: "", carpetArea: "", timeSlot: "9 AM – 12 PM", meetingDate: "", state: "", city: "", address: "",
   });
 
   const [gpsCoords,    setGpsCoords]    = useState(null);
@@ -100,6 +90,7 @@ export default function ServiceDetailPage() {
   const [gpsError,     setGpsError]     = useState("");
 
   const [submitted,    setSubmitted]    = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
   const [submitting,   setSubmitting]   = useState(false);
   const [submitError,  setSubmitError]  = useState("");
   const [propertyImages, setPropertyImages] = useState([]);
@@ -214,6 +205,7 @@ export default function ServiceDetailPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitError("");
     setSubmitting(true);
 
@@ -273,6 +265,7 @@ export default function ServiceDetailPage() {
       const data = await res.json();
       if (!res.ok || !data.success) { setSubmitError(data.error || "Something went wrong. Please try again."); return; }
       setSubmitted(true);
+      setShowSuccess(true);
     } catch {
       setSubmitError("Network error. Please try again.");
     } finally {
@@ -590,7 +583,7 @@ export default function ServiceDetailPage() {
                 <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
                   <CheckCircle2 size={32} />
                 </div>
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-1">Consultation Scheduled</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-1">Request Submitted Successfully</p>
                 <h3 className="text-2xl font-bold text-zinc-900 tracking-tight">Enquiry Received</h3>
                 <p className="mt-2 text-sm text-zinc-600 max-w-sm mx-auto leading-relaxed">
                   Thank you, <strong>{form.name}</strong>. Our senior commercial project engineer will review your request and connect at <strong>{form.phone}</strong> within 24 hours.
@@ -614,7 +607,7 @@ export default function ServiceDetailPage() {
                     setSubmitted(false);
                     setForm({
                       name: "", phone: "", alternatePhone: "", email: "", message: "",
-                      projectType: "", budget: "", carpetArea: "", timeSlot: "9 AM – 12 PM", meetingDate: "", state: "", city: "", address: "",
+                      budget: "", carpetArea: "", timeSlot: "9 AM – 12 PM", meetingDate: "", state: "", city: "", address: "",
                     });
                     setPropertyImages([]);
                   }}
@@ -849,20 +842,7 @@ export default function ServiceDetailPage() {
     )}
   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label className="text-xs font-semibold text-zinc-700 mb-1.5 block">Project type</label>
-                      <select
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-800 focus:outline-none focus:border-[#1258d4] focus:ring-1 focus:ring-[#1258d4] transition-all"
-                        value={form.projectType || ""}
-                        onChange={e => setForm({ ...form, projectType: e.target.value })}
-                      >
-                        <option value="">Select type</option>
-                        {PROJECT_TYPES.map(pt => <option key={pt} value={pt}>{pt}</option>)}
-                      </select>
-                    </div>
-
-                    <div>
+                  <div>
                       <label className="text-xs font-semibold text-zinc-700 mb-1.5 block">Approx. budget</label>
                       <select
                         className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-800 focus:outline-none focus:border-[#1258d4] focus:ring-1 focus:ring-[#1258d4] transition-all"
@@ -872,7 +852,6 @@ export default function ServiceDetailPage() {
                         <option value="">Select range</option>
                         {BUDGET_RANGES.map(b => <option key={b} value={b}>{b}</option>)}
                       </select>
-                    </div>
                   </div>
 
                   <div>
@@ -980,6 +959,13 @@ export default function ServiceDetailPage() {
         </section>
 
       </div>
+      {showSuccess && (
+        <EnquirySuccessPopup
+          name={form.name}
+          serviceTitle={service.title}
+          onClose={() => setShowSuccess(false)}
+        />
+      )}
     </main>
   );
 }
