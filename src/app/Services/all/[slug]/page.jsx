@@ -350,6 +350,16 @@ export default function ServiceDetailPage() {
   const ctaHeading    = service.cta_heading    || `Start Your ${service.title} Project`;
   const phone         = service.contact_phone || COMPANY_CONTACT.phone;
   const email         = service.contact_email  || "inquiry@mtboss.in";
+  const adminDigits = COMPANY_CONTACT.phoneDigits;
+  const whatsappNumber = adminDigits.length === 10 ? `91${adminDigits}` : adminDigits;
+  const whatsappMessage = submitted && [
+    `Hello MTBOSS, I submitted a consultation enquiry for ${service.title}.`,
+    `Name: ${form.name}`,
+    `Phone: ${form.phone}`,
+    `Location: ${form.city}, ${form.state}`,
+    form.meetingDate && `Preferred visit: ${form.meetingDate} (${form.timeSlot})`,
+    form.budget && `Budget: ${form.budget}`,
+  ].filter(Boolean).join("\n");
 
   const getTomorrowIso = () => {
     const d = new Date();
@@ -601,6 +611,7 @@ export default function ServiceDetailPage() {
                   )}
                 </div>
 
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -611,10 +622,21 @@ export default function ServiceDetailPage() {
                     });
                     setPropertyImages([]);
                   }}
-                  className="mt-6 px-6 py-2.5 rounded-xl border border-zinc-300 text-xs font-bold uppercase tracking-wider hover:bg-zinc-100 transition-all cursor-pointer"
+                  className="px-6 py-2.5 rounded-xl border border-zinc-300 text-xs font-bold uppercase tracking-wider hover:bg-zinc-100 transition-all cursor-pointer"
                 >
                   Book Another Consultation
                 </button>
+                {whatsappNumber && (
+                  <a
+                    href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-xl bg-emerald-700 px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-800"
+                  >
+                    Send to WhatsApp
+                  </a>
+                )}
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="bg-white rounded-[28px] border border-zinc-200/90 shadow-xl p-8 sm:p-10 text-zinc-900 transition-all">
