@@ -4,13 +4,18 @@ import pool from '@/lib/db';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
 import { getSeoPageById, softDeleteSeoPage, updateSeoPageDraft } from '@/lib/seo-landing-page';
 import { canViewAllSeoPages, ownsSeoPage } from '@/lib/seo-policy';
+import { ensureSeoEditorialSchema } from '@/lib/seo-editorial-schema';
+import { handleApiError } from '@/lib/api-utils';
+import { originalHardcodedContent } from '@/lib/seo-hardcoded-content';
 
 export async function GET(req, { params }) {
+  try {
   const staff = await requireSeoStaff(req, 'seo.page.view');
   if (!staff) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   const { id } = await params;
   const page = await getSeoPageById(pool, id, staff, true);
   if (!page) return NextResponse.json({ success: false, error: 'SEO page not found.' }, { status: 404 });
+  await ensureSeoEditorialSchema();
   let relatedServices = [];
   if (page.relatedServiceIds?.length) {
     try {
@@ -21,10 +26,14 @@ export async function GET(req, { params }) {
       relatedServices = result.rows;
     } catch { relatedServices = []; }
   }
+  const {rows:[editorial]} = await pool.query('SELECT content_import_draft AS draft, content_import_live AS live, content_import_revision AS revision, content_import_previous IS NOT NULL AS "canRollback" FROM seo_landing_pages WHERE id=$1',[id]);
   return NextResponse.json({
-    success: true, data: { ...page, relatedServices },
+    success: true, data: { ...page, ...await originalHardcodedContent(page), ...(page.externalId?.startsWith('hardcoded:/') ? editorial.live : {}), relatedServices }, editorial,
     canEdit: (ownsSeoPage(staff, page.createdByStaff) || canViewAllSeoPages(staff)) && staff.permissions.includes('seo.page.edit'),
   }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch (error) {
+    return handleApiError(error);
+  }
 }
 
 export async function PUT(req, { params }) {
@@ -34,6 +43,7 @@ export async function PUT(req, { params }) {
   const target = await getSeoPageById(pool, id, staff, true);
   if (!target || (!ownsSeoPage(staff, target.createdByStaff) && !canViewAllSeoPages(staff))) return NextResponse.json({ success: false, error: 'Page not found or you cannot manage it.' }, { status: 404 });
   const body = await req.json();
+  await ensureSeoEditorialSchema();
   const client = await pool.connect();
   try {
     await client.query('BEGIN');

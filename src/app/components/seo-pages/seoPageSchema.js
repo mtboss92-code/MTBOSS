@@ -38,7 +38,17 @@ export function resolvePageSchema(page = {}) {
   if (typeof raw === 'string') {
     try { raw = raw.trim() ? JSON.parse(raw) : null; } catch { raw = null; }
   }
-  return raw && typeof raw === 'object' ? raw : buildAutoSchema(page);
+  if (raw && typeof raw === 'object') return page.editorialFaqSchema != null ? withFaqAnswers(raw,page.faqs || []) : raw;
+  return buildAutoSchema(page.editorialFaqSchema === false ? {...page,faqs:[]} : page);
+}
+
+export function withFaqAnswers(node, faqs) {
+  if (Array.isArray(node)) return node.map(item => withFaqAnswers(item,faqs));
+  if (!node || typeof node !== 'object') return node;
+  if ([node['@type']].flat().includes('FAQPage')) return {...node, mainEntity:faqs.map(f => ({
+    '@type':'Question',name:f.question,acceptedAnswer:{'@type':'Answer',text:stripTags(f.answerHtml)},
+  }))};
+  return Object.fromEntries(Object.entries(node).map(([key,value]) => [key,withFaqAnswers(value,faqs)]));
 }
 
 /** JSON string safe for embedding inside a <script> tag. */

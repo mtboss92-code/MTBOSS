@@ -14,6 +14,11 @@ const isVercel = process.env.VERCEL === "1";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  turbopack: { rules: { '**/*_keywords)/*/page.jsx': { loaders: ['./scripts/seo-editorial-loader.cjs'], as: '*.jsx' } } },
+  webpack(config) {
+    config.module.rules.push({ test: /[\\/]\([^/\\]+_keywords\)[\\/][^/\\]+[\\/]page\.jsx$/, enforce: 'pre', use: path.join(projectRoot,'scripts/seo-editorial-loader.cjs') });
+    return config;
+  },
   staticPageGenerationTimeout: 120,
   // This repository has its own lockfile inside a parent workspace. Explicitly
   // setting the tracing root prevents Next from selecting the parent project.

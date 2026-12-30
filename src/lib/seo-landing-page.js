@@ -481,6 +481,7 @@ export function rowToSeoPage(row) {
         },
         pageSections: { ...page.enabledDefaultSections },
         schemaJson: page.schema,
+        editorialFaqSchema: row.content_import_live?.faqSchema,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
         publishedAt: row.published_at,
@@ -666,6 +667,7 @@ export async function updateSeoPageDraft(client, id, page, staffId, canManageAll
     });
     const result = await client.query(
         `UPDATE seo_landing_pages SET ${sets.join(', ')}, status = 'DRAFT', rejection_comment = NULL,
+            content_import_revision = content_import_revision + 1,
             updated_by_staff = $${COLUMNS.length + 1}, updated_at = NOW()
       WHERE id = $${COLUMNS.length + 2} RETURNING *`, [...values, staffId || null, id]
     );

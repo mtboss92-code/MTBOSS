@@ -6,6 +6,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Braces, CheckCircle2, ChevronLeft, ChevronRight, Eye, FileSearch, FileText, Image as ImageIcon, Link2, Plus, RotateCcw, Save, Send, Sparkles, Trash2, Wrench } from 'lucide-react';
 import ContentSectionBuilder, { ContentRichTextEditor } from './ContentSectionBuilder';
+import ContentFaqImport from './ContentFaqImport';
+import '../seo-pages.css';
+import { mergeEditorial } from '@/lib/seo-editorial';
 import { buildAutoSchema } from '@/app/components/seo-pages/seoPageSchema';
 import {
   emptyFaq, emptyPage, emptySection, normalizePage, parseSchemaText, readJson, schemaToText, slugify, statusMeta, stripSchemaScriptTags, toPayload, uid,
@@ -58,6 +61,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   const [page, setPage] = useState(() => normalizePage(initialMapped || emptyPage()));
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
   const [draftDismissed, setDraftDismissed] = useState(false);
   const [services, setServices] = useState([]);
   const [quickServices, setQuickServices] = useState([]);
@@ -82,6 +86,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
     return schemaToText(n.schemaJson || n.schema);
   });
   const currentId = pageId || page.id || null;
+  const [editorial,setEditorial] = useState(null);
   const draftStorageKey = draftKey(staff?.id, currentId);
   const ready = !!staff && (!pageId || String(page.id) === String(pageId));
   const hasLocalDraft = useMemo(() => ready && readDraftFlag(draftStorageKey), [draftStorageKey, ready]);
@@ -115,6 +120,11 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           return;
         }
         const loaded = normalizePage(json.data);
+        setEditorial(json.editorial);
+        if (json.editorial?.draft) {
+          Object.assign(loaded,json.editorial.draft,{_importFields:Object.keys(json.editorial.draft),
+            _confirmEmpty:Object.keys(json.editorial.draft).filter(k=>!json.editorial.draft[k].length)});
+        }
         setPage(loaded);
         setSchemaText(schemaToText(loaded.schemaJson || loaded.schema));
       } else setMessage(json.error || 'Could not load the page.');
@@ -221,6 +231,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   }
 
   async function saveDraft() {
+    if (page._importFields?.length) return storeImport('draft');
     setMessage('');
     if (stripSchemaScriptTags(schemaText)) {
       const parsed = parseSchemaText(schemaText);
@@ -253,6 +264,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
   }
 
   async function submit() {
+    if (page._importFields?.length) return storeImport('publish');
     const saved = await saveDraft();
     if (saved === null) return;
     const id = saved?.id || currentId;
@@ -266,6 +278,24 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
       localStorage.removeItem(draftKey(staff.id, id));
       router.replace('/seo/pages');
     }
+  }
+
+  async function storeImport(action) {
+    if (saving) return;
+    if (action === 'rollback' && !window.confirm('Restore the previous published content for this page?')) return;
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/seo/pages/${currentId}/content-import`,{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action,revision:editorial.revision,confirmEmpty:page._confirmEmpty,
+          patch:Object.fromEntries((page._importFields || []).map(k=>[k,page[k]]))}),
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw Error(result.error || 'Could not save content.');
+      setEditorial(prev=>({...prev,revision:result.revision}));
+      if (action === 'draft') setMessage('Content import draft saved. The live page is unchanged.');
+      else { localStorage.removeItem(draftStorageKey); router.replace('/seo/pages'); }
+    } catch(e) {setMessage(e.message);} finally {setSaving(false);}
   }
 
   async function deletePage() {
@@ -371,11 +401,11 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </div>
         <div className="cms-editor-actions">
           <button type="button" className="seo-btn outline" onClick={handlePreviewClick}><Eye aria-hidden="true" />Preview</button>
-          <button type="button" className="seo-btn secondary" disabled={saving} onClick={saveDraft}><Save aria-hidden="true" />{saving ? 'Saving…' : 'Save Draft'}</button>
-          <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
+          <button type="button" className="seo-btn secondary" disabled={saving || importBusy} onClick={saveDraft}><Save aria-hidden="true" />{saving ? 'Saving…' : 'Save Draft'}</button>
+          <button type="button" className="seo-btn" disabled={saving || importBusy} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
         </div>
       </header>
-      {message && <div className={`seo-alert ${/saved|Submitted|Published|restored|valid|Formatted|generated|cleared|added|removed/i.test(message) ? 'seo-success' : ''}`}>{message}</div>}
+{message && <div className={`seo-alert ${/saved|Submitted|Published|restored|valid|Formatted|generated|cleared|added|removed/i.test(message) ? 'seo-success' : ''}`}>{message}</div>}
       {draftBanner && <div className="seo-draft-banner">
         <div><RotateCcw aria-hidden="true" /><span><strong>Unsaved local draft found</strong><small>Restore locally saved changes or continue with the current version.</small></span></div>
         <div><button type="button" className="seo-btn outline" onClick={restoreDraft}>Restore draft</button><button type="button" className="seo-draft-dismiss" onClick={() => setDraftDismissed(true)}>Not now</button></div>
@@ -453,6 +483,13 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </>}
 
         {tab === 2 && <>
+          {pageId && ready && editorial && staff?.permissions?.includes('seo.page.import') && <ContentFaqImport page={page} revision={editorial.revision} disabled={saving || importBusy} onBusyChange={setImportBusy} placement="content"
+            canRollback={editorial.canRollback && staff.permissions.includes('seo.page.submit')}
+            onRollback={()=>storeImport('rollback')} onApply={patch=>{
+              setPage(prev=>({...prev,...mergeEditorial(prev,patch),_importFields:[...new Set([...(prev._importFields || []),...Object.keys(patch)])]}));
+              setDraftDismissed(true); setMessage('Imported content updated. Review and click Publish.');
+            }}/>}
+          <div id="seo-content-sections-editor" style={{scrollMarginTop:120}} />
           <ContentSectionBuilder
             sections={page.contentSections}
             onChange={(contentSections) => setField('contentSections', contentSections)}
@@ -857,14 +894,14 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         <div className="cms-wizard-footer seo-page-wizard-footer">
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <Link className="seo-btn secondary" href="/seo/pages">Cancel</Link>
-            {currentId && <button type="button" className="seo-btn danger" disabled={saving} onClick={deletePage}><Trash2 aria-hidden="true" />Delete</button>}
+            {currentId && <button type="button" className="seo-btn danger" disabled={saving || importBusy} onClick={deletePage}><Trash2 aria-hidden="true" />Delete</button>}
           </div>
           <div className="seo-import-actions">
             <button type="button" className="seo-btn secondary" disabled={tab === 0} onClick={() => setTab((value) => value - 1)}><ChevronLeft aria-hidden="true" />Previous</button>
             {tab < TABS.length - 1 ? (
               <button type="button" className="seo-btn" onClick={() => setTab((value) => value + 1)}>Next<ChevronRight aria-hidden="true" /></button>
             ) : (
-              <button type="button" className="seo-btn" disabled={saving} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
+              <button type="button" className="seo-btn" disabled={saving || importBusy} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
             )}
           </div>
         </div>

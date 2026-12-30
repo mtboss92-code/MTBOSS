@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSeoStaff, seoAudit } from '@/lib/seo-auth';
+import { parseEditorialFile } from '@/lib/seo-editorial-parser';
 import {
   SEO_PAGE_DOCUMENT_MAX_BYTES, parsePastedSeoPageText, parseSeoPageDocument,
 } from '@/lib/seo-page-document-import';
@@ -27,9 +28,13 @@ export async function POST(req) {
     if (!file || typeof file === 'string') {
       return NextResponse.json({ success: false, error: 'Choose a .docx or .txt file to import.' }, { status: 400 });
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (bytes.byteLength > SEO_PAGE_DOCUMENT_MAX_BYTES) {
+    if (file.size > SEO_PAGE_DOCUMENT_MAX_BYTES) {
       return NextResponse.json({ success: false, error: 'File is too large.' }, { status: 400 });
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (form.get('scope') === 'content') {
+      const parsed = await parseEditorialFile({ filename: file.name, mime: file.type, bytes });
+      return NextResponse.json(parsed, { status: parsed.ok ? 200 : 400 });
     }
     const parsed = await parseSeoPageDocument({ filename: file.name, mime: file.type, bytes });
     if (!parsed.ok && parsed.errors?.length) {

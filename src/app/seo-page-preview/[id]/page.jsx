@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import SeoLandingPageTemplate from '@/app/components/seo-pages/SeoLandingPageTemplate';
+import { keywordDraftPreview } from '@/app/seo/components/keywordDraftPreview';
 import { normalizePage, readJson, statusMeta } from '@/app/seo/components/seoPageShared';
 
 export default function SeoPageStandalonePreview() {
@@ -14,6 +15,7 @@ export default function SeoPageStandalonePreview() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [canEdit, setCanEdit] = useState(false);
+  const [keywordLayout,setKeywordLayout] = useState(null);
 
   useEffect(() => {
     if (!id) return;
@@ -33,6 +35,7 @@ export default function SeoPageStandalonePreview() {
           const draft = localStorage.getItem(storageKey);
           if (draft) {
             const parsed = JSON.parse(draft);
+            if (parsed.externalId?.startsWith('hardcoded:/')) setKeywordLayout(await keywordDraftPreview(parsed.id,Object.fromEntries((parsed._importFields || []).map(k=>[k,parsed[k]]))));
             setCanEdit(true);
             setPage(normalizePage(parsed));
             setLoading(false);
@@ -46,7 +49,8 @@ export default function SeoPageStandalonePreview() {
         const json = await readJson(response);
         if (!response.ok || json.success === false) throw new Error(json.error || 'Could not load this SEO page.');
         setCanEdit(json.canEdit === true);
-        setPage(normalizePage(json.data));
+        if (json.data.externalId?.startsWith('hardcoded:/')) setKeywordLayout(await keywordDraftPreview(json.data.id,json.editorial?.draft));
+        setPage(normalizePage({...json.data,...json.editorial?.draft}));
       } catch (loadError) {
         if (loadError.name !== 'AbortError') setError(loadError.message || 'Could not load this SEO page.');
       } finally {
@@ -76,7 +80,7 @@ export default function SeoPageStandalonePreview() {
         <button className="preview-button" type="button" onClick={() => { if (window.history.length > 1) router.back(); else window.close(); }}>Back</button>
       </div>
     </header>
-    <SeoLandingPageTemplate page={page} />
+    {keywordLayout || <SeoLandingPageTemplate page={page} />}
     <style>{PREVIEW_CSS}</style>
   </main>;
 }

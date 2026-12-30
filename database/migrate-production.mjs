@@ -15,6 +15,7 @@ const MIGRATIONS = [
   ['20261211_product_variant_options', './migrations/20261211_product_variant_options.sql'],
   ['20261214_mobile_role_scoped_identity', './migrations/20261214_mobile_role_scoped_identity.sql'],
   ['20261215_seo_contact_details', './migrations/20261215_seo_contact_details.sql'],
+  ['20261230_seo_content_import', './migrations/20261230_seo_content_import.sql'],
 ];
 
 const REQUIRED_TABLES = [
