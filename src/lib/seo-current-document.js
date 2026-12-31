@@ -1,6 +1,43 @@
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, HeadingLevel, ExternalHyperlink, WidthType } from 'docx';
 import { parseDocument, DomUtils } from 'htmlparser2';
 import { editorialHtml } from './seo-editorial.js';
+import { DEFAULT_CONTACT_DETAILS, deriveContactDetails } from './seo-contact-details.js';
+
+function contactDetailsForDocument(page) {
+  const existing = page.contactDetails || {};
+  const derived = deriveContactDetails({ primaryKeyword: page.focusKeyword, title: page.title, h1: page.hero?.h1, slug: page.slug, contactDetails: existing });
+  const title = String(page.hero?.h1 || page.title || page.focusKeyword || 'MTBOSS Services').replace(/\s*\|\s*MTBOSS.*$/i, '').trim();
+  const city = derived.city ? ` in ${derived.city}` : '';
+  const introductions = {
+    architect: `Planning a new building${city}, an extension or a renovation, or want a second opinion on a plan or quote? Contact us now.`,
+    interior: `Planning a home, office or shop interior${city}, or want a second opinion on a design or quote? Contact us now.`,
+    waterproofing: `Dealing with a leak or dampness${city}, or need a waterproofing inspection or quote? Contact us now.`,
+    construction: `Planning a new building${city}, an extension or a renovation, or need a construction quote? Contact us now.`,
+    builder: `Planning a building project${city} or need a second opinion on a plan or quote? Contact us now.`,
+    pest: `Need pest treatment${city} or a service quote? Contact us now.`,
+    general: `Planning a project${city}, or want a second opinion on a plan or quote? Contact us now.`,
+  };
+  const primaryLinkTitle = existing.primaryLinkTitle || 'Service page';
+  const primaryLinkUrl = existing.primaryLinkUrl || 'https://www.mtboss.in/quick/architecture-interior';
+  const secondaryLinkTitle = existing.secondaryLinkTitle || 'Building contractor service';
+  const secondaryLinkUrl = existing.secondaryLinkUrl || 'https://www.mtboss.in/quick/building-contractor';
+  return {
+    ...DEFAULT_CONTACT_DETAILS,
+    ...existing,
+    heading: existing.heading || `Contact MTBOSS: ${title}`,
+    introduction: existing.introduction || introductions[derived.serviceKind] || introductions.general,
+    email: existing.email || DEFAULT_CONTACT_DETAILS.email,
+    websiteUrl: existing.websiteUrl || DEFAULT_CONTACT_DETAILS.websiteUrl,
+    calculatorUrl: existing.calculatorUrl || DEFAULT_CONTACT_DETAILS.calculatorUrl,
+    galleryUrl: existing.galleryUrl || DEFAULT_CONTACT_DETAILS.galleryUrl,
+    officeAddress: existing.officeAddress || DEFAULT_CONTACT_DETAILS.officeAddress,
+    freeQuoteText: existing.freeQuoteText || `Request a consultation and quote${city}.`,
+    primaryLinkTitle,
+    primaryLinkUrl,
+    secondaryLinkTitle,
+    secondaryLinkUrl,
+  };
+}
 
 export async function createCurrentContentDocument(page) {
   let listId = 0;
@@ -61,9 +98,9 @@ export async function createCurrentContentDocument(page) {
   for (const faq of page.faqs || []) children.push(table([
     field('FAQ Question',[new Paragraph(faq.question)]),field('FAQ Answer',rich(faq.answerHtml)),
   ]));
-  const contact = page.contactDetails || {};
-  children.push(new Paragraph('CONTACT DETAILS (REFERENCE ONLY — NOT IMPORTED)'));
-  children.push(new Paragraph('These values are included for reference. Content import does not change the page Contact Details fields.'));
+  const contact = contactDetailsForDocument(page);
+  children.push(new Paragraph('CONTACT DETAILS'));
+  children.push(new Paragraph('Review these page-specific contact details. Non-empty values are imported into the Contact Details fields; blank values do not erase existing details.'));
   const contactFields = [
     ['Contact Section Heading', 'heading'], ['Contact Introduction', 'introduction'], ['Phone', 'phone'],
     ['WhatsApp Link', 'whatsappUrl'], ['Email', 'email'], ['Website', 'websiteUrl'],

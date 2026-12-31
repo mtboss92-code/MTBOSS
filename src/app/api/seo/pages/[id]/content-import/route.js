@@ -33,9 +33,9 @@ export async function POST(req, {params}) {
       changes = row.content_import_previous;
     } else {
       changes = mergeEditorial({...current,...row.content_import_draft},body.patch || {});
-      if (!Object.keys(changes).length) fail('Select content or FAQs.',400);
+      if (!Object.keys(changes).length) fail('Select content, FAQs or Contact Details.',400);
       for (const [key,items] of Object.entries(changes)) {
-        if (!items.length && !body.confirmEmpty?.includes(key)) fail('Confirm replacing the empty section.',400);
+        if (Array.isArray(items) && !items.length && !body.confirmEmpty?.includes(key)) fail('Confirm replacing the empty section.',400);
       }
     }
     const json = JSON.stringify;
@@ -48,8 +48,9 @@ export async function POST(req, {params}) {
       await saveSeoPageVersion(client,id,{...page,...current},staff.id,row.status);
       await client.query(`UPDATE seo_landing_pages SET content_import_previous=$2,content_import_live=$3,
         content_sections_json=COALESCE($4::jsonb,content_sections_json), faqs_json=COALESCE($5::jsonb,faqs_json),
+        contact_details_json=COALESCE($6::jsonb,contact_details_json),
         content_import_draft=NULL,content_import_revision=content_import_revision+1,updated_at=NOW() WHERE id=$1`,
-        [id,json(previous),json(live),!hard && changes.contentSections ? json(changes.contentSections):null,!hard && changes.faqs ? json(changes.faqs):null]);
+        [id,json(previous),json(live),!hard && changes.contentSections ? json(changes.contentSections):null,!hard && changes.faqs ? json(changes.faqs):null,!hard && changes.contactDetails ? json(changes.contactDetails):null]);
     }
     await client.query('COMMIT');
     if (publishing) revalidatePath(hard ? row.external_id.slice(10) : '/' + row.slug);

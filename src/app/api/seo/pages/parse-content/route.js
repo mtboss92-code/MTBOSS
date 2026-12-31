@@ -20,7 +20,7 @@ export async function POST(req) {
         const { linesToHtml, narrativeSeoPage, labelledSeoPage } = await import('@/lib/seo-page-document-import');
         const { data: parsed, warnings = [] } = /(?:^|\n)\s*URL\s*:/im.test(text) && /(?:^|\n)\s*H1\s*:/im.test(text)
           ? narrativeSeoPage(text) : labelledSeoPage(text);
-        const data = contentPatch({ contentSections: parsed.contentSections || [], faqs: parsed.faqs || [] });
+        const data = contentPatch({ contentSections: parsed.contentSections || [], faqs: parsed.faqs || [], contactDetails: parsed.contactDetails || {} });
         // Free-form pasted articles often separate headings with blank lines.
         // The existing parser preserves those paragraphs and list markers.
         return NextResponse.json({ ok: true, source: 'paste', data, warnings: [] });

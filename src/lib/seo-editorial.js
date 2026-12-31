@@ -19,6 +19,11 @@ export function contentPatch(input) {
   if (Array.isArray(input.faqs)) patch.faqs = input.faqs.map(f => ({
     question: String(f.question || '').trim().slice(0,500), answerHtml: editorialHtml(f.answerHtml),
   })).filter(f => f.question && DomUtils.textContent(parseDocument(f.answerHtml)).trim());
+  if (input.contactDetails && typeof input.contactDetails === 'object' && !Array.isArray(input.contactDetails)) {
+    const fields = ['heading','introduction','phone','whatsappUrl','email','websiteUrl','officeAddress','primaryLinkTitle','primaryLinkUrl','secondaryLinkTitle','secondaryLinkUrl','calculatorUrl','galleryUrl','freeQuoteText','closingParagraph'];
+    const contactDetails = Object.fromEntries(fields.map(key => [key, String(input.contactDetails[key] || '').trim()]).filter(([, value]) => value));
+    if (Object.keys(contactDetails).length) patch.contactDetails = contactDetails;
+  }
   return patch;
 }
 
@@ -28,7 +33,9 @@ function links(html) {
 
 export function mergeEditorial(page, input) {
   const patch = contentPatch(input);
+  if (patch.contactDetails) patch.contactDetails = { ...(page.contactDetails || {}), ...patch.contactDetails };
   for (const [key, items] of Object.entries(patch)) {
+    if (!Array.isArray(items)) continue;
     const original = page[key] || [];
     const field = key === 'faqs' ? 'answerHtml' : 'html';
     const present = new Set(items.flatMap(item => links(item[field]).map(a => a.attribs.href)));

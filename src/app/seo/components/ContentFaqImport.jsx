@@ -37,8 +37,8 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
       const response = await fetch('/api/seo/pages/parse-content', { method: 'POST', body: form });
       const result = await response.json();
       if (!response.ok || !result.ok) throw Error(result.error || 'Could not read the file.');
-      const fields = pickerMode === 'both' ? ['contentSections', 'faqs'] : [pickerMode];
-      const patch = Object.fromEntries(fields.filter(key => result.data[key]?.length).map(key => [key, result.data[key]]));
+      const fields = pickerMode === 'both' ? ['contentSections', 'faqs', 'contactDetails'] : [pickerMode];
+      const patch = Object.fromEntries(fields.filter(key => Array.isArray(result.data[key]) ? result.data[key].length : result.data[key] && Object.keys(result.data[key]).length).map(key => [key, result.data[key]]));
       if (!Object.keys(patch).length) throw Error('No content found for the selected import option.');
       applyParsed(result);
     } catch (err) { setError(err.message); }
@@ -46,8 +46,8 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
   }
 
   function applyParsed(result) {
-    const fields = pickerMode === 'both' ? ['contentSections', 'faqs'] : [pickerMode];
-    const patch = Object.fromEntries(fields.filter(key => result.data[key]?.length).map(key => [key, result.data[key]]));
+    const fields = pickerMode === 'both' ? ['contentSections', 'faqs', 'contactDetails'] : [pickerMode];
+    const patch = Object.fromEntries(fields.filter(key => Array.isArray(result.data[key]) ? result.data[key].length : result.data[key] && Object.keys(result.data[key]).length).map(key => [key, result.data[key]]));
     if (!Object.keys(patch).length) throw new Error('No content found for the selected import option.');
     onApply(patch, []);
     const path = page.externalId?.startsWith('hardcoded:/') ? page.externalId.slice(10) : '/' + page.slug;
@@ -80,7 +80,7 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
     try {
       const response = await fetch('/api/seo/pages/' + page.id + '/content-download', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ revision, fields: ['contentSections', 'faqs'], content: { contentSections: page.contentSections, faqs: page.faqs } }),
+        body: JSON.stringify({ revision, fields: ['contentSections', 'faqs', 'contactDetails'], content: { contentSections: page.contentSections, faqs: page.faqs, contactDetails: page.contactDetails } }),
       });
       if (!response.ok) throw Error((await response.json()).error || 'Download failed.');
       const url = URL.createObjectURL(await response.blob());
@@ -98,9 +98,10 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
       {menuOpen && <div className="seo-import-backdrop" onClick={() => setMenuOpen(false)}>
       <div className="seo-import-menu" role="menu" onClick={event => event.stopPropagation()}>
         <button type="button" role="menuitem" disabled={busy || disabled} onClick={download}>Download Current Content &amp; FAQs</button>
-        <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('both');input.current?.click();setMenuOpen(false);}}>Import Content &amp; FAQs</button>
+        <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('both');input.current?.click();setMenuOpen(false);}}>Import Content, FAQs &amp; Contact Details</button>
         <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('contentSections');input.current?.click();setMenuOpen(false);}}>Import Content Only</button>
         <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('faqs');input.current?.click();setMenuOpen(false);}}>Import FAQs Only</button>
+        <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('contactDetails');input.current?.click();setMenuOpen(false);}}>Import Contact Details Only</button>
         {canRollback && <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {onRollback();setMenuOpen(false);}}>Restore previous published content</button>}
         <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPasteOpen(true);setMenuOpen(false);}}>Paste Content &amp; FAQs</button>
       </div></div>}

@@ -36,7 +36,7 @@ export async function parseEditorialFile(file) {
   if (!checked.ok) return checked;
   const warnings = [];
   const reference = {};
-  const sections = [], faqs = [];
+  const sections = [], faqs = [], contactDetails = {};
   let section, faq, target = '', area = '';
   const blocks = [];
   if (checked.ext === 'docx') {
@@ -89,6 +89,10 @@ export async function parseEditorialFile(file) {
     if ((key === 'faq.answer' || /^(A|Answer)$/i.test(label)) && faq) {
       faq.answerHtml += block.label ? editorialHtml(block.html) : linesToHtml([value]); target='answer'; continue;
     }
+    if (key?.startsWith('contact.') && value.trim()) {
+      contactDetails[key.slice('contact.'.length)] = value.trim();
+      target = ''; area = 'ignore'; continue;
+    }
     if (key || block.label || /^(H1|URL|META TITLE|META DESCRIPTION|RELATED|SERVICES)$/i.test(label)) { target=''; area='ignore'; continue; }
     if (area === 'ignore') continue;
     const heading = /^(h2|h3)$/.test(block.tag) || /^#{2,3} /.test(text);
@@ -105,5 +109,5 @@ export async function parseEditorialFile(file) {
   }
   for (const s of sections) s.html = s.html.replace(/<\/(ol|ul)>\s*<\1>/g,'');
   for (const f of faqs) if (!f.answerHtml) warnings.push('Skipped unanswered question: '+f.question);
-  return {ok:true, data:contentPatch({contentSections:sections,faqs}), warnings, reference};
+  return {ok:true, data:contentPatch({contentSections:sections,faqs,contactDetails}), warnings, reference};
 }
