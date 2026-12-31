@@ -46,22 +46,6 @@ export default function LeadConsultationModal({ isDarkMode, onDismiss }) {
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  useEffect(() => {
-    // Keep the initial render and first interaction clear before showing this
-    // non-critical prompt. Dismissal is remembered for the current visit.
-    
-    // Do not auto-open on mobile devices
-    if (window.innerWidth <= 768) {
-      return;
-    }
-
-    // Auto-open after 10 seconds on desktop
-    const timer = setTimeout(() => {
-      setIsOpen(true);
-    }, 10000);
-    return () => clearTimeout(timer);
-  }, []);
-
   // Listen to global open event (e.g. from CTA buttons).
   useEffect(() => {
     const handleOpen = () => {
