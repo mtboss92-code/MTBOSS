@@ -61,5 +61,18 @@ export async function createCurrentContentDocument(page) {
   for (const faq of page.faqs || []) children.push(table([
     field('FAQ Question',[new Paragraph(faq.question)]),field('FAQ Answer',rich(faq.answerHtml)),
   ]));
+  const contact = page.contactDetails || {};
+  children.push(new Paragraph('CONTACT DETAILS (REFERENCE ONLY — NOT IMPORTED)'));
+  children.push(new Paragraph('These values are included for reference. Content import does not change the page Contact Details fields.'));
+  const contactFields = [
+    ['Contact Section Heading', 'heading'], ['Contact Introduction', 'introduction'], ['Phone', 'phone'],
+    ['WhatsApp Link', 'whatsappUrl'], ['Email', 'email'], ['Website', 'websiteUrl'],
+    ['Office Address', 'officeAddress'], ['Primary Service Link Title', 'primaryLinkTitle'],
+    ['Primary Service Link URL', 'primaryLinkUrl'], ['Secondary Service Link Title', 'secondaryLinkTitle'],
+    ['Secondary Service Link URL', 'secondaryLinkUrl'], ['Budget Calculator URL', 'calculatorUrl'],
+    ['Project Gallery URL', 'galleryUrl'], ['Free Quote Text', 'freeQuoteText'],
+    ['Contact Closing Paragraph', 'closingParagraph'],
+  ];
+  children.push(table(contactFields.map(([label, key]) => field(label, [new Paragraph(String(contact[key] || ''))]))));
   return Packer.toBuffer(new Document({numbering:{config:numbering},sections:[{children}]}));
 }

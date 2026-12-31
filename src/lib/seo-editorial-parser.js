@@ -7,6 +7,29 @@ const markers = /^(?:TAB \d+.*|CONTENT SECTIONS|CONTENT & FAQS|FAQS|FREQUENTLY A
 const placeholder = /^\[(?:enter|add|optional|required|one per line).*\]$/i;
 const keyFor = s => FIELD_MAP.get(s.toLowerCase().replace(/\d+/g,' ').replace(/\s+/g,' ').trim());
 const textOf = html => DomUtils.textContent(parseDocument(html)).trim();
+const looksLikeHeading = value => {
+  const text = String(value || '').trim();
+  return text.length > 2 && text.length <= 100 && !/[.!?;:]$/.test(text) && !/^[-*\d]/.test(text) && text.split(/\s+/).length <= 14;
+};
+
+function appendSectionBody(sections, current, html) {
+  const nodes = parseDocument(editorialHtml(html)).children;
+  for (const node of nodes) {
+    const text = DomUtils.textContent(node).trim();
+    if (!text) continue;
+    const explicitHeading = ['h2', 'h3'].includes(node.name);
+    const inferredHeading = node.name === 'p' && looksLikeHeading(text) && (node.children || []).some(child => ['strong', 'b'].includes(child.name));
+    if (explicitHeading || inferredHeading) {
+      const headingLevel = node.name === 'h3' ? 3 : 2;
+      current = { heading: text, headingLevel, html: '' };
+      sections.push(current);
+    } else {
+      if (!current) { current = { heading: '', headingLevel: 2, html: '' }; sections.push(current); }
+      current.html += DomUtils.getOuterHTML(node);
+    }
+  }
+  return current;
+}
 
 export async function parseEditorialFile(file) {
   const checked = validateSeoPageDocumentUpload(file);
@@ -57,7 +80,7 @@ export async function parseEditorialFile(file) {
     if (key === 'section.headingLevel' && section) { section.headingLevel = /3/.test(value)?3:2; continue; }
     if (key === 'section.html') {
       if (!section) { section = {heading:'',html:''}; sections.push(section); }
-      section.html += block.label ? editorialHtml(block.html) : linesToHtml([value]);
+      section = appendSectionBody(sections, section, block.label ? block.html : linesToHtml([value]));
       target = 'body'; area = 'content'; continue;
     }
     if (key === 'faq.question' || /^Q\d*$/i.test(label)) {
