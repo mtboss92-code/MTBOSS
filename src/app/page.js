@@ -136,11 +136,11 @@ const Page = async () => {
             <Hero initialBanners={heroBanners} />
             {/* <AboutSection /> */}
             <HomeFeaturedProducts />
+            <Services preview />
             <HomeShopCategories />
-            <Services />
+            <QuickServices initialServices={quickServices} preview />
             <HomeFeaturedProducts section="deals" />
             <HomeFeaturedProducts section="arrivals" />
-            <QuickServices initialServices={quickServices} />
             <DeferredHomeSections />
             {/* <TestimonialsSection /> */}
         </div>

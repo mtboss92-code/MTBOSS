@@ -81,7 +81,7 @@ async function loadQuickServices(signal) {
   return { success: true, data: fallbackQuickServices, fromFallback: true };
 }
 
-export default function QuickServices({ className = "", initialServices }) {
+export default function QuickServices({ className = "", initialServices, preview = false }) {
   const [headerRef, headerVisible] = useInView(0.1);
   const [gridRef, gridVisible] = useInView(0.05);
   const [isDark, setIsDark] = useState(false);
@@ -156,30 +156,33 @@ export default function QuickServices({ className = "", initialServices }) {
   return (
     <>
 
-      <section data-theme={isDark ? 'dark' : 'light'} className={`qs-services transition-colors duration-500 ${className || 'py-12 px-4 sm:px-6'} ${isDark ? 'bg-black' : 'bg-white'}`}>
+      <section data-theme={isDark ? 'dark' : 'light'} className={`qs-services${preview ? ' qs-home-preview' : ''} transition-colors duration-500 ${className || 'py-12 px-4 sm:px-6'} ${isDark ? 'bg-black' : 'bg-white'}`}>
         <div className="max-w-6xl mx-auto">
 
 
           {/* Header */}
           <div
             ref={headerRef}
-            className="text-center mb-8"
+            className={preview ? "mb-8 flex flex-col gap-4 text-left sm:flex-row sm:items-end sm:justify-between" : "text-center mb-8"}
             style={{
               opacity: headerVisible ? 1 : 0,
               transform: headerVisible ? "translateY(0)" : "translateY(24px)",
               transition: "opacity 0.7s ease, transform 0.7s ease",
             }}
           >
+            <div className={preview ? "text-left" : ""}>
             <p className={`text-xs uppercase tracking-widest mb-1 font-black ${isDark ? 'text-[var(--brand-blue)]' : 'text-[var(--brand-blue-dark)]'}`}>
               At Your Doorstep
             </p>
             <h2 className={`text-2xl sm:text-3xl font-black tracking-wide mb-2 ${isDark ? 'text-white' : 'text-zinc-900'}`}>
               Quick Home Services
             </h2>
-            <div className={`w-8 h-0.5 mx-auto mb-3 rounded ${isDark ? 'bg-[var(--brand-blue)]' : 'bg-[var(--brand-blue-dark)]'}`} />
-            <p className={`text-xs sm:text-sm max-w-md mx-auto leading-relaxed font-medium ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+            <div className={`w-8 h-0.5 mb-3 rounded ${preview ? "" : "mx-auto"} ${isDark ? 'bg-[var(--brand-blue)]' : 'bg-[var(--brand-blue-dark)]'}`} />
+            <p className={`text-xs sm:text-sm max-w-md leading-relaxed font-medium ${preview ? "" : "mx-auto"} ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
               Everything your home needs — one call away. Book trusted professionals instantly.
             </p>
+            </div>
+            {preview && <Link href="/quick" className="inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-lg bg-[#168fe5] px-5 py-3 font-serif text-sm font-bold text-white shadow-[0_5px_14px_rgba(22,143,229,.3)] transition hover:bg-[#0879cf] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:self-auto">View All Services <span aria-hidden="true">→</span></Link>}
           </div>
 
           {/* Service cards */}
@@ -228,7 +231,7 @@ export default function QuickServices({ className = "", initialServices }) {
 
           {/* View All Button */}
           <div
-            className="text-center mt-8"
+            className={preview ? "hidden" : "text-center mt-8"}
             style={{
               opacity: headerVisible ? 1 : 0,
               transform: headerVisible ? "translateY(0)" : "translateY(16px)",

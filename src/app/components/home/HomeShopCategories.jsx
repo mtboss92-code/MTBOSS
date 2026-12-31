@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, HardHat, ShoppingBag } from "lucide-react";
 import "./HomeShopCategories.css";
 import { getSubcategoriesForParent } from "@/app/ShopNow/categoryNavTree";
 
@@ -23,25 +22,11 @@ export default function HomeShopCategories({ all = false }) {
   const visibleCategories = categories.filter((category) => category?.is_active !== false && category?.name && category.shop_visibility !== "hidden");
   return (
     <section className="home-shop-categories">
-      <div className="home-shop-categories-inner">
-        {!all && (
-          <div className="home-shop-shortcuts">
-            <Link href="/Services/all" className="home-shop-shortcut">
-              <span className="home-shop-shortcut-icon"><HardHat size={28} aria-hidden="true" /></span>
-              <span className="home-shop-shortcut-label">Construction Services</span>
-              <span className="home-shop-shortcut-arrow"><ArrowRight size={20} aria-hidden="true" /></span>
-            </Link>
-            <Link href="/ShopNow" className="home-shop-shortcut home-shop-shortcut-shop">
-              <span className="home-shop-shortcut-icon"><ShoppingBag size={26} aria-hidden="true" /></span>
-              <span className="home-shop-shortcut-label">Shop Now</span>
-              <span className="home-shop-shortcut-arrow"><ArrowRight size={20} aria-hidden="true" /></span>
-            </Link>
-          </div>
-        )}
+      <div className={`home-shop-categories-inner${all ? "" : " is-home-preview"}`}>
         <div className="home-shop-categories-heading"><h2>Shop by category</h2>{!all && <Link href="/categories">View More →</Link>}</div>
         {loading ? <div className="home-shop-categories-empty">Loading categories…</div> : visibleCategories.length ? (
           <div className="home-shop-categories-viewport"><div className={`home-shop-categories-track${all ? " is-grid" : ""}`}>
-            {visibleCategories.map((category) => {
+            {(all ? visibleCategories : visibleCategories.slice(0, 5)).map((category) => {
               const label = category.nav_label || category.name;
               const image = category.image || category.emoji_image || category.images?.[0];
               const subcategoryCount = getSubcategoriesForParent(category, visibleCategories, []).length;

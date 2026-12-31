@@ -27,7 +27,7 @@ const featuredServices = [
   },
 ];
 
-function ServiceCard({ service, index, isDark }) {
+function ServiceCard({ service, index, isDark, visibilityClass = "" }) {
   const cardRef = useRef(null);
   const [visible, setVisible] = useState(false);
 
@@ -43,11 +43,12 @@ function ServiceCard({ service, index, isDark }) {
   return (
     <div
       ref={cardRef}
-      className={`group relative overflow-hidden rounded-sm border transition-all duration-500 ${
+      className={`${visibilityClass} group relative overflow-hidden rounded-sm border transition-all duration-500 ${
         isDark ? 'border-zinc-800 bg-zinc-900' : 'border-gray-100 bg-white'
       }`}
       style={{
         height: "400px",
+        width: "100%",
         opacity: visible ? 1 : 0,
         transform: visible ? "translateY(0)" : "translateY(32px)",
         transition: `opacity 0.6s ease ${index * 0.1}s, transform 0.6s ease ${index * 0.1}s`,
@@ -82,7 +83,7 @@ function ServiceCard({ service, index, isDark }) {
   );
 }
 
-export default function Services() {
+export default function Services({ preview = false }) {
   const [isDark, setIsDark] = useState(false);
   const [services, setServices] = useState(featuredServices);
 
@@ -116,21 +117,30 @@ export default function Services() {
   return (
     <section className={`py-24 px-6 transition-colors duration-500 ${isDark ? 'bg-black' : 'bg-white'}`}>
       <div className="max-w-7xl mx-auto">
-        <div className="text-center mb-20">
-          <p className="text-[var(--brand-blue)] text-xs font-black uppercase tracking-[0.5em] mb-4">Core Expertise</p>
-          <h2 className={`text-4xl md:text-6xl font-black uppercase tracking-tighter mb-6 ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+        <div className={preview ? "mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between" : "mb-20 text-center"}>
+          <div className={preview ? "text-left" : "text-center"}>
+          <p className={`text-[var(--brand-blue)] text-xs font-black uppercase tracking-[0.5em] ${preview ? "mb-2" : "mb-4"}`}>Core Expertise</p>
+          <h2 className={`font-black uppercase tracking-tighter ${preview ? "mb-1 text-3xl md:text-4xl" : "mb-6 text-4xl md:text-6xl"} ${isDark ? 'text-white' : 'text-zinc-900'}`}>
             Construction <span className="text-[var(--brand-blue)]">Services</span>
           </h2>
-          <div className="w-20 h-1.5 bg-[var(--brand-blue)] mx-auto rounded-full" />
+          <div className={`h-1.5 w-20 rounded-full bg-[var(--brand-blue)] ${preview ? "" : "mx-auto"}`} />
+          </div>
+          {preview && <Link href="/Services/all" className="inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-lg bg-[#168fe5] px-5 py-3 font-serif text-sm font-bold text-white shadow-[0_5px_14px_rgba(22,143,229,.3)] transition hover:bg-[#0879cf] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:self-auto">View All Services <span aria-hidden="true">→</span></Link>}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
-          {services.map((service, i) => (
-            <ServiceCard key={service.id} service={service} index={i} isDark={isDark} />
+        <div className={preview ? "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5" : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5"}>
+          {(preview ? services.slice(0, 4) : services).map((service, i) => (
+            <ServiceCard
+              key={service.id}
+              service={service}
+              index={i}
+              isDark={isDark}
+              visibilityClass={preview ? (i === 3 ? "hidden lg:block" : i === 2 ? "hidden sm:block" : "") : ""}
+            />
           ))}
         </div>
 
-        <div className="text-center mt-20">
+        {!preview && <div className="text-center mt-20">
           <Link 
             href="/Services/all" 
             className="group relative inline-flex items-center gap-4 px-12 py-5 bg-transparent border-2 border-[var(--brand-blue)] text-[var(--brand-blue)] font-black uppercase text-xs tracking-[0.3em] overflow-hidden transition-all hover:text-white"
@@ -141,7 +151,7 @@ export default function Services() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M17 8l4 4m0 0l-4 4m4-4H3" />
             </svg>
           </Link>
-        </div>
+        </div>}
       </div>
     </section>
   );

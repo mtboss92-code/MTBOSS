@@ -85,6 +85,9 @@ export default function HomeFeaturedProducts({ section = "featured" }) {
         .home-featured-copy { margin:7px 0 0; color:#64748b; font-size:15px; }
         .home-featured-link { flex:none; border-radius:8px; padding:13px 20px; background:#168fe5; color:white; font-size:14px; font-weight:800; text-decoration:none; }
         .home-featured-empty { padding:28px; border:1px dashed #cbd5e1; border-radius:12px; color:#475569; background:white; text-align:center; }
+        :global(.home-featured-products .store-all-products-track) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+        @media(max-width:900px) { :global(.home-featured-products .store-product-carousel-item:nth-child(n+4)) { display:none; } }
+        @media(max-width:560px) { :global(.home-featured-products .store-product-carousel-item:nth-child(n+3)) { display:none; } }
         @media(max-width:640px) { .home-featured-products { padding:34px 14px; } .home-featured-heading { align-items:flex-start; flex-direction:column; } .home-featured-link { width:100%; text-align:center; } }
       `}</style>
       <div className="home-featured-inner">
@@ -99,7 +102,7 @@ export default function HomeFeaturedProducts({ section = "featured" }) {
         <HomeFeaturedCarousel
           sectionId={`home-${section}-products`}
           title={title}
-          products={featured.slice(0, 8)}
+          products={featured.slice(0, 4)}
           grid
           loading={loading}
           selectedCity={selectedCity}
