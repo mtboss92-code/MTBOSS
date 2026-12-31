@@ -6,9 +6,10 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [mode, setMode] = useState('both');
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerMode, setPickerMode] = useState('both');
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
   const isHeader = placement === 'header';
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -39,14 +40,37 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
       const fields = pickerMode === 'both' ? ['contentSections', 'faqs'] : [pickerMode];
       const patch = Object.fromEntries(fields.filter(key => result.data[key]?.length).map(key => [key, result.data[key]]));
       if (!Object.keys(patch).length) throw Error('No content found for the selected import option.');
-      onApply(patch, []);
-      const path = page.externalId?.startsWith('hardcoded:/') ? page.externalId.slice(10) : '/' + page.slug;
-      const mismatch = (result.reference?.['page id'] && result.reference['page id'] !== String(page.id)) ||
-        (result.reference?.['public path'] && result.reference['public path'] !== path);
-      setMessage('Sections updated. Review and click Publish.' +
-        (mismatch ? ' The document references another page; changes were applied to ' + path + '.' : '') +
-        (result.warnings?.length ? ' ' + result.warnings.join(' ') : ''));
-      requestAnimationFrame(() => document.getElementById('seo-content-sections-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      applyParsed(result);
+    } catch (err) { setError(err.message); }
+    finally { working(false); }
+  }
+
+  function applyParsed(result) {
+    const fields = pickerMode === 'both' ? ['contentSections', 'faqs'] : [pickerMode];
+    const patch = Object.fromEntries(fields.filter(key => result.data[key]?.length).map(key => [key, result.data[key]]));
+    if (!Object.keys(patch).length) throw new Error('No content found for the selected import option.');
+    onApply(patch, []);
+    const path = page.externalId?.startsWith('hardcoded:/') ? page.externalId.slice(10) : '/' + page.slug;
+    const mismatch = (result.reference?.['page id'] && result.reference['page id'] !== String(page.id)) ||
+      (result.reference?.['public path'] && result.reference['public path'] !== path);
+    setMessage('Content applied to this editor. Review the sections and click Publish.' +
+      (mismatch ? ' The document references another page, and was applied to ' + path + '.' : '') +
+      (result.warnings?.length ? ' ' + result.warnings.join(' ') : ''));
+    setPasteOpen(false);
+    requestAnimationFrame(() => document.getElementById('seo-content-sections-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  async function applyPastedText() {
+    working(true); setError(''); setMessage('');
+    try {
+      const response = await fetch('/api/seo/pages/parse-content', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'content', text: pasteText }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Could not parse pasted content.');
+      applyParsed(result);
+      setPasteText('');
     } catch (err) { setError(err.message); }
     finally { working(false); }
   }
@@ -77,18 +101,19 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
         <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('contentSections');input.current?.click();setMenuOpen(false);}}>Import Content Only</button>
         <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('faqs');input.current?.click();setMenuOpen(false);}}>Import FAQs Only</button>
         {canRollback && <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {onRollback();setMenuOpen(false);}}>Restore previous published content</button>}
+        <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPasteOpen(true);setMenuOpen(false);}}>Paste Content &amp; FAQs</button>
       </div></div>}
     </div> : <>
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-      <button type="button" className="seo-btn secondary" disabled={busy || disabled} onClick={download}>Download Current Content &amp; FAQs</button>
-      <input ref={input} type="file" accept=".docx,.txt" hidden disabled={busy || disabled} onChange={importFile} />
-      <button type="button" className="seo-btn" disabled={busy || disabled} onClick={() => { setMode('both'); input.current?.click(); }}>{busy ? 'Processing...' : 'Import Content & FAQs'}</button>
-      <button type="button" className="seo-btn secondary" disabled={busy || disabled} onClick={() => { setMode('contentSections'); input.current?.click(); }}>Import Content Only</button>
-      <button type="button" className="seo-btn secondary" disabled={busy || disabled} onClick={() => { setMode('faqs'); input.current?.click(); }}>Import FAQs Only</button>
-      {canRollback && <button type="button" className="seo-btn secondary" disabled={busy || disabled} onClick={onRollback}>Restore previous published content</button>}
-    </div>
+    <input ref={input} type="file" accept=".docx,.txt" hidden disabled={busy || disabled} onChange={importFile} />
+    <p>Choose Content Import in the page header to download, import, paste or restore content.</p>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {pasteOpen && <div className="seo-import-backdrop" onClick={() => setPasteOpen(false)}><section className="seo-import-menu seo-import-paste-dialog" role="dialog" aria-modal="true" aria-labelledby="seo-paste-title" onClick={event => event.stopPropagation()}>
+      <h2 id="seo-paste-title">Paste Content &amp; FAQs</h2>
+      <p>Paste headings, paragraphs, lists and FAQs. Use “Section Heading:” and “Section Content:” labels or H2/H3 headings.</p>
+      <textarea autoFocus className="seo-textarea" value={pasteText} onChange={event => setPasteText(event.target.value)} placeholder={'H2: Main section\nParagraph text...\nH3: Subheading\n- Bullet point\n\nFREQUENTLY ASKED QUESTIONS\nQ: Question?\nA: Answer...'} style={{minHeight:240}} />
+      <div className="seo-import-paste-actions"><button type="button" className="seo-btn secondary" onClick={() => setPasteOpen(false)}>Cancel</button><button type="button" className="seo-btn" disabled={!pasteText.trim() || busy} onClick={applyPastedText}>Apply to sections</button></div>
+    </section></div>}
     </>}
   </div>;
 }

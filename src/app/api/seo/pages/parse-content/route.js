@@ -12,6 +12,19 @@ export async function POST(req) {
   try {
     if (contentType.includes('application/json')) {
       const body = await req.json();
+      if (body.scope === 'content') {
+        const text = String(body.text || body.content || '');
+        if (!text.trim()) return NextResponse.json({ ok: false, error: 'Paste some content first.' }, { status: 400 });
+        if (Buffer.byteLength(text, 'utf8') > SEO_PAGE_DOCUMENT_MAX_BYTES) return NextResponse.json({ ok: false, error: 'Pasted content is too large.' }, { status: 400 });
+        const { contentPatch } = await import('@/lib/seo-editorial');
+        const { linesToHtml, narrativeSeoPage, labelledSeoPage } = await import('@/lib/seo-page-document-import');
+        const { data: parsed, warnings = [] } = /(?:^|\n)\s*URL\s*:/im.test(text) && /(?:^|\n)\s*H1\s*:/im.test(text)
+          ? narrativeSeoPage(text) : labelledSeoPage(text);
+        const data = contentPatch({ contentSections: parsed.contentSections || [], faqs: parsed.faqs || [] });
+        // Free-form pasted articles often separate headings with blank lines.
+        // The existing parser preserves those paragraphs and list markers.
+        return NextResponse.json({ ok: true, source: 'paste', data, warnings: [] });
+      }
       const parsed = parsePastedSeoPageText(body.text || body.content || '');
       if (!parsed.ok && parsed.errors?.length) {
         return NextResponse.json({ success: false, ...parsed }, { status: 400 });
