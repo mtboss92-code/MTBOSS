@@ -403,6 +403,13 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
           <button type="button" className="seo-btn outline" onClick={handlePreviewClick}><Eye aria-hidden="true" />Preview</button>
           <button type="button" className="seo-btn secondary" disabled={saving || importBusy} onClick={saveDraft}><Save aria-hidden="true" />{saving ? 'Saving…' : 'Save Draft'}</button>
           <button type="button" className="seo-btn" disabled={saving || importBusy} onClick={submit}><Send aria-hidden="true" />{saving ? 'Publishing…' : 'Publish'}</button>
+          {currentId && ready && editorial && staff?.permissions?.includes('seo.page.import') && <ContentFaqImport page={page} revision={editorial.revision} disabled={saving || importBusy} onBusyChange={setImportBusy} placement="header"
+            canRollback={editorial.canRollback && staff.permissions.includes('seo.page.submit')}
+            onRollback={()=>storeImport('rollback')} onApply={patch=>{
+              setPage(prev=>({...prev,...mergeEditorial(prev,patch),_importFields:[...new Set([...(prev._importFields || []),...Object.keys(patch)])]}));
+              setDraftDismissed(true); setMessage('Imported content updated. Review and click Publish.');
+              setTab(2);
+            }}/>}
         </div>
       </header>
 {message && <div className={`seo-alert ${/saved|Submitted|Published|restored|valid|Formatted|generated|cleared|added|removed/i.test(message) ? 'seo-success' : ''}`}>{message}</div>}
@@ -483,12 +490,6 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         </>}
 
         {tab === 2 && <>
-          {pageId && ready && editorial && staff?.permissions?.includes('seo.page.import') && <ContentFaqImport page={page} revision={editorial.revision} disabled={saving || importBusy} onBusyChange={setImportBusy} placement="content"
-            canRollback={editorial.canRollback && staff.permissions.includes('seo.page.submit')}
-            onRollback={()=>storeImport('rollback')} onApply={patch=>{
-              setPage(prev=>({...prev,...mergeEditorial(prev,patch),_importFields:[...new Set([...(prev._importFields || []),...Object.keys(patch)])]}));
-              setDraftDismissed(true); setMessage('Imported content updated. Review and click Publish.');
-            }}/>}
           <div id="seo-content-sections-editor" style={{scrollMarginTop:120}} />
           <ContentSectionBuilder
             sections={page.contentSections}

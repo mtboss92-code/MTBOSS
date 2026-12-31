@@ -92,6 +92,7 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
   }
 
   return <div className={isHeader ? 'seo-import-header' : 'seo-card'} aria-label="Content download and import" aria-busy={busy} data-seo-import-menu>
+    <input ref={input} type="file" accept=".docx,.txt" hidden disabled={busy || disabled} onChange={importFile} />
     {isHeader ? <div className="seo-import-menu-wrap">
       <button type="button" className="seo-btn" disabled={busy || disabled} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>Content Import ▾</button>
       {menuOpen && <div className="seo-import-backdrop" onClick={() => setMenuOpen(false)}>
@@ -103,17 +104,13 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
         {canRollback && <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {onRollback();setMenuOpen(false);}}>Restore previous published content</button>}
         <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPasteOpen(true);setMenuOpen(false);}}>Paste Content &amp; FAQs</button>
       </div></div>}
-    </div> : <>
-    <input ref={input} type="file" accept=".docx,.txt" hidden disabled={busy || disabled} onChange={importFile} />
-    <p>Choose Content Import in the page header to download, import, paste or restore content.</p>
-    {message && <p role="status">{message}</p>}
-    {error && <p role="alert">{error}</p>}
+    </div> : <>{message && <p role="status">{message}</p>}{error && <p role="alert">{error}</p>}</>}
+    {isHeader && message && <p role="status">{message}</p>}{isHeader && error && <p role="alert">{error}</p>}
     {pasteOpen && <div className="seo-import-backdrop" onClick={() => setPasteOpen(false)}><section className="seo-import-menu seo-import-paste-dialog" role="dialog" aria-modal="true" aria-labelledby="seo-paste-title" onClick={event => event.stopPropagation()}>
       <h2 id="seo-paste-title">Paste Content &amp; FAQs</h2>
       <p>Paste headings, paragraphs, lists and FAQs. Use “Section Heading:” and “Section Content:” labels or H2/H3 headings.</p>
       <textarea autoFocus className="seo-textarea" value={pasteText} onChange={event => setPasteText(event.target.value)} placeholder={'H2: Main section\nParagraph text...\nH3: Subheading\n- Bullet point\n\nFREQUENTLY ASKED QUESTIONS\nQ: Question?\nA: Answer...'} style={{minHeight:240}} />
       <div className="seo-import-paste-actions"><button type="button" className="seo-btn secondary" onClick={() => setPasteOpen(false)}>Cancel</button><button type="button" className="seo-btn" disabled={!pasteText.trim() || busy} onClick={applyPastedText}>Apply to sections</button></div>
     </section></div>}
-    </>}
   </div>;
 }
