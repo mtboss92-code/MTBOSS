@@ -53,7 +53,7 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
     const path = page.externalId?.startsWith('hardcoded:/') ? page.externalId.slice(10) : '/' + page.slug;
     const mismatch = (result.reference?.['page id'] && result.reference['page id'] !== String(page.id)) ||
       (result.reference?.['public path'] && result.reference['public path'] !== path);
-    setMessage('Content applied to this editor. Review the sections and click Publish.' +
+    setMessage('Content, FAQs and available Contact Details applied to this editor. Review and click Publish.' +
       (mismatch ? ' The document references another page, and was applied to ' + path + '.' : '') +
       (result.warnings?.length ? ' ' + result.warnings.join(' ') : ''));
     setPasteOpen(false);
@@ -97,21 +97,18 @@ export default function ContentFaqImport({ page, revision, onApply, onRollback, 
       <button type="button" className="seo-btn" disabled={busy || disabled} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>Content Import ▾</button>
       {menuOpen && <div className="seo-import-backdrop" onClick={() => setMenuOpen(false)}>
       <div className="seo-import-menu" role="menu" onClick={event => event.stopPropagation()}>
-        <button type="button" role="menuitem" disabled={busy || disabled} onClick={download}>Download Current Content &amp; FAQs</button>
+        <button type="button" role="menuitem" disabled={busy || disabled} onClick={download}>Download Current Content, FAQs &amp; Contact Details</button>
         <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('both');input.current?.click();setMenuOpen(false);}}>Import Content, FAQs &amp; Contact Details</button>
-        <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('contentSections');input.current?.click();setMenuOpen(false);}}>Import Content Only</button>
-        <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('faqs');input.current?.click();setMenuOpen(false);}}>Import FAQs Only</button>
-        <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('contactDetails');input.current?.click();setMenuOpen(false);}}>Import Contact Details Only</button>
         {canRollback && <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {onRollback();setMenuOpen(false);}}>Restore previous published content</button>}
-        <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPasteOpen(true);setMenuOpen(false);}}>Paste Content &amp; FAQs</button>
+        <button type="button" role="menuitem" disabled={busy || disabled} onClick={() => {setPickerMode('both');setPasteOpen(true);setMenuOpen(false);}}>Paste Content, FAQs &amp; Contact Details</button>
       </div></div>}
     </div> : <>{message && <p role="status">{message}</p>}{error && <p role="alert">{error}</p>}</>}
     {isHeader && message && <p role="status">{message}</p>}{isHeader && error && <p role="alert">{error}</p>}
     {pasteOpen && <div className="seo-import-backdrop" onClick={() => setPasteOpen(false)}><section className="seo-import-menu seo-import-paste-dialog" role="dialog" aria-modal="true" aria-labelledby="seo-paste-title" onClick={event => event.stopPropagation()}>
-      <h2 id="seo-paste-title">Paste Content &amp; FAQs</h2>
-      <p>Paste headings, paragraphs, lists and FAQs. Use “Section Heading:” and “Section Content:” labels or H2/H3 headings.</p>
+      <h2 id="seo-paste-title">Paste Content, FAQs &amp; Contact Details</h2>
+      <p>Paste content sections, FAQs and optional Contact Details fields. Use “Section Heading:” and “Section Content:” labels or H2/H3 headings.</p>
       <textarea autoFocus className="seo-textarea" value={pasteText} onChange={event => setPasteText(event.target.value)} placeholder={'H2: Main section\nParagraph text...\nH3: Subheading\n- Bullet point\n\nFREQUENTLY ASKED QUESTIONS\nQ: Question?\nA: Answer...'} style={{minHeight:240}} />
-      <div className="seo-import-paste-actions"><button type="button" className="seo-btn secondary" onClick={() => setPasteOpen(false)}>Cancel</button><button type="button" className="seo-btn" disabled={!pasteText.trim() || busy} onClick={applyPastedText}>Apply to sections</button></div>
+      <div className="seo-import-paste-actions"><button type="button" className="seo-btn secondary" onClick={() => setPasteOpen(false)}>Cancel</button><button type="button" className="seo-btn" disabled={!pasteText.trim() || busy} onClick={applyPastedText}>Apply to page</button></div>
     </section></div>}
   </div>;
 }

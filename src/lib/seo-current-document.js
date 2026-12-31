@@ -6,7 +6,11 @@ import { DEFAULT_CONTACT_DETAILS, deriveContactDetails } from './seo-contact-det
 function contactDetailsForDocument(page) {
   const existing = page.contactDetails || {};
   const derived = deriveContactDetails({ primaryKeyword: page.focusKeyword, title: page.title, h1: page.hero?.h1, slug: page.slug, contactDetails: existing });
-  const title = String(page.hero?.h1 || page.title || page.focusKeyword || 'MTBOSS Services').replace(/\s*\|\s*MTBOSS.*$/i, '').trim();
+  const titleSource = String(page.focusKeyword || page.hero?.h1 || page.title || 'MTBOSS Services').replace(/\s*\|\s*MTBOSS.*$/i, '').trim();
+  const title = titleSource.replace(/\b[a-z][a-z'-]*\b/gi, (word, offset) => {
+    const lower = word.toLowerCase();
+    return offset > 0 && ['for','in','of','and','to','with'].includes(lower) ? lower : lower.charAt(0).toUpperCase() + lower.slice(1);
+  });
   const city = derived.city ? ` in ${derived.city}` : '';
   const introductions = {
     architect: `Planning a new building${city}, an extension or a renovation, or want a second opinion on a plan or quote? Contact us now.`,
@@ -24,7 +28,7 @@ function contactDetailsForDocument(page) {
   return {
     ...DEFAULT_CONTACT_DETAILS,
     ...existing,
-    heading: existing.heading || `Contact MTBOSS: ${title}`,
+    heading: `Contact MTBOSS: ${title}`,
     introduction: existing.introduction || introductions[derived.serviceKind] || introductions.general,
     email: existing.email || DEFAULT_CONTACT_DETAILS.email,
     websiteUrl: existing.websiteUrl || DEFAULT_CONTACT_DETAILS.websiteUrl,

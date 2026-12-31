@@ -123,7 +123,7 @@ export default function SeoPageWizard({ pageId = null, initialMapped = null }) {
         setEditorial(json.editorial);
         if (json.editorial?.draft) {
           Object.assign(loaded,json.editorial.draft,{_importFields:Object.keys(json.editorial.draft),
-            _confirmEmpty:Object.keys(json.editorial.draft).filter(k=>!json.editorial.draft[k].length)});
+          _confirmEmpty:Object.keys(json.editorial.draft).filter(k=>Array.isArray(json.editorial.draft[k])&&!json.editorial.draft[k].length)});
         }
         setPage(loaded);
         setSchemaText(schemaToText(loaded.schemaJson || loaded.schema));
