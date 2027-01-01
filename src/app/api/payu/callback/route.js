@@ -81,8 +81,8 @@ export async function POST(req) {
       return resultRedirect(
         req,
         'pending',
-        booking?.booking_reference || intent?.txnid || fields.udf2 || fields.txnid,
-        result.message || mapPayUUserMessage({ status: 'pending' }, { reference: fields.txnid }).message,
+        isShopOrder ? null : (booking?.booking_reference || intent?.txnid || fields.udf2 || fields.txnid),
+        isShopOrder ? 'Payment confirmation is pending. Your order is not placed until the payment is verified.' : (result.message || mapPayUUserMessage({ status: 'pending' }, { reference: fields.txnid }).message),
         isShopOrder ? shopReturn : resolveReturnTo(intent, false, result.message),
       );
     }
@@ -130,8 +130,12 @@ export async function POST(req) {
     return resultRedirect(
       req,
       'failed',
-      booking?.booking_reference || fields.udf2 || fields.txnid,
-      failureMessage,
+      isShopOrder ? null : (booking?.booking_reference || fields.udf2 || fields.txnid),
+      isShopOrder
+        ? (String(fields.status || '').toLowerCase() === 'cancelled'
+          ? 'Payment Cancelled. Your order has not been placed.'
+          : 'Payment Failed. Your order has not been placed. Please try again or choose Cash on Delivery.')
+        : failureMessage,
       isShopOrder ? shopReturn : resolveReturnTo(intent, false, failureMessage),
     );
   } catch (error) {

@@ -65,21 +65,21 @@ export default async function PayUResultPage({ searchParams }) {
             )}
           </div>
         )}
-        {params.booking && (
+        {params.booking && (success || !isShopOrder) && (
           <p className="text-sm font-bold mb-7">
             {isShopOrder ? 'Order reference' : pending ? 'Merchant reference' : 'Booking reference'}: {params.booking}
           </p>
         )}
         <div className="flex gap-3 justify-center flex-wrap">
-          <Link href={returnTo} className="px-5 py-3 bg-yellow-400 text-black text-xs font-black uppercase tracking-wider">
+          {(success || !isShopOrder) && <Link href={returnTo} className="px-5 py-3 bg-yellow-400 text-black text-xs font-black uppercase tracking-wider">
             {isShopOrder ? 'View your order' : 'Continue'}
-          </Link>
+          </Link>}
           {!success && !pending && (
-            <Link href={returnTo} className="px-5 py-3 border border-zinc-700 text-xs font-black uppercase tracking-wider">
+            <Link href={isShopOrder ? '/ShopNow' : returnTo} className="px-5 py-3 border border-zinc-700 text-xs font-black uppercase tracking-wider">
               Try again
             </Link>
           )}
-          {pending && (
+          {pending && !isShopOrder && (
             <Link href={returnTo} className="px-5 py-3 border border-zinc-700 text-xs font-black uppercase tracking-wider">
               Check order status
             </Link>

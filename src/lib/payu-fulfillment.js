@@ -279,42 +279,10 @@ async function applyIntentFailed(client, intent, fields) {
        FOR UPDATE`,
       [orderIds]
     );
-    await client.query(
-      `UPDATE material_enquiries
-       SET payment_status = 'FAILED', status = 'cancelled', updated_at = NOW()
-        WHERE id = ANY($1::int[]) AND payment_status NOT IN ('PAID', 'FAILED')`,
-      [orderIds]
-    );
     for (const order of failedOrders.rows) {
       await releaseWalletRedeem(order.id, client);
-      const restockQuantity = Math.max(1, Math.round(Number.parseFloat(String(order.quantity_text || '')) || 1));
-      if (order.variant_id) {
-        await client.query(
-          `UPDATE product_variants
-           SET quantity = quantity + $1,
-               stock_status = CASE WHEN quantity + $1 <= 0 THEN 'out_of_stock'
-                                   WHEN quantity + $1 <= 5 THEN 'low_stock' ELSE 'in_stock' END,
-               updated_at = NOW()
-           WHERE id = $2`,
-          [restockQuantity, order.variant_id]
-        );
-      } else if (order.product_id) {
-        await client.query(
-          `UPDATE supplier_materials
-           SET quantity = quantity + $1,
-               stock_status = CASE WHEN quantity + $1 <= 0 THEN 'out_of_stock'
-                                   WHEN quantity + $1 <= COALESCE(low_stock_threshold, 10) THEN 'low_stock' ELSE 'in_stock' END,
-               updated_at = NOW()
-           WHERE id = $2`,
-          [restockQuantity, order.product_id]
-        );
-      }
-      await client.query(
-        `INSERT INTO material_order_events (order_id, status, title, note, actor_role, actor_name)
-         VALUES ($1, 'cancelled', 'Order cancelled', 'Online payment was unsuccessful. Please place the order again after choosing a payment method.', 'system', 'PayU Payment Gateway')`,
-        [order.id]
-      );
     }
+    await client.query(`DELETE FROM material_enquiries WHERE id = ANY($1::int[]) AND payment_status NOT IN ('PAID', 'FAILED')`, [orderIds]);
   }
   if (intent.purpose === 'franchise_registration') {
     await client.query(
