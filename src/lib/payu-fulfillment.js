@@ -17,6 +17,7 @@ import {
 } from '@/lib/payu-intents';
 import { ensurePackageSchema, getPackageById } from '@/lib/packages';
 import { releaseWalletRedeem } from '@/lib/wallet/redeem';
+import { recordStockMovement } from '@/lib/stock-movements';
 import {
   deliverPaymentInvoice,
   deliverMaterialOrderReceipt,
@@ -95,6 +96,34 @@ async function applyIntentPaidSideEffects(client, intent, fields, paymentNoticeH
     const orderIds = (intent.package_id ? intent.package_id.split(',') : [String(intent.entity_id)])
       .map((id) => Number(id))
       .filter((id) => Number.isInteger(id) && id > 0);
+
+    const pendingOrders = await client.query(
+      `SELECT id, order_reference, product_id, variant_id, quantity_text, order_intent
+       FROM material_enquiries
+       WHERE id = ANY($1::int[]) AND UPPER(COALESCE(payment_status, 'PENDING')) <> 'PAID'
+       FOR UPDATE`,
+      [orderIds]
+    );
+    for (const order of pendingOrders.rows) {
+      if (!order.product_id || !['buy', 'cart'].includes(order.order_intent)) continue;
+      const quantity = Math.max(1, Math.round(Number.parseFloat(String(order.quantity_text || '')) || 1));
+      if (order.variant_id) {
+        const stock = await client.query('SELECT quantity FROM product_variants WHERE id = $1 FOR UPDATE', [order.variant_id]);
+        if (!stock.rows[0]) continue;
+        const before = Number(stock.rows[0].quantity);
+        const after = Math.max(0, before - quantity);
+        await client.query(`UPDATE product_variants SET quantity=$1, stock_status=$2, updated_at=NOW() WHERE id=$3`, [after, after <= 0 ? 'out_of_stock' : after <= 5 ? 'low_stock' : 'in_stock', order.variant_id]);
+        await recordStockMovement({ clientOrPool: client, productId: order.product_id, variantId: order.variant_id, changeType: 'order_deduction', quantityChange: -quantity, quantityBefore: before, quantityAfter: after, reason: `Order #${order.order_reference} paid via PayU`, userRole: 'customer' });
+      } else {
+        const stock = await client.query('SELECT quantity, low_stock_threshold FROM supplier_materials WHERE id = $1 FOR UPDATE', [order.product_id]);
+        if (!stock.rows[0]) continue;
+        const before = Number(stock.rows[0].quantity);
+        const after = Math.max(0, before - quantity);
+        const threshold = Number(stock.rows[0].low_stock_threshold) || 10;
+        await client.query('UPDATE supplier_materials SET quantity=$1, stock_status=$2, updated_at=NOW() WHERE id=$3', [after, after <= 0 ? 'out_of_stock' : after <= threshold ? 'low_stock' : 'in_stock', order.product_id]);
+        await recordStockMovement({ clientOrPool: client, productId: order.product_id, variantId: null, changeType: 'order_deduction', quantityChange: -quantity, quantityBefore: before, quantityAfter: after, reason: `Order #${order.order_reference} paid via PayU`, userRole: 'customer' });
+      }
+    }
 
     await client.query(
       `UPDATE material_enquiries

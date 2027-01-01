@@ -593,7 +593,7 @@ export async function POST(req) {
         });
 
         // Deduct inventory and record stock movement on order placement
-        if (item.product_id && ['buy', 'cart'].includes(orderIntent)) {
+        if (item.product_id && ['buy', 'cart'].includes(orderIntent) && itemPaymentMethod !== 'ONLINE') {
           await runOptionalCheckoutStep(client, 'Inventory deduction skipped', async () => {
             const orderQty = Math.max(1, Math.round(Number(item.quantity) || Number.parseFloat(String(quantity_text || '')) || 1));
             if (selectedVariant) {
