@@ -32,15 +32,13 @@ export async function GET(req) {
         WHERE NOT is_deleted GROUP BY project_id
       )
       SELECT p.*, pa.name AS party_name, pa.phone, pa.email, pa.gst_no, pa.address,
-             COALESCE(rcv.received, 0) AS received,
-             p.contract_value - COALESCE(rcv.received, 0) AS pending
+             COALESCE(rcv.received, 0) AS received
       FROM allowed_projects p JOIN pm_parties pa ON pa.id = p.party_id
       LEFT JOIN rcv ON rcv.project_id = p.id
       ORDER BY p.start_date DESC LIMIT $${isAgent ? 3 : 2}
     `, isAgent ? [partyId, agentId, MAX_ROWS] : [partyId, MAX_ROWS]) : await pool.query(`
       SELECT p.*, pa.name AS party_name, pa.phone, pa.email, pa.gst_no, pa.address,
-             COALESCE(SUM(pp.amount) FILTER (WHERE NOT pp.is_deleted), 0) AS received,
-             p.contract_value - COALESCE(SUM(pp.amount) FILTER (WHERE NOT pp.is_deleted), 0) AS pending
+             COALESCE(SUM(pp.amount) FILTER (WHERE NOT pp.is_deleted), 0) AS received
       FROM pm_projects p
       JOIN pm_parties pa ON pa.id = p.party_id
       ${isAgent ? 'JOIN pm_project_agents assigned ON assigned.project_id = p.id AND assigned.agent_id = $2' : ''}
@@ -74,12 +72,11 @@ export async function GET(req) {
         ['Address', party.address || ''],
         [],
         ['Project Summary'],
-        ['Project', 'Status', 'Start Date', 'Contract Value', 'Received', 'Pending'],
-        ...projects.map(r => [r.name, r.status, ddmmyyyy(r.start_date), Number(r.contract_value), Number(r.received), Number(r.pending)]),
+        ['Project', 'Status', 'Start Date', 'Contract Value', 'Received'],
+        ...projects.map(r => [r.name, r.status, ddmmyyyy(r.start_date), Number(r.contract_value), Number(r.received)]),
         ['', '', 'Totals',
           projects.reduce((s,r) => s+Number(r.contract_value),0),
           projects.reduce((s,r) => s+Number(r.received),0),
-          projects.reduce((s,r) => s+Number(r.pending),0),
         ],
         [],
         ['Payment History'],
@@ -91,14 +88,13 @@ export async function GET(req) {
 
     const projCols = [
       { key:'name', label:'Project' }, { key:'status', label:'Status' }, { key:'start', label:'Start Date' },
-      { key:'contract', label:'Contract', num:true }, { key:'received', label:'Received', num:true }, { key:'pending', label:'Pending', num:true },
+      { key:'contract', label:'Contract', num:true }, { key:'received', label:'Received', num:true },
     ];
     const projRows = projects.map(r => ({ name:r.name, status:r.status, start:ddmmyyyy(r.start_date),
-      contract:inr(r.contract_value), received:inr(r.received), pending:inr(r.pending) }));
+      contract:inr(r.contract_value), received:inr(r.received) }));
     const projTotals = { name:'', status:'', start:'Total',
       contract: inr(projects.reduce((s,r)=>s+Number(r.contract_value),0)),
       received: inr(projects.reduce((s,r)=>s+Number(r.received),0)),
-      pending:  inr(projects.reduce((s,r)=>s+Number(r.pending),0)),
     };
     const payCols = [
       { key:'date', label:'Date' }, { key:'project', label:'Project' },
