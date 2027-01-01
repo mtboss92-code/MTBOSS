@@ -77,15 +77,11 @@ test('email receipt attaches DOCX generated from the order snapshot', async () =
   assert.equal(mail.attachments.length, 1);
   assert.ok(docxText(mail.attachments[0].content).includes(gstin));
 });
-test('checkout SQL contract includes the normalized GSTIN snapshot', async () => {
+test('checkout snapshot includes the normalized GSTIN for deferred or immediate order creation', async () => {
   const source = read('src/app/api/material-enquiries/route.js');
-  const sql = source.match(/`INSERT INTO material_enquiries[\s\S]*?RETURNING[^`]+`/)[0].slice(1, -1);
-  const columns = sql.match(/\(([\s\S]*?)\)\s*VALUES/)[1].split(',').map(s => s.trim());
-  const placeholders = sql.match(/VALUES \(([^)]+)\)/)[1].split(',');
-  assert.equal(columns.length, placeholders.length);
-  assert.equal(columns.indexOf('billing_gstin'), 33);
-  assert.equal(placeholders[33], '$34');
-  assert.match(source, /itemWalletUsed, itemWalletStatus, billingGstin,/);
+  assert.match(source, /billing_gstin: billingGstin/);
+  assert.match(source, /columns\.map\(\(key\) => snapshot\[key\]\)/);
+  assert.match(source, /insertMaterialOrderSnapshot\(client, orderSnapshot\)/);
   assert.match(source, /const billingGstin = normalizeGstin\(body.billing_gstin\) \|\| null/);
   assert.match(read('src/lib/orders-history.js'), /to_jsonb\(me\) ->> 'billing_gstin' AS billing_gstin/);
 });

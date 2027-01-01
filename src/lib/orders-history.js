@@ -214,6 +214,8 @@ export async function getAdminOrders({
     LEFT JOIN users u ON u.id = me.user_id
     LEFT JOIN supplier_materials sm ON sm.id = me.product_id
     LEFT JOIN suppliers ps ON ps.id = sm.supplier_id
+    WHERE (UPPER(COALESCE(me.payment_method, 'COD')) <> 'ONLINE'
+       OR UPPER(COALESCE(me.payment_status, 'PENDING')) = 'PAID')
   `;
 
     const serviceQuery = `
@@ -426,7 +428,9 @@ export async function getAdminOrderById(orderId, { type } = {}) {
     LEFT JOIN users u ON u.id = me.user_id
     LEFT JOIN supplier_materials sm ON sm.id = me.product_id
     LEFT JOIN suppliers ps ON ps.id = sm.supplier_id
-    WHERE ${isNumber ? 'me.id = $1 OR me.order_reference = $2' : 'me.order_reference = $1'}
+    WHERE (UPPER(COALESCE(me.payment_method, 'COD')) <> 'ONLINE'
+       OR UPPER(COALESCE(me.payment_status, 'PENDING')) = 'PAID')
+      AND (${isNumber ? 'me.id = $1 OR me.order_reference = $2' : 'me.order_reference = $1'})
     LIMIT 1
   `;
 
@@ -866,8 +870,10 @@ export async function getCustomerOrdersHistory(customerId, customerPhone = null)
         me.created_at,
         LOWER(COALESCE(me.status, 'open')) AS status
       FROM material_enquiries me
-      WHERE ($1::INT IS NOT NULL AND me.user_id = $1::INT)
-         OR ($2::TEXT IS NOT NULL AND me.user_phone = $2::TEXT)
+      WHERE (UPPER(COALESCE(me.payment_method, 'COD')) <> 'ONLINE'
+         OR UPPER(COALESCE(me.payment_status, 'PENDING')) = 'PAID')
+        AND (($1::INT IS NOT NULL AND me.user_id = $1::INT)
+         OR ($2::TEXT IS NOT NULL AND me.user_phone = $2::TEXT))
 
       UNION ALL
 

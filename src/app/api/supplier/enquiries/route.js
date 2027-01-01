@@ -74,6 +74,7 @@ export async function GET(req) {
          FROM material_enquiries me
          LEFT JOIN suppliers s ON s.id = me.accepted_by_supplier_id
          WHERE me.accepted_by_supplier_id = $1
+           AND (UPPER(COALESCE(me.payment_method, 'COD')) <> 'ONLINE' OR UPPER(COALESCE(me.payment_status, 'PENDING')) = 'PAID')
          ORDER BY me.created_at DESC`,
         [decoded.id]
       );
@@ -94,6 +95,7 @@ export async function GET(req) {
        LEFT JOIN suppliers s ON s.id = me.accepted_by_supplier_id
        WHERE me.created_at >= $1
          AND (me.is_free_tier_order IS NOT TRUE)
+         AND (UPPER(COALESCE(me.payment_method, 'COD')) <> 'ONLINE' OR UPPER(COALESCE(me.payment_status, 'PENDING')) = 'PAID')
        ORDER BY me.created_at DESC`,
       [leadStartAt]
     );

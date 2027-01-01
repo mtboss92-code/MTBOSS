@@ -5,6 +5,7 @@ import pool, { connectWithRetry, isTransientConnectionError } from '../src/lib/d
 import { backfillHardcodedSeoPages, discoverHardcodedSeoPages } from './backfill-hardcoded-seo-pages.mjs';
 
 const MIGRATIONS = [
+  ['20270101_shop_checkout_drafts', './migrations/20270101_shop_checkout_drafts.sql'],
   ['20261229_order_billing_gstin', './migrations/20261229_order_billing_gstin.sql'],
   ['20261228_material_shipments', './migrations/20261228_material_shipments.sql'],
   ['20261221_agent_follow_ups', './migrations/20261221_agent_follow_ups.sql'],
@@ -19,6 +20,7 @@ const MIGRATIONS = [
 ];
 
 const REQUIRED_TABLES = [
+  'shop_checkout_drafts',
   'seo_staff',
   'seo_login_attempts',
   'seo_password_reset_tokens',

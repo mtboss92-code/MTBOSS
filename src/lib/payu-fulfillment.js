@@ -16,7 +16,10 @@ import {
   updateIntentGatewaySnapshot,
 } from '@/lib/payu-intents';
 import { ensurePackageSchema, getPackageById } from '@/lib/packages';
-import { releaseWalletRedeem } from '@/lib/wallet/redeem';
+import { ensureMaterialOrderSchema } from '@/lib/material-orders';
+import { ensureShopVendorCommissionsSchema } from '@/lib/shop-commissions';
+import { ensureCashbackSchema, snapshotOrderCashback } from '@/lib/cashback/service';
+import { releaseWalletRedeem, reserveWalletRedeem } from '@/lib/wallet/redeem';
 import { recordStockMovement } from '@/lib/stock-movements';
 import {
   deliverPaymentInvoice,
@@ -93,9 +96,95 @@ async function applyIntentPaidSideEffects(client, intent, fields, paymentNoticeH
       );
     }
   } else if (intent.purpose === 'shop_order') {
-    const orderIds = (intent.package_id ? intent.package_id.split(',') : [String(intent.entity_id)])
+    await ensureMaterialOrderSchema();
+    let orderIds = (intent.package_id ? intent.package_id.split(',') : [String(intent.entity_id)])
       .map((id) => Number(id))
       .filter((id) => Number.isInteger(id) && id > 0);
+
+    const draftResult = await client.query(
+      'SELECT * FROM shop_checkout_drafts WHERE id = $1 AND txnid = $2 FOR UPDATE',
+      [intent.entity_id, intent.txnid]
+    );
+    const draft = draftResult.rows[0];
+    if (draft) {
+      const stagedOrders = Array.isArray(draft.payload?.orders) ? draft.payload.orders : [];
+      const stagedTotal = stagedOrders.reduce((sum, row) => sum + Number(row.grand_total || 0), 0);
+      if (!['PENDING', 'FAILED', 'CANCELLED'].includes(String(draft.status).toUpperCase())
+        || Number(draft.user_id) <= 0
+        || String(draft.txnid) !== String(intent.txnid)
+        || !amountsMatch(draft.amount, intent.amount)
+        || !stagedOrders.length
+        || !amountsMatch(stagedTotal, draft.amount)) {
+        throw new Error('Online checkout draft is missing, already completed, or does not match the verified payment.');
+      }
+      await ensureShopVendorCommissionsSchema();
+      const createdIds = [];
+      for (const [orderIndex, savedRow] of stagedOrders.entries()) {
+        const row = { ...savedRow };
+        const orderReference = `MO-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+        delete row.id;
+        delete row.created_at;
+        delete row.updated_at;
+        row.user_id = draft.user_id;
+        row.order_reference = orderReference;
+        row.payment_method = String(row.payment_method || '').toUpperCase() === 'WALLET' ? 'WALLET' : 'ONLINE';
+        row.payment_status = 'PENDING';
+        row.payment_gateway = 'PAYU';
+        row.payment_gateway_id = String(fields.mihpayid || fields.txnid || '');
+        const columns = Object.keys(row).filter((key) => /^[a-z_][a-z0-9_]*$/i.test(key));
+        const values = columns.map((key) => row[key]);
+        const inserted = await client.query(
+          `INSERT INTO material_enquiries (${columns.map((key) => `"${key}"`).join(', ')})
+           VALUES (${values.map((_, index) => `$${index + 1}`).join(', ')}) RETURNING id`,
+          values
+        );
+        const orderId = Number(inserted.rows[0].id);
+        createdIds.push(orderId);
+        if (Number(row.wallet_used) > 0) {
+          const payableAmount = Math.max(0, Number(row.product_total || 0) - Number(row.coupon_discount || 0) + Number(row.shipping_cost || 0));
+          const redemption = await reserveWalletRedeem({ client, orderId, userId: draft.user_id, amount: Number(row.wallet_used), payableAmount, hasCoupon: Number(row.coupon_discount || 0) > 0 });
+          if (redemption.success) await client.query('UPDATE material_enquiries SET wallet_redeem_status=$1 WHERE id=$2', [redemption.status, orderId]);
+        }
+        const categoryResult = await client.query(
+          'SELECT id FROM shop_categories WHERE LOWER(TRIM(name))=LOWER(TRIM($1)) LIMIT 1',
+          [row.category_name]
+        );
+        await snapshotOrderCashback({
+          orderId,
+          userId: draft.user_id,
+          items: [{
+            product_id: row.product_id || null,
+            category_id: categoryResult.rows[0]?.id || null,
+            category_name: row.category_name,
+            price: Number(row.indicative_unit_price) || 0,
+            quantity: Number.parseFloat(String(row.quantity_text || '')) || 1,
+            total: Number(row.product_total) || 0,
+          }],
+          subtotal: Number(row.product_total) || 0,
+          couponDiscount: Number(row.coupon_discount) || 0,
+          hasCoupon: Number(row.coupon_discount) > 0,
+          walletUsed: Number(row.wallet_used) || 0,
+          client,
+        });
+        await client.query(
+          `INSERT INTO material_order_events (order_id, status, title, note, actor_role, actor_id, actor_name)
+           VALUES ($1, 'open', 'Order placed', 'PayU payment verified and order confirmed.', 'system', $2, 'PayU Payment Gateway')`,
+          [orderId, draft.user_id]
+        );
+      }
+      for (const commission of (draft.payload?.commissions || [])) {
+        const orderId = createdIds[Number(commission.order_index)];
+        if (!orderId) continue;
+        await client.query(
+          `INSERT INTO shop_vendor_commissions
+             (order_id, vendor_id, product_id, order_amount, commission_percent_applied, commission_amount, status, rate_source)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [orderId, commission.vendor_id, commission.product_id, commission.order_amount, commission.commission_percent_applied, commission.commission_amount, commission.status || 'pending', commission.rate_source || 'default']
+        );
+      }
+      orderIds = createdIds;
+      await client.query(`UPDATE shop_checkout_drafts SET status='PAID', completed_at=NOW() WHERE id=$1`, [draft.id]);
+    }
 
     const pendingOrders = await client.query(
       `SELECT id, order_reference, product_id, variant_id, quantity_text, order_intent
@@ -147,10 +236,19 @@ async function applyIntentPaidSideEffects(client, intent, fields, paymentNoticeH
     }
 
     const primaryOrder = await client.query(
-      `SELECT user_name, user_email, user_phone, order_reference, category_name, material_type,
-              quantity_text, order_unit, selected_city, delivery_address, delivery_date
-       FROM material_enquiries WHERE id = ANY($1::int[])
-       ORDER BY id`,
+      `SELECT me.user_name, me.user_email, me.user_phone, me.order_reference, me.category_name, me.material_type,
+              me.quantity_text, me.order_unit, me.selected_city, me.delivery_address, me.delivery_date,
+              BOOL_OR(COALESCE(me.is_free_tier_order, FALSE)) AS is_free_tier_order,
+              MAX(me.free_tier_vendor_id) AS free_tier_vendor_id,
+              MAX(s.shop_name) AS supplier_shop_name,
+              MAX(s.phone) AS supplier_phone,
+              MAX(s.email) AS supplier_email
+       FROM material_enquiries me
+       LEFT JOIN suppliers s ON s.id = me.free_tier_vendor_id
+       WHERE me.id = ANY($1::int[])
+       GROUP BY me.user_name, me.user_email, me.user_phone, me.order_reference, me.category_name, me.material_type,
+                me.quantity_text, me.order_unit, me.selected_city, me.delivery_address, me.delivery_date, me.id
+       ORDER BY me.id`,
       [orderIds]
     );
 
@@ -171,6 +269,13 @@ async function applyIntentPaidSideEffects(client, intent, fields, paymentNoticeH
         amount: intent.amount,
         itemSummary,
         orderReferences,
+        adminType: o.is_free_tier_order ? '⚠️ Free Vendor Product Order' : 'material order',
+        adminDetails: o.is_free_tier_order ? {
+          'Vendor Tier': '1 Month Free Trial (Unpaid)',
+          'Vendor Shop': o.supplier_shop_name || 'N/A',
+          'Vendor Phone': o.supplier_phone || 'N/A',
+          'VENDOR NOTICE': 'Contact vendor to buy Paid Plan before payout!',
+        } : {},
         materialReceipt: {
           email: o.user_email,
           customerName: o.user_name,
@@ -269,20 +374,27 @@ async function applyIntentFailed(client, intent, fields) {
   );
 
   if (intent.purpose === 'shop_order') {
-    const orderIds = (intent.package_id ? intent.package_id.split(',') : [String(intent.entity_id)])
+    const draftResult = await client.query(
+      'SELECT id,status FROM shop_checkout_drafts WHERE id=$1 AND txnid=$2 FOR UPDATE',
+      [intent.entity_id, intent.txnid]
+    );
+    if (draftResult.rows[0]) {
+      const failedStatus = String(fields.status || '').toLowerCase() === 'cancelled' ? 'CANCELLED' : 'FAILED';
+      await client.query(`UPDATE shop_checkout_drafts SET status=$1, completed_at=NOW() WHERE id=$2 AND status='PENDING'`, [failedStatus, intent.entity_id]);
+    } else {
+      // Compatibility cleanup for intents created before checkout drafts were deployed.
+      const orderIds = (intent.package_id ? intent.package_id.split(',') : [String(intent.entity_id)])
       .map((id) => Number(id))
       .filter((id) => Number.isInteger(id) && id > 0);
-    const failedOrders = await client.query(
-      `SELECT id, order_reference, product_id, variant_id, quantity_text
-       FROM material_enquiries
-       WHERE id = ANY($1::int[]) AND payment_status NOT IN ('PAID', 'FAILED')
-       FOR UPDATE`,
-      [orderIds]
-    );
-    for (const order of failedOrders.rows) {
-      await releaseWalletRedeem(order.id, client);
+      const failedOrders = await client.query(
+        `SELECT id FROM material_enquiries
+         WHERE id = ANY($1::int[]) AND payment_status NOT IN ('PAID', 'FAILED')
+         FOR UPDATE`,
+        [orderIds]
+      );
+      for (const order of failedOrders.rows) await releaseWalletRedeem(order.id, client);
+      await client.query(`DELETE FROM material_enquiries WHERE id = ANY($1::int[]) AND payment_status NOT IN ('PAID', 'FAILED')`, [orderIds]);
     }
-    await client.query(`DELETE FROM material_enquiries WHERE id = ANY($1::int[]) AND payment_status NOT IN ('PAID', 'FAILED')`, [orderIds]);
   }
   if (intent.purpose === 'franchise_registration') {
     await client.query(
@@ -473,7 +585,7 @@ function collectPostPaymentJobs(paymentNotice, fields, extra = {}) {
     type: 'invoice',
     invoice,
     admin: {
-      type: extra.adminType || 'successful payment',
+      type: extra.adminType || paymentNotice.adminType || 'successful payment',
       name: invoice.customerName,
       phone: invoice.phone,
       email: invoice.email,
@@ -482,6 +594,7 @@ function collectPostPaymentJobs(paymentNotice, fields, extra = {}) {
         Service: invoice.service,
         Amount: `INR ${invoice.amount}`,
         'Payment ID': invoice.paymentId,
+        ...(paymentNotice.adminDetails || {}),
         ...(extra.adminDetails || {}),
       },
     },
@@ -588,6 +701,15 @@ export async function processVerifiedPayUPayment({
     mihpayid: verified.mihpayid || fields.mihpayid,
     status: verified.outcome === 'success' ? 'success' : fields.status,
   };
+
+  if (verified.outcome === 'success' && fields.udf3 === 'shop_order') {
+    // Initialize schemas before taking the payment-intent transaction lock so
+    // a cold serverless callback cannot wait on a second pool connection while
+    // holding the first one.
+    await ensureMaterialOrderSchema();
+    await ensureShopVendorCommissionsSchema();
+    await ensureCashbackSchema();
+  }
 
   const client = await pool.connect();
   const paymentNoticeHolder = { current: null };

@@ -660,10 +660,6 @@ function CheckoutForm({ productId: initialProductId, sessionToken }) {
 
       // If online payment is returned from PayU, forward user to hosted payment page
       if (d.payment) {
-        if (!product) {
-          localStorage.removeItem("MTBOSS-shop-cart");
-          window.dispatchEvent(new Event("storage"));
-        }
         redirectToPayU(d.payment);
         return;
       }

@@ -11,7 +11,7 @@ import { notifyAdminSubmission, deliverMaterialOrderReceipt } from '@/lib/custom
 import { calculateShipping, getShippingSettings } from '@/lib/shipping';
 import { calculateCoupon, couponIsCurrentlyActive, productHasOffer } from '@/lib/coupon-calculations';
 import { evaluateCartPromotions } from '@/lib/promotion-calculations';
-import { getShopVendorCommissionPercent, recordShopVendorCommission, resolveCommissionRate, ensureVendorForSupplier } from '@/lib/shop-commissions';
+import { getShopVendorCommissionPercent, recordShopVendorCommission, resolveCommissionRate, ensureVendorForSupplier, ensureShopVendorCommissionsSchema } from '@/lib/shop-commissions';
 import { snapshotOrderCashback, ensureCashbackSchema } from '@/lib/cashback/service';
 import { computeRedeemLimit, reserveWalletRedeem } from '@/lib/wallet/redeem';
 import { createPayURequest } from '@/lib/payu';
@@ -34,6 +34,74 @@ async function runOptionalCheckoutStep(client, label, operation, fallback = null
     console.warn(`[material-enquiries] ${label}:`, error.message);
     return fallback;
   }
+}
+
+async function insertMaterialOrderSnapshot(client, snapshot) {
+  const columns = Object.keys(snapshot).filter((key) => /^[a-z_][a-z0-9_]*$/i.test(key));
+  const result = await client.query(
+    `INSERT INTO material_enquiries (${columns.map((key) => `\"${key}\"`).join(', ')})
+     VALUES (${columns.map((_, index) => `$${index + 1}`).join(', ')})
+     RETURNING id, order_reference, order_intent, status, created_at, wallet_used, wallet_redeem_status, billing_gstin`,
+    columns.map((key) => snapshot[key])
+  );
+  return result.rows[0];
+}
+
+async function deductOrderInventory(client, snapshot, { userId, userName, reference }) {
+  if (!snapshot.product_id || !['buy', 'cart'].includes(snapshot.order_intent)) return;
+  await runOptionalCheckoutStep(client, 'Inventory deduction skipped', async () => {
+    const quantity = Math.max(1, Math.round(Number.parseFloat(String(snapshot.quantity_text || '')) || 1));
+    if (snapshot.variant_id) {
+      const stock = await client.query('SELECT quantity FROM product_variants WHERE id=$1 FOR UPDATE', [snapshot.variant_id]);
+      if (!stock.rows[0]) return;
+      const before = Number(stock.rows[0].quantity);
+      const after = Math.max(0, before - quantity);
+      await client.query(
+        'UPDATE product_variants SET quantity=$1, stock_status=$2, updated_at=NOW() WHERE id=$3',
+        [after, after <= 0 ? 'out_of_stock' : after <= 5 ? 'low_stock' : 'in_stock', snapshot.variant_id]
+      );
+      await recordStockMovement({
+        clientOrPool: client,
+        productId: snapshot.product_id,
+        variantId: snapshot.variant_id,
+        changeType: 'order_deduction',
+        quantityChange: -quantity,
+        quantityBefore: before,
+        quantityAfter: after,
+        reason: `Order #${reference} placed`,
+        userId: userId || null,
+        userRole: 'customer',
+        userName,
+      });
+      return;
+    }
+
+    const stock = await client.query(
+      'SELECT id, quantity, low_stock_threshold FROM supplier_materials WHERE id=$1 FOR UPDATE',
+      [snapshot.product_id]
+    );
+    if (!stock.rows[0]) return;
+    const before = Number(stock.rows[0].quantity) || 0;
+    const after = Math.max(0, before - quantity);
+    const threshold = Number(stock.rows[0].low_stock_threshold) || 10;
+    await client.query(
+      'UPDATE supplier_materials SET quantity=$1, stock_status=$2, updated_at=NOW() WHERE id=$3',
+      [after, after <= 0 ? 'out_of_stock' : after <= threshold ? 'low_stock' : 'in_stock', snapshot.product_id]
+    );
+    await recordStockMovement({
+      clientOrPool: client,
+      productId: snapshot.product_id,
+      variantId: null,
+      changeType: 'order_deduction',
+      quantityChange: -quantity,
+      quantityBefore: before,
+      quantityAfter: after,
+      reason: `Order #${reference} placed`,
+      userId: userId || null,
+      userRole: 'customer',
+      userName,
+    });
+  });
 }
 
 const ensureTable = createInitializationGuard(async () => {
@@ -317,6 +385,8 @@ export async function POST(req) {
       let appliedMinimumAdjustment = false;
       let remainingCouponDiscount = couponDiscount + promoDiscount;
       const orders = [];
+      const deferredOnlineOrders = [];
+      const deferredOnlineCommissions = [];
       const shopVendorCommissionPercent = await getShopVendorCommissionPercent();
       for (const item of orderItems) {
         let indicativeUnitPrice = null;
@@ -439,7 +509,11 @@ export async function POST(req) {
           productTotal = Math.max(0, Number(indicativeUnitPrice) || 0) * requestedQuantity;
           sourceCity = product.source_city || '';
         }
-        const orderReference = `MO-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+        // Online checkout rows are transactional calculation scaffolding only;
+        // no customer order reference is allocated until verified PayU success.
+        const orderReference = requestedPaymentMethod === 'ONLINE' && orderIntent !== 'quote'
+          ? null
+          : `MO-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
         const itemQuantity = isCart ? `${item.quantity} ${cleanText(item.order_unit) || 'pcs'}` : quantity_text;
         let shippingRow = null;
         let shippingCost = 0;
@@ -528,39 +602,63 @@ export async function POST(req) {
         const grandTotal = Math.max(0, itemBaseGrandTotal - itemWalletUsed);
         const itemPaymentMethod = orderIntent === 'quote' ? 'QUOTE' : (grandTotal === 0 ? 'WALLET' : requestedPaymentMethod);
         const itemPaymentStatus = orderIntent === 'quote' ? 'NOT_APPLICABLE' : (grandTotal === 0 ? 'PAID' : 'PENDING');
-
-        const result = await client.query(
-        `INSERT INTO material_enquiries
-           (user_id, order_reference, order_intent, user_name, user_phone, user_email,
-            category_name, category_emoji, product_id, variant_id, variant_label, variant_sku, variant_snapshot, indicative_unit_price,
-            material_type, subcategory_name, brand_company,
-            quantity_text, order_unit, delivery_date,
-            delivery_address, latitude, longitude, message, selected_city, product_total, shipping_cost, grand_total, shipping_breakdown, coupon_code, coupon_discount,
-            wallet_used, wallet_redeem_status, billing_gstin)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29::jsonb,$30,$31,$32,$33,$34)
-         RETURNING id, order_reference, order_intent, status, created_at, wallet_used, wallet_redeem_status, billing_gstin`,
-        [
-          user.id, orderReference, orderIntent, cleanName, cleanPhone, cleanEmail || user.email || null,
-          cleanText(item.category_name), item.category_emoji || '', item.product_id || null,
-          selectedVariant?.id || null, selectedVariant ? getVariantLabel(selectedVariant) : null,
-          selectedVariant?.sku || null,
-          JSON.stringify(selectedVariant ? { id: selectedVariant.id, sku: selectedVariant.sku, label: getVariantLabel(selectedVariant), specifications: variantSpecifications(selectedVariant), unit_price: indicativeUnitPrice, mrp: selectedVariant.mrp, image: selectedVariant.image_url || null } : {}),
-          indicativeUnitPrice, cleanText(item.material_type) || null, cleanText(item.subcategory_name) || null, cleanText(item.brand_company) || null,
-          itemQuantity || null, cleanText(item.order_unit) || null, delivery_date || null, deliveryAddress || null, lat, lng,
-          message || null, canonicalCity, productTotal, shippingCost ?? 0, grandTotal,
-          JSON.stringify(shippingRow ? [shippingRow] : []), couponCode, appliedCouponDiscount, itemWalletUsed, itemWalletStatus, billingGstin,
-        ]
-      );
-        // These columns are guaranteed by ensureMaterialOrderSchema(). Do not
-        // swallow an error here because that would leave PostgreSQL aborted.
-        await client.query(
-          `UPDATE material_enquiries SET payment_method = $1, payment_status = $2 WHERE id = $3`,
-          [itemPaymentMethod, itemPaymentStatus, result.rows[0].id]
-        );
+        const isDeferredPayUOrder = requestedPaymentMethod === 'ONLINE' && orderIntent !== 'quote';
+        const orderSnapshot = {
+          user_id: user.id,
+          order_reference: orderReference,
+          order_intent: orderIntent,
+          user_name: cleanName,
+          user_phone: cleanPhone,
+          user_email: cleanEmail || user.email || null,
+          category_name: cleanText(item.category_name),
+          category_emoji: item.category_emoji || '',
+          product_id: item.product_id || null,
+          variant_id: selectedVariant?.id || null,
+          variant_label: selectedVariant ? getVariantLabel(selectedVariant) : null,
+          variant_sku: selectedVariant?.sku || null,
+          variant_snapshot: selectedVariant ? { id: selectedVariant.id, sku: selectedVariant.sku, label: getVariantLabel(selectedVariant), specifications: variantSpecifications(selectedVariant), unit_price: indicativeUnitPrice, mrp: selectedVariant.mrp, image: selectedVariant.image_url || null } : {},
+          indicative_unit_price: indicativeUnitPrice,
+          material_type: cleanText(item.material_type) || null,
+          subcategory_name: cleanText(item.subcategory_name) || null,
+          brand_company: cleanText(item.brand_company) || null,
+          quantity_text: itemQuantity || null,
+          order_unit: cleanText(item.order_unit) || null,
+          delivery_date: delivery_date || null,
+          delivery_address: deliveryAddress || null,
+          latitude: lat,
+          longitude: lng,
+          message: message || null,
+          selected_city: canonicalCity,
+          product_total: productTotal,
+          shipping_cost: shippingCost ?? 0,
+          grand_total: grandTotal,
+          shipping_breakdown: shippingRow ? [shippingRow] : [],
+          coupon_code: couponCode,
+          coupon_discount: appliedCouponDiscount,
+          wallet_used: itemWalletUsed,
+          wallet_redeem_status: itemWalletStatus,
+          billing_gstin: billingGstin,
+          payment_method: itemPaymentMethod,
+          payment_status: itemPaymentStatus,
+          is_free_tier_order: Boolean(isFreeTierSupplier),
+          free_tier_vendor_id: isFreeTierSupplier ? (product?.supplier_id || null) : null,
+          supplier_id: product?.supplier_id ? Number(product.supplier_id) : null,
+        };
+        const result = {
+          rows: [isDeferredPayUOrder
+            ? { id: null, order_reference: null, order_intent: orderIntent, status: 'open', created_at: null, wallet_used: itemWalletUsed, wallet_redeem_status: itemWalletStatus, billing_gstin: billingGstin }
+            : await insertMaterialOrderSnapshot(client, orderSnapshot)],
+        };
+        if (!isDeferredPayUOrder) {
+          await client.query(
+            `UPDATE material_enquiries SET payment_method = $1, payment_status = $2 WHERE id = $3`,
+            [itemPaymentMethod, itemPaymentStatus, result.rows[0].id]
+          );
+        }
         const orderId = result.rows[0].id;
 
         // Perform transactional wallet debit & FIFO lot reservation
-        if (itemWalletUsed > 0) {
+        if (!isDeferredPayUOrder && itemWalletUsed > 0) {
           const reserveResult = await reserveWalletRedeem({
             client,
             orderId,
@@ -578,7 +676,7 @@ export async function POST(req) {
           }
         }
 
-        await addMaterialOrderEvent(client, {
+        if (!isDeferredPayUOrder) await addMaterialOrderEvent(client, {
           orderId: result.rows[0].id,
           status: 'open',
           title: orderIntent === 'quote' ? 'Quote requested' : 'Order placed',
@@ -593,7 +691,7 @@ export async function POST(req) {
         });
 
         // Deduct inventory and record stock movement on order placement
-        if (item.product_id && ['buy', 'cart'].includes(orderIntent) && itemPaymentMethod !== 'ONLINE') {
+        if (!isDeferredPayUOrder && item.product_id && ['buy', 'cart'].includes(orderIntent)) {
           await runOptionalCheckoutStep(client, 'Inventory deduction skipped', async () => {
             const orderQty = Math.max(1, Math.round(Number(item.quantity) || Number.parseFloat(String(quantity_text || '')) || 1));
             if (selectedVariant) {
@@ -689,17 +787,30 @@ export async function POST(req) {
               },
               { client }
             );
-            await recordShopVendorCommission({
-              orderId: result.rows[0].id,
-              vendorId: vendorId,
-              productId: item.product_id ? Number(item.product_id) : (product?.id ? Number(product.id) : null),
-              productCategory: item.category_name || product?.category || null,
-              orderAmount: lineOrderAmount,
-              commissionPercent: resolvedRate,
-              rateSource: resolvedSource,
-              status: 'pending',
-              client,
-            });
+            if (isDeferredPayUOrder) {
+              deferredOnlineCommissions.push({
+                order_index: deferredOnlineOrders.length,
+                vendor_id: vendorId,
+                product_id: item.product_id ? Number(item.product_id) : (product?.id ? Number(product.id) : null),
+                order_amount: lineOrderAmount,
+                commission_percent_applied: resolvedRate,
+                commission_amount: Math.round((lineOrderAmount * (resolvedRate / 100)) * 100) / 100,
+                status: 'pending',
+                rate_source: resolvedSource || 'default',
+              });
+            } else {
+              await recordShopVendorCommission({
+                orderId: result.rows[0].id,
+                vendorId,
+                productId: item.product_id ? Number(item.product_id) : (product?.id ? Number(product.id) : null),
+                productCategory: item.category_name || product?.category || null,
+                orderAmount: lineOrderAmount,
+                commissionPercent: resolvedRate,
+                rateSource: resolvedSource,
+                status: 'pending',
+                client,
+              });
+            }
           }
         }
 
@@ -715,16 +826,20 @@ export async function POST(req) {
           total: productTotal,
         }];
 
-        const cashbackSnap = await snapshotOrderCashback({
-          orderId: result.rows[0].id,
-          userId: user.id,
-          items: lineItem,
-          subtotal: productTotal,
-          couponDiscount: appliedCouponDiscount,
-          hasCoupon: appliedCouponDiscount > 0,
-          walletUsed: itemWalletUsed,
-          client,
-        });
+        const cashbackSnap = isDeferredPayUOrder
+          ? { cashbackAmount: 0, cashbackStatus: 'NONE' }
+          : await snapshotOrderCashback({
+            orderId: result.rows[0].id,
+            userId: user.id,
+            items: lineItem,
+            subtotal: productTotal,
+            couponDiscount: appliedCouponDiscount,
+            hasCoupon: appliedCouponDiscount > 0,
+            walletUsed: itemWalletUsed,
+            client,
+          });
+
+        if (isDeferredPayUOrder) deferredOnlineOrders.push(orderSnapshot);
 
         orders.push({
           ...result.rows[0],
@@ -752,19 +867,96 @@ export async function POST(req) {
         });
       }
       const totalPayable = orders.reduce((sum, o) => sum + Number(o.grand_total || 0), 0);
+      const isPayUCheckout = orderIntent !== 'quote' && requestedPaymentMethod === 'ONLINE' && totalPayable > 0;
+      if (requestedPaymentMethod === 'ONLINE' && orderIntent !== 'quote' && !isPayUCheckout) {
+        // A fully wallet-covered checkout has no PayU transaction; finalize it
+        // as a wallet-paid order within this checkout transaction.
+        await ensureShopVendorCommissionsSchema();
+        for (let orderIndex = 0; orderIndex < deferredOnlineOrders.length; orderIndex += 1) {
+          const snapshot = deferredOnlineOrders[orderIndex];
+          const orderReference = `MO-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+          snapshot.order_reference = orderReference;
+          snapshot.payment_method = 'WALLET';
+          snapshot.payment_status = 'PENDING';
+          const saved = await insertMaterialOrderSnapshot(client, snapshot);
+          let walletStatus = snapshot.wallet_redeem_status;
+          if (Number(snapshot.wallet_used) > 0) {
+            const redemption = await reserveWalletRedeem({
+              client,
+              orderId: saved.id,
+              userId: user.id,
+              amount: Number(snapshot.wallet_used),
+              payableAmount: Number(snapshot.product_total) - Number(snapshot.coupon_discount || 0) + Number(snapshot.shipping_cost || 0),
+              hasCoupon: Number(snapshot.coupon_discount || 0) > 0,
+            });
+            if (redemption.success) walletStatus = redemption.status;
+          }
+          await client.query(
+            `UPDATE material_enquiries
+             SET payment_method='WALLET', payment_status='PAID', wallet_redeem_status=$1
+             WHERE id=$2`,
+            [walletStatus, saved.id]
+          );
+          await addMaterialOrderEvent(client, {
+            orderId: saved.id,
+            status: 'open',
+            title: 'Order placed',
+            note: `Order paid from wallet balance (₹${Number(snapshot.wallet_used || 0).toLocaleString('en-IN')}).`,
+            actorRole: 'user',
+            actorId: user.id,
+            actorName: cleanName,
+          });
+          await deductOrderInventory(client, snapshot, { userId: user.id, userName: cleanName, reference: orderReference });
+          for (const commission of deferredOnlineCommissions.filter((entry) => entry.order_index === orderIndex)) {
+            await client.query(
+              `INSERT INTO shop_vendor_commissions
+                 (order_id, vendor_id, product_id, order_amount, commission_percent_applied, commission_amount, status, rate_source)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+              [saved.id, commission.vendor_id, commission.product_id, commission.order_amount, commission.commission_percent_applied, commission.commission_amount, commission.status, commission.rate_source]
+            );
+          }
+          const category = await client.query('SELECT id FROM shop_categories WHERE LOWER(TRIM(name))=LOWER(TRIM($1))', [snapshot.category_name]);
+          const cashback = await snapshotOrderCashback({
+            orderId: saved.id,
+            userId: user.id,
+            items: [{ product_id: snapshot.product_id, category_id: category.rows[0]?.id || null, category_name: snapshot.category_name, price: snapshot.indicative_unit_price || 0, quantity: Number.parseFloat(String(snapshot.quantity_text || '')) || 1, total: snapshot.product_total }],
+            subtotal: snapshot.product_total,
+            couponDiscount: snapshot.coupon_discount,
+            hasCoupon: Number(snapshot.coupon_discount || 0) > 0,
+            walletUsed: snapshot.wallet_used,
+            client,
+          });
+          Object.assign(orders[orderIndex], saved, {
+            order_reference: orderReference,
+            wallet_redeem_status: walletStatus,
+            cashback_amount: cashback.cashbackAmount,
+            cashback_status: cashback.cashbackStatus,
+            payment_method: 'WALLET',
+            payment_status: 'PAID',
+          });
+        }
+      }
       let payuPayment = null;
-      if (orderIntent !== 'quote' && requestedPaymentMethod === 'ONLINE' && totalPayable > 0) {
+      if (isPayUCheckout) {
         try {
           const txnid = newPayUTxnId('MTSHOP');
-          const primaryOrder = orders[0];
           const callbackUrl = getPayUCallbackUrl(req);
-          const allOrderIds = orders.map((o) => o.id).join(',');
+          const draftResult = await client.query(
+            `INSERT INTO shop_checkout_drafts (user_id, txnid, amount, payload)
+             VALUES ($1, $2, $3, $4::jsonb) RETURNING id`,
+            [user.id, txnid, totalPayable, JSON.stringify({
+              orders: deferredOnlineOrders,
+              commissions: deferredOnlineCommissions,
+              checkout: { user_id: user.id, delivery_date, delivery_address: deliveryAddress },
+            })]
+          );
+          const draftId = draftResult.rows[0].id;
 
           await createPayUIntent({
             txnid,
             purpose: 'shop_order',
-            entityId: primaryOrder.id,
-            packageId: allOrderIds,
+            entityId: draftId,
+            packageId: null,
             amount: totalPayable,
             client,
           });
@@ -780,10 +972,10 @@ export async function POST(req) {
             phone: cleanPhone,
             surl: callbackUrl,
             furl: callbackUrl,
-            udf1: String(primaryOrder.id),
-            udf2: primaryOrder.order_reference,
+            udf1: String(draftId),
+            udf2: '',
             udf3: 'shop_order',
-            udf4: allOrderIds,
+            udf4: '',
             udf5: '',
           });
         } catch (payuErr) {
@@ -805,7 +997,7 @@ export async function POST(req) {
       console.info('[material-enquiries] POST committed', { cart: Boolean(isCart), lineCount: orders.length, refs: orderRefs });
 
       // Respond immediately so mobile clients are not blocked by SMTP/admin notifications.
-      const notificationJobs = requestedPaymentMethod === 'ONLINE' ? [] : orders.flatMap((order) => [
+      const notificationJobs = isPayUCheckout ? [] : orders.flatMap((order) => [
         notifyAdminSubmission({
           type: order.is_free_tier_order ? '⚠️ Free Vendor Product Order' : 'material order',
           name: cleanName,
@@ -879,12 +1071,12 @@ export async function GET(req) {
     const offset = (page - 1) * limit;
     const status = String(searchParams.get('status') || '').trim();
     const vals = [];
-    const where = [];
+    const where = ["(UPPER(COALESCE(me.payment_method, 'COD')) <> 'ONLINE' OR UPPER(COALESCE(me.payment_status, 'PENDING')) = 'PAID')"];
     if (status && status !== 'all') {
       vals.push(status);
       where.push(`me.status = $${vals.length}`);
     }
-    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const whereSql = `WHERE ${where.join(' AND ')}`;
     const countRes = await pool.query(
       `SELECT COUNT(*)::INT AS total FROM material_enquiries me ${whereSql}`,
       vals

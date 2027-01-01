@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import OrderWhatsAppButton from './OrderWhatsAppButton';
+import ClearShopCartWhenPaid from './ClearShopCartWhenPaid';
 
 export default async function PayUResultPage({ searchParams }) {
   const params = await searchParams;
@@ -41,6 +42,7 @@ export default async function PayUResultPage({ searchParams }) {
 
   return (
     <main className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
+      <ClearShopCartWhenPaid enabled={success && isShopOrder} />
       <section className="w-full max-w-lg border border-zinc-800 bg-zinc-900 p-8 text-center shadow-2xl">
         <div className="text-5xl mb-5" aria-hidden="true">
           {success ? '✓' : pending ? '…' : '!'}
