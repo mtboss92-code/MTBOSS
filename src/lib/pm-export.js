@@ -76,6 +76,7 @@ ${bodyHtml}
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Disposition': `inline; filename="${filename}.html"`,
+      'Cache-Control': 'private, no-store, max-age=0',
     },
   });
 }
