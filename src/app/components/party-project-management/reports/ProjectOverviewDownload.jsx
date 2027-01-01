@@ -51,11 +51,33 @@ async function exportProjectPdf(projectId, project, sections) {
 }
 
 export default function ProjectOverviewDownload() {
-  const { reportProjectFilter, projectOverviewData, availableReportProjects, loadingReport } = usePm();
+  const { reportProjectFilter, projectOverviewData, availableReportProjects, loadingReport, reportType, reportData } = usePm();
   const [open, setOpen] = useState(false);
+  const [partyId, setPartyId] = useState('');
+  const parties = reportType === 'party_summary' ? (reportData?.data || []) : [];
   const project = availableReportProjects.find((item) => item.id === String(reportProjectFilter));
   const sections = projectOverviewData?.projectId === String(reportProjectFilter) ? projectOverviewData.sections : [];
   const ready = Boolean(reportProjectFilter && sections?.length && !loadingReport);
+
+  if (reportType === 'party_summary') {
+    const selectedParty = parties.find((item) => String(item.party_id) === String(partyId));
+    const url = (format) => `/api/admin/project-management/export/party-statement?${new URLSearchParams({ partyId: String(partyId), format })}`;
+    return (
+      <div style={{ position: 'relative' }}>
+        <button type="button" onClick={() => setOpen((value) => !value)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, border: 0, color: '#fff', background: '#2145b5', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>↓ Download Party Details</button>
+        {open && <div style={{ position: 'absolute', zIndex: 10, right: 0, top: 'calc(100% + 6px)', minWidth: 260, display: 'grid', gap: 8, padding: 10, background: '#fff', border: '1px solid #dbe3ef', borderRadius: 8, boxShadow: '0 8px 24px rgba(15,23,42,.14)' }}>
+          <label style={{ fontSize: 11, color: '#475569' }}>Select party from filtered results
+            <select value={partyId} onChange={(event) => setPartyId(event.target.value)} style={{ display: 'block', width: '100%', marginTop: 4, padding: '7px 8px', border: '1px solid #cbd5e1', borderRadius: 5 }}>
+              <option value="">Choose party</option>
+              {parties.map((item) => <option key={item.party_id} value={item.party_id}>{item.party_name} · {item.phone}</option>)}
+            </select>
+          </label>
+          <a href={selectedParty ? url('pdf') : undefined} onClick={(event) => { if (!selectedParty) event.preventDefault(); else setOpen(false); }} style={{ padding: '8px 10px', borderRadius: 5, background: selectedParty ? '#2563eb' : '#cbd5e1', color: '#fff', fontWeight: 700, textDecoration: 'none', textAlign: 'center', pointerEvents: selectedParty ? 'auto' : 'none' }}>Download PDF</a>
+          <a href={selectedParty ? url('xlsx') : undefined} onClick={(event) => { if (!selectedParty) event.preventDefault(); else setOpen(false); }} style={{ padding: '8px 10px', borderRadius: 5, background: selectedParty ? '#16a34a' : '#cbd5e1', color: '#fff', fontWeight: 700, textDecoration: 'none', textAlign: 'center', pointerEvents: selectedParty ? 'auto' : 'none' }}>Download Excel</a>
+        </div>}
+      </div>
+    );
+  }
 
   if (!reportProjectFilter) return null;
 

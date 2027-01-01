@@ -13,14 +13,31 @@ export async function GET(req) {
     await ensureProjectManagementPhase4Schema();
     const sp = new URL(req.url).searchParams;
     const projectId = Number(sp.get('projectId'));
+    const partyId = Number(sp.get('partyId'));
     const format  = sp.get('format') || 'xlsx';
-    if (!Number.isInteger(projectId) || projectId <= 0)
-      return new Response(JSON.stringify({ success: false, error: 'projectId required' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+    const byParty = Number.isInteger(partyId) && partyId > 0;
+    if (!byParty && (!Number.isInteger(projectId) || projectId <= 0))
+      return new Response(JSON.stringify({ success: false, error: 'projectId or partyId required' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
 
     const isAgent = admin.role === 'agent';
     const agentId = admin.id;
 
-    const projectQuery = await pool.query(`
+    const projectQuery = byParty ? await pool.query(`
+      WITH allowed_projects AS (
+        SELECT p.* FROM pm_projects p
+        ${isAgent ? 'JOIN pm_project_agents assigned ON assigned.project_id = p.id AND assigned.agent_id = $2' : ''}
+        WHERE p.party_id = $1
+      ), rcv AS (
+        SELECT project_id, SUM(amount) AS received FROM pm_party_payments
+        WHERE NOT is_deleted GROUP BY project_id
+      )
+      SELECT p.*, pa.name AS party_name, pa.phone, pa.email, pa.gst_no, pa.address,
+             COALESCE(rcv.received, 0) AS received,
+             p.contract_value - COALESCE(rcv.received, 0) AS pending
+      FROM allowed_projects p JOIN pm_parties pa ON pa.id = p.party_id
+      LEFT JOIN rcv ON rcv.project_id = p.id
+      ORDER BY p.start_date DESC LIMIT $${isAgent ? 3 : 2}
+    `, isAgent ? [partyId, agentId, MAX_ROWS] : [partyId, MAX_ROWS]) : await pool.query(`
       SELECT p.*, pa.name AS party_name, pa.phone, pa.email, pa.gst_no, pa.address,
              COALESCE(SUM(pp.amount) FILTER (WHERE NOT pp.is_deleted), 0) AS received,
              p.contract_value - COALESCE(SUM(pp.amount) FILTER (WHERE NOT pp.is_deleted), 0) AS pending
@@ -31,19 +48,20 @@ export async function GET(req) {
       WHERE p.id = $1
       GROUP BY p.id, pa.id
     `, isAgent ? [projectId, agentId] : [projectId]);
-    if (!projectQuery.rows[0]) return new Response('Project not found or access denied', { status: isAgent ? 403 : 404 });
+    if (!projectQuery.rows.length) return new Response(byParty ? 'Party not found or access denied' : 'Project not found or access denied', { status: isAgent ? 403 : 404 });
     const project = projectQuery.rows[0];
     const party = { name: project.party_name, phone: project.phone, email: project.email, gst_no: project.gst_no, address: project.address };
-    const projects = [project];
+    const projects = projectQuery.rows;
     const payments = (await pool.query(`
       SELECT pp.*, p.name AS project_name
       FROM pm_party_payments pp JOIN pm_projects p ON p.id = pp.project_id
-      WHERE pp.project_id = $1 AND NOT pp.is_deleted
+      ${isAgent ? 'JOIN pm_project_agents assigned_payment ON assigned_payment.project_id = p.id AND assigned_payment.agent_id = $3' : ''}
+      WHERE ${byParty ? 'p.party_id = $1' : 'pp.project_id = $1'} AND NOT pp.is_deleted
       ORDER BY pp.payment_date DESC LIMIT $2
-    `, [projectId, MAX_ROWS])).rows;
+    `, isAgent ? [byParty ? partyId : projectId, MAX_ROWS, agentId] : [byParty ? partyId : projectId, MAX_ROWS])).rows;
 
     const title = `Party Payment Statement — ${party.name}`;
-    const filename = `mtboss_party_statement_project_${projectId}`;
+    const filename = byParty ? `mtboss_party_statement_${partyId}` : `mtboss_party_statement_project_${projectId}`;
 
     if (format === 'xlsx') {
       const rows = [
@@ -92,7 +110,7 @@ export async function GET(req) {
 <p><b>Party:</b> ${escHtml(party.name)}&nbsp;&nbsp;<b>Phone:</b> ${escHtml(party.phone||'—')}&nbsp;&nbsp;<b>Email:</b> ${escHtml(party.email||'—')}<br/><b>GST:</b> ${escHtml(party.gst_no||'—')}<br/><b>Address:</b> ${escHtml(party.address||'—')}</p>
 <h2>Project Summary</h2>${tableHtml(projCols, projRows, projTotals)}
 <h2>Payment History</h2>${tableHtml(payCols, payRows)}`;
-    return pdfHtmlResponse(title, `Project: ${project.name} · Party: ${party.name}`, html, filename, { company: 'MT BOSS', logoUrl: '/logo.png' });
+    return pdfHtmlResponse(title, byParty ? `Party: ${party.name}` : `Project: ${project.name} · Party: ${party.name}`, html, filename, { company: 'MT BOSS', logoUrl: '/logo.png' });
   } catch (e) {
     return new Response(JSON.stringify({ success:false, error:e.message }), { status:500, headers:{'Content-Type':'application/json'} });
   }
