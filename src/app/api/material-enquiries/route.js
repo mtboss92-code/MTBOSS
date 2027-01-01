@@ -805,7 +805,7 @@ export async function POST(req) {
       console.info('[material-enquiries] POST committed', { cart: Boolean(isCart), lineCount: orders.length, refs: orderRefs });
 
       // Respond immediately so mobile clients are not blocked by SMTP/admin notifications.
-      const notificationJobs = orders.flatMap((order) => [
+      const notificationJobs = requestedPaymentMethod === 'ONLINE' ? [] : orders.flatMap((order) => [
         notifyAdminSubmission({
           type: order.is_free_tier_order ? '⚠️ Free Vendor Product Order' : 'material order',
           name: cleanName,

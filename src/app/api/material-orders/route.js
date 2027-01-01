@@ -162,6 +162,12 @@ export async function GET(req) {
     }
 
     const scope = orderScope(actor);
+    // Online checkouts are provisional until PayU confirms them. Keep failed,
+    // cancelled, and still-pending attempts out of the customer's order book.
+    // COD and verified online orders continue to appear normally.
+    if (customerView) {
+      scope.sql = `(${scope.sql}) AND (UPPER(COALESCE(me.payment_method, 'COD')) <> 'ONLINE' OR UPPER(COALESCE(me.payment_status, 'PENDING')) = 'PAID')`;
+    }
     const getSummary = () => pool.query(`SELECT COUNT(*)::int AS total,
           COUNT(*) FILTER (WHERE ${ORDER_FILTERS.active})::int AS active,
           COUNT(*) FILTER (WHERE ${ORDER_FILTERS.delivered})::int AS delivered,
