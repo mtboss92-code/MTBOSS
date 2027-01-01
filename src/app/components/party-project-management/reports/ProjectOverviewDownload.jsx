@@ -86,7 +86,7 @@ export default function ProjectOverviewDownload() {
 
   if (reportType === 'party_summary') {
     const selectedParty = parties.find((item) => String(item.party_id) === String(partyId));
-    const url = (format) => `/api/admin/project-management/export/party-statement?${new URLSearchParams({ partyId: String(partyId), format })}`;
+    const url = (format) => `/api/admin/project-management/export/party-statement?${new URLSearchParams({ partyId: String(partyId), format, refresh: String(Date.now()) })}`;
     return (
       <div style={{ position: 'relative' }}>
         <button type="button" onClick={() => setOpen((value) => !value)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, border: 0, color: '#fff', background: '#2145b5', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>↓ Download Party Details</button>

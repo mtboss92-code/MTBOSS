@@ -15,7 +15,7 @@ export default function PartyPaymentsView() {
   } = usePm();
   const [addPaymentOpen, setAddPaymentOpen] = useState(false);
   const projectId = project?.id;
-  const exportUrl = (format) => `/api/admin/project-management/export/party-statement?${new URLSearchParams({ projectId: String(projectId), format })}`;
+  const exportUrl = (format) => `/api/admin/project-management/export/party-statement?${new URLSearchParams({ projectId: String(projectId), format, refresh: String(Date.now()) })}`;
 
   return (
     <>
