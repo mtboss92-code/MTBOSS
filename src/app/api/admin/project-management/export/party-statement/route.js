@@ -49,7 +49,6 @@ export async function GET(req) {
     if (!projectQuery.rows.length) return new Response(byParty ? 'Party not found or access denied' : 'Project not found or access denied', { status: isAgent ? 403 : 404 });
     const project = projectQuery.rows[0];
     const party = { name: project.party_name, phone: project.phone, email: project.email, gst_no: project.gst_no, address: project.address };
-    const projects = projectQuery.rows;
     const payments = (await pool.query(`
       SELECT pp.*, p.name AS project_name
       FROM pm_party_payments pp JOIN pm_projects p ON p.id = pp.project_id
@@ -71,13 +70,7 @@ export async function GET(req) {
         ['GST', party.gst_no || ''],
         ['Address', party.address || ''],
         [],
-        ['Project Summary'],
-        ['Project', 'Status', 'Start Date', 'Contract Value', 'Received'],
-        ...projects.map(r => [r.name, r.status, ddmmyyyy(r.start_date), Number(r.contract_value), Number(r.received)]),
-        ['', '', 'Totals',
-          projects.reduce((s,r) => s+Number(r.contract_value),0),
-          projects.reduce((s,r) => s+Number(r.received),0),
-        ],
+        ['Total Payment Received', payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0)],
         [],
         ['Payment History'],
         ['Date', 'Project', 'Amount', 'Mode', 'Note', 'Transaction Ref', 'Client Email'],
@@ -86,16 +79,7 @@ export async function GET(req) {
       return xlsxResponse(rows.slice(0, MAX_ROWS), filename);
     }
 
-    const projCols = [
-      { key:'name', label:'Project' }, { key:'status', label:'Status' }, { key:'start', label:'Start Date' },
-      { key:'contract', label:'Contract', num:true }, { key:'received', label:'Received', num:true },
-    ];
-    const projRows = projects.map(r => ({ name:r.name, status:r.status, start:ddmmyyyy(r.start_date),
-      contract:inr(r.contract_value), received:inr(r.received) }));
-    const projTotals = { name:'', status:'', start:'Total',
-      contract: inr(projects.reduce((s,r)=>s+Number(r.contract_value),0)),
-      received: inr(projects.reduce((s,r)=>s+Number(r.received),0)),
-    };
+    const totalReceived = payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
     const payCols = [
       { key:'date', label:'Date' }, { key:'project', label:'Project' },
       { key:'amount', label:'Amount', num:true }, { key:'mode', label:'Mode' }, { key:'note', label:'Note' }, { key:'ref', label:'Ref' }, { key:'email', label:'Client Email' },
@@ -104,7 +88,7 @@ export async function GET(req) {
 
     const html = `
 <p><b>Party:</b> ${escHtml(party.name)}&nbsp;&nbsp;<b>Phone:</b> ${escHtml(party.phone||'—')}&nbsp;&nbsp;<b>Email:</b> ${escHtml(party.email||'—')}<br/><b>GST:</b> ${escHtml(party.gst_no||'—')}<br/><b>Address:</b> ${escHtml(party.address||'—')}</p>
-<h2>Project Summary</h2>${tableHtml(projCols, projRows, projTotals)}
+<h2>Total Payment Received: ${escHtml(inr(totalReceived))}</h2>
 <h2>Payment History</h2>${tableHtml(payCols, payRows)}`;
     return pdfHtmlResponse(title, byParty ? `Party: ${party.name}` : `Project: ${project.name} · Party: ${party.name}`, html, filename, { company: 'MT BOSS', logoUrl: '/logo.png' });
   } catch (e) {
