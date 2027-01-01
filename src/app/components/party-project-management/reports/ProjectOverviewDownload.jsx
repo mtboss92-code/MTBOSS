@@ -27,6 +27,31 @@ function exportProjectExcel(project, sections) {
   downloadXlsx(rows, filename, 'Project Overview');
 }
 
+function reportRows(reportData) {
+  const headers = reportData?.headers || [];
+  const rows = [[reportData?.title || 'Project Management Report'], ['Generated', new Date().toLocaleString()], []];
+  if (reportData?.summary) rows.push(['Summary'], ...Object.entries(reportData.summary).map(([key, value]) => [key.replaceAll('_', ' '), value ?? '']), []);
+  rows.push(headers.map((header) => header.label));
+  (reportData?.data || []).forEach((item) => rows.push(headers.map((header) => item[header.key] ?? '')));
+  if (!reportData?.data?.length) rows.push(['No records']);
+  return rows;
+}
+
+function exportReportExcel(reportData) {
+  const filename = String(reportData?.title || 'pm-report').trim().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'pm-report';
+  downloadXlsx(reportRows(reportData), filename, 'Report');
+}
+
+function exportReportPdf(reportData) {
+  const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+  const headers = reportData?.headers || [];
+  const rows = (reportData?.data || []).map((item) => `<tr>${headers.map((header) => `<td>${escape(item[header.key])}</td>`).join('')}</tr>`).join('');
+  const popup = window.open('', '_blank');
+  if (!popup) { window.alert('Allow pop-ups to print or save this report as PDF.'); return; }
+  popup.document.write(`<!doctype html><html><head><title>${escape(reportData?.title || 'PM Report')}</title><style>body{font:12px Arial,sans-serif;color:#172033;padding:24px}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin-top:18px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#eaf0ff}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print / Save as PDF</button><h1>${escape(reportData?.title || 'Project Management Report')}</h1><p>Generated: ${escape(new Date().toLocaleString())}</p><table><thead><tr>${headers.map((header) => `<th>${escape(header.label)}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${Math.max(headers.length, 1)}">No records</td></tr>`}</tbody></table></body></html>`);
+  popup.document.close();
+}
+
 async function exportProjectPdf(projectId, project, sections) {
   const isAgent = window.location.pathname.startsWith('/agent');
   const token = isAgent
@@ -77,6 +102,17 @@ export default function ProjectOverviewDownload() {
         </div>}
       </div>
     );
+  }
+
+  if (reportType !== 'project_overview') {
+    const ready = Boolean(reportData?.headers?.length && !loadingReport);
+    return <div style={{ position: 'relative' }}>
+      <button type="button" onClick={() => setOpen((value) => !value)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, border: 0, color: '#fff', background: '#2145b5', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>↓ Download Report</button>
+      {open && <div style={{ position: 'absolute', zIndex: 10, right: 0, top: 'calc(100% + 6px)', minWidth: 190, display: 'grid', gap: 6, padding: 8, background: '#fff', border: '1px solid #dbe3ef', borderRadius: 8, boxShadow: '0 8px 24px rgba(15,23,42,.14)' }}>
+        <button type="button" disabled={!ready} onClick={() => { exportReportExcel(reportData); setOpen(false); }} style={{ padding: '8px 10px', border: 0, borderRadius: 5, background: '#16a34a', color: '#fff', textAlign: 'left', fontWeight: 700 }}>Excel (.xlsx)</button>
+        <button type="button" disabled={!ready} onClick={() => { exportReportPdf(reportData); setOpen(false); }} style={{ padding: '8px 10px', border: 0, borderRadius: 5, background: '#2563eb', color: '#fff', textAlign: 'left', fontWeight: 700 }}>Print / Save as PDF</button>
+      </div>}
+    </div>;
   }
 
   if (!reportProjectFilter) return null;
