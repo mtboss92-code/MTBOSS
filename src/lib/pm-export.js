@@ -21,7 +21,9 @@ export function xlsxResponse(rows, filename, sheetName = 'Report') {
   });
 }
 
-export function pdfHtmlResponse(title, filters, bodyHtml, filename) {
+export function pdfHtmlResponse(title, filters, bodyHtml, filename, options = {}) {
+  const company = options.company || COMPANY;
+  const logoUrl = options.logoUrl || '';
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -34,6 +36,7 @@ h1{font-size:16px;margin-bottom:4px}
 h2{font-size:13px;margin:14px 0 6px;border-bottom:1px solid #ccc;padding-bottom:3px}
 .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;border-bottom:2px solid #1e40af;padding-bottom:8px}
 .company{font-size:18px;font-weight:700;color:#1e40af}
+.company-logo{display:block;width:auto;height:42px;max-width:180px;object-fit:contain;margin-bottom:5px}
 .meta{font-size:10px;color:#555}
 .filters{font-size:10px;background:#f1f5f9;padding:5px 8px;border-radius:4px;margin-bottom:10px;color:#374151}
 table{width:100%;border-collapse:collapse;margin-bottom:10px}
@@ -58,7 +61,7 @@ tr:nth-child(even) td{background:#f8fafc}
 </div>
 <div class="header">
   <div>
-    <div class="company">${escHtml(COMPANY)}</div>
+    ${logoUrl ? `<img class="company-logo" src="${escHtml(logoUrl)}" alt="${escHtml(company)} logo">` : `<div class="company">${escHtml(company)}</div>`}
     <h1>${escHtml(title)}</h1>
   </div>
   <div class="meta">Generated: ${ddmmyyyy(new Date())}&nbsp;|&nbsp;${new Date().toLocaleTimeString('en-IN', { hour12: true })}</div>

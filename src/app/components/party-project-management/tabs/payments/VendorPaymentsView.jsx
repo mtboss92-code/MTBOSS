@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
 import { INR, Input, isSameDayIST, today } from '../../shared';
@@ -11,12 +12,21 @@ export default function VendorPaymentsView() {
     vPayFilterType, setVPayFilterType, vPayFilterFrom, setVPayFilterFrom, vPayFilterTo, setVPayFilterTo,
     vendorPaymentForm, setVendorPaymentForm, setModalError, del, openVendorDetail, saveVendorPayment,
   } = usePm();
+  const [addPaymentOpen, setAddPaymentOpen] = useState(false);
 
   return (
     <>
       <style jsx>{pmStyles}</style>
       <div>
-        <form onSubmit={(e) => submitAction.submit('vendorPayment', () => saveVendorPayment(e), { successMessage: 'Service provider payment recorded successfully', onError: setMessage })} className="card" style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+          <button type="button" onClick={() => setAddPaymentOpen((open) => !open)} style={{ padding: '8px 14px', fontSize: 13, fontWeight: 700, boxShadow: '0 2px 5px rgba(37,99,235,.22)' }}>
+            {addPaymentOpen ? 'Close Form' : '+ Add Payment'}
+          </button>
+        </div>
+        {addPaymentOpen && <form onSubmit={async (e) => {
+          const saved = await submitAction.submit('vendorPayment', () => saveVendorPayment(e), { successMessage: 'Service provider payment recorded successfully', onError: setMessage });
+          if (saved) setAddPaymentOpen(false);
+        }} className="card" style={{ marginBottom: 16 }}>
       <h4 style={{ margin: '0 0 12px', fontSize: 15 }}>Record Service Provider Payment</h4>
       <div className="grid">
       <label>
@@ -123,7 +133,7 @@ export default function VendorPaymentsView() {
       <p style={{ marginTop: 12, textAlign: 'right' }}>
       <button type="submit" disabled={submitAction.isSubmitting('vendorPayment')}>{submitAction.isSubmitting('vendorPayment') ? 'Saving…' : 'Record Payment'}</button>
       </p>
-      </form>
+      </form>}
 
       {/* Payment Filters */}
       <div className="bar" style={{ marginBottom: 12, gap: 10, flexWrap: 'wrap' }}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { usePm } from '../../PmContext';
 import pmStyles from '../../pmStyles';
 import { Input, INR, isSameDayIST, today } from '../../shared';
@@ -10,14 +11,27 @@ export default function PartyPaymentsView() {
   const {
     isAgent, submitAction, setMessage, partyPayments, partyPaymentForm, setPartyPaymentForm,
     setPartyPaymentModal, setEditingPartyPaymentId, setModalReadOnly, setModalError, del,
-    savePartyPayment,
+    savePartyPayment, project,
   } = usePm();
+  const [addPaymentOpen, setAddPaymentOpen] = useState(false);
+  const projectId = project?.id;
+  const exportUrl = (format) => `/api/admin/project-management/export/party-statement?${new URLSearchParams({ projectId: String(projectId), format })}`;
 
   return (
     <>
       <style jsx>{pmStyles}</style>
       <div>
-        <form onSubmit={(e) => submitAction.submit('partyPayment', () => savePartyPayment(e), { successMessage: 'Party payment recorded. Receipt status is shown below.', onError: setMessage })} className="card" style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <button type="button" onClick={() => setAddPaymentOpen((open) => !open)} style={{ padding: '8px 14px', fontSize: 13, fontWeight: 700, boxShadow: '0 2px 5px rgba(37,99,235,.22)' }}>
+            {addPaymentOpen ? 'Close Form' : '+ Add Payment'}
+          </button>
+          <a href={projectId ? exportUrl('xlsx') : undefined} aria-disabled={!projectId} style={{ padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none', borderRadius: 6, border: '1px solid #15803d', background: projectId ? '#16a34a' : '#94a3b8', color: '#fff', pointerEvents: projectId ? 'auto' : 'none' }}>Download Excel</a>
+          <a href={projectId ? exportUrl('pdf') : undefined} aria-disabled={!projectId} style={{ padding: '8px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none', borderRadius: 6, border: '1px solid #1d4ed8', background: projectId ? '#2563eb' : '#94a3b8', color: '#fff', pointerEvents: projectId ? 'auto' : 'none' }}>Download PDF</a>
+        </div>
+        {addPaymentOpen && <form onSubmit={async (e) => {
+          const saved = await submitAction.submit('partyPayment', () => savePartyPayment(e), { successMessage: 'Party payment recorded. Receipt status is shown below.', onError: setMessage });
+          if (saved) setAddPaymentOpen(false);
+        }} className="card" style={{ marginBottom: 16 }}>
       <h4 style={{ margin: '0 0 12px', fontSize: 15 }}>Record Party Payment (Client Receipts)</h4>
       <div className="grid">
       <Input label="Amount (₹)" name="amount" type="number" step="any" min="1" value={partyPaymentForm.amount} set={setPartyPaymentForm} required />
@@ -43,7 +57,7 @@ export default function PartyPaymentsView() {
       <p style={{ marginTop: 12, textAlign: 'right' }}>
       <button type="submit" disabled={submitAction.isSubmitting('partyPayment')}>{submitAction.isSubmitting('partyPayment') ? 'Saving…' : 'Record Payment'}</button>
       </p>
-      </form>
+      </form>}
 
       <table>
       <thead>
