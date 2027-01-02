@@ -562,6 +562,11 @@ function VariantOptionsModal({ product, variants, loading, error, cart, onRetry,
             <div className="store-variant-state" role="alert"><p>{error}</p><button type="button" onClick={onRetry}>Retry</button></div>
           ) : !variants.length ? <div className="store-variant-state">No active options are currently available.</div> : variants.map((variant, index) => {
             const isListingOption = Array.isArray(product.listing_options);
+            const variantDisplayName = isListingOption
+              ? (variant.name || variant.option_label || variant.label || product.name)
+              : (/^option\s+\d+$/i.test(String(variant.name || '').trim())
+                ? (variant.label && !/^option\s+\d+$/i.test(String(variant.label).trim()) ? variant.label : product.name)
+                : (variant.label || variant.name || product.name));
             const selectedProduct = isListingOption
               ? { ...variant, variant_id: null, variant_title: '', fromSupplier: true }
               : applyVariantToProduct(product, variant);
@@ -571,9 +576,9 @@ function VariantOptionsModal({ product, variants, loading, error, cart, onRetry,
             const mrp = Number(variant.mrp) || 0;
             return (
               <article key={`${variant.product_id || variant.id}-${variant.variant_id || ''}`} className="store-variant-row">
-                <ProductVisual image={variant.image_url || variant.image || product.image} category={product.category} name={variant.name || variant.option_label || variant.label} />
+                <ProductVisual image={variant.image_url || variant.image || product.image} category={product.category} name={variantDisplayName} />
                 <div className="store-variant-info">
-                  <strong>{isListingOption ? (variant.name || variant.option_label || variant.label) : (variant.label || variant.name)}</strong>
+                  <strong>{variantDisplayName}</strong>
                   {variant.sku && <span>SKU: {variant.sku}</span>}
                   <div><b>₹{price.toLocaleString('en-IN')}</b>{mrp > price && <del>₹{mrp.toLocaleString('en-IN')}</del>}</div>
                   <span className={unavailable ? 'store-variant-unavailable' : ''}>{unavailable ? 'Out of stock' : `${variant.quantity} available`}</span>
