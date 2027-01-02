@@ -321,7 +321,7 @@ export function groupShopProductsByName(products = []) {
       variant_count: orderedOptions.length,
       purchasable_variant_count: purchasableCount,
       has_variants: true,
-      listing_options: orderedOptions.map((product, index) => ({ ...product, option_label: `Option ${index + 1}` })),
+      listing_options: orderedOptions.map((product) => ({ ...product, option_label: product.name })),
     };
   });
 }
@@ -571,9 +571,9 @@ function VariantOptionsModal({ product, variants, loading, error, cart, onRetry,
             const mrp = Number(variant.mrp) || 0;
             return (
               <article key={`${variant.product_id || variant.id}-${variant.variant_id || ''}`} className="store-variant-row">
-                <ProductVisual image={variant.image_url || variant.image || product.image} category={product.category} name={variant.option_label || variant.label || variant.name} />
+                <ProductVisual image={variant.image_url || variant.image || product.image} category={product.category} name={variant.name || variant.option_label || variant.label} />
                 <div className="store-variant-info">
-                  <strong>{isListingOption ? (variant.option_label || `Option ${index + 1}`) : (variant.label || variant.name)}</strong>
+                  <strong>{isListingOption ? (variant.name || variant.option_label || variant.label) : (variant.label || variant.name)}</strong>
                   {variant.sku && <span>SKU: {variant.sku}</span>}
                   <div><b>₹{price.toLocaleString('en-IN')}</b>{mrp > price && <del>₹{mrp.toLocaleString('en-IN')}</del>}</div>
                   <span className={unavailable ? 'store-variant-unavailable' : ''}>{unavailable ? 'Out of stock' : `${variant.quantity} available`}</span>
